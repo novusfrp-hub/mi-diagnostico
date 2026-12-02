@@ -2212,6 +2212,16 @@ export default function AppDiagnostico() {
     if (!mod) return mod;
     try {
       const copia = JSON.parse(JSON.stringify(mod));
+      const rescatarValor = (sano, actual) => {
+        if (sano !== undefined && sano !== null && String(sano).trim() !== '' && sano !== '---') {
+          return sano;
+        }
+        if (actual !== undefined && actual !== null && String(actual).trim() !== '' && actual !== '---') {
+          return actual;
+        }
+        return sano !== undefined ? sano : '---';
+      };
+
       const limpiarPadsBoardview = (listaComps) => {
         if (!Array.isArray(listaComps)) return listaComps;
         return listaComps.map(comp => {
@@ -2220,9 +2230,17 @@ export default function AppDiagnostico() {
             ...comp,
             pads: comp.pads.map(p => {
               if (!p) return p;
-              const esGnd = p.tipo === 'GND' || (typeof p.netName === 'string' && p.netName.trim().toUpperCase() === 'GND');
+              const netUpper = typeof p.netName === 'string' ? p.netName.trim().toUpperCase() : '';
+              const esGnd = p.tipo === 'GND' || netUpper === 'GND';
+              const esNc = p.tipo === 'NC' || netUpper === 'NC';
               return {
                 ...p,
+                ...(!esGnd && !esNc ? {
+                  valorSanoDiodo: rescatarValor(p.valorSanoDiodo, p.valorActualDiodo),
+                  valorSanoVoltio: rescatarValor(p.valorSanoVoltio, p.valorActualVoltio),
+                  valorSanoUa: rescatarValor(p.valorSanoUa, p.valorActualUa),
+                  valorSanoOhmio: rescatarValor(p.valorSanoOhmio, p.valorActualOhmio)
+                } : {}),
                 valorActualDiodo: esGnd ? '0.000' : '---',
                 valorActualVoltio: esGnd ? '0.000' : '---',
                 valorActualUa: esGnd ? '0' : '---',

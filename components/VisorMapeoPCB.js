@@ -416,12 +416,15 @@ export default function VisorMapeoPCB({
   const [popoverMatrizAbierto, setPopoverMatrizAbierto] = useState(false);
 
   // --- Estados para Propagación de Redes y Medición Manual ---
-  const [propagarRedSano, setPropagarRedSano] = useState(true);
+  // Por defecto apagados (false): cada pad es 100% independiente a menos que el usuario active propagación explícitamente.
+  const [propagarRedSano, setPropagarRedSano] = useState(false);
   const [propagarRedActual, setPropagarRedActual] = useState(false);
   const [inputMedicionLocal, setInputMedicionLocal] = useState('');
   const valorInicialMedicionActualRef = useRef('');
+  const focoMedicionKeyRef = useRef(null);
   const valorInicialSanoRef = useRef('');
   const snapshotTomadoSanoRef = useRef(false);
+  const edicionMapaRealizadaRef = useRef(false);
 
   // --- Estados para Medición Guiada Robusta ---
   const [modoMedicionGuiada, setModoMedicionGuiada] = useState(false);
@@ -575,11 +578,15 @@ export default function VisorMapeoPCB({
     const idActual = modeloId || nombreModelo || 'modelo_activo';
     if (idActual !== ultimoModeloIdentificadorRef.current) {
       ultimoModeloIdentificadorRef.current = idActual;
-      if (Array.isArray(componentesIniciales)) {
-        setComponentes(componentesIniciales);
+      edicionMapaRealizadaRef.current = false;
+      const secInit = sectorInicial || 'Placa Completa';
+      const compsDeSector = (sectoresIniciales && sectoresIniciales[secInit]?.componentes) || null;
+      const fuenteComps = Array.isArray(compsDeSector) ? compsDeSector : componentesIniciales;
+      if (Array.isArray(fuenteComps)) {
+        setComponentes(fuenteComps);
         setSelectedCompId(prevId => {
-          if (prevId && componentesIniciales.some(c => c.id === prevId)) return prevId;
-          return componentesIniciales[0]?.id || null;
+          if (prevId && fuenteComps.some(c => c.id === prevId)) return prevId;
+          return fuenteComps[0]?.id || null;
         });
         setSelectedPadId('1');
       } else {
@@ -587,7 +594,7 @@ export default function VisorMapeoPCB({
         setSelectedCompId(null);
       }
     }
-  }, [modeloId, nombreModelo, componentesIniciales]);
+  }, [modeloId, nombreModelo, componentesIniciales, sectoresIniciales, sectorInicial]);
 
   useEffect(() => {
     if (imagenPlacaInicial) setImgPlacaCaraAUrl(imagenPlacaInicial);
@@ -695,12 +702,14 @@ export default function VisorMapeoPCB({
   const [estadoCargaImagen, setEstadoCargaImagen] = useState(null);
 
   const guardarSnapshotHistorial = useCallback(() => {
+    edicionMapaRealizadaRef.current = true;
     setHistorialComps(prev => [...prev.slice(-30), { componentes, rutasRedes }]);
     setFuturoComps([]);
   }, [componentes, rutasRedes]);
 
   const deshacer = useCallback(() => {
     if (historialComps.length === 0) return;
+    edicionMapaRealizadaRef.current = true;
     const snapPrevio = historialComps[historialComps.length - 1];
     setHistorialComps(prev => prev.slice(0, prev.length - 1));
     setFuturoComps(prev => [{ componentes, rutasRedes }, ...prev]);
@@ -952,12 +961,43 @@ export default function VisorMapeoPCB({
     });
   }, [puedeEditar, activeScale, guardarSnapshotHistorial, storageDiagKey]);
 
-  // Auto-persistencia de componentes e imágenes hacia el modelo (solo en Modo Mapeo / Placa Buena)
+  // Auto-persistencia hacia el modelo (SOLO en Modo Estudio y SOLO si cambió realmente la plantilla Golden, ignorando mediciones temporales de prueba)
   const onCambiosRef = useRef(onCambios);
+  const ultimaFirmaPlantillaRef = useRef(null);
   useEffect(() => { onCambiosRef.current = onCambios; }, [onCambios]);
   useEffect(() => {
-    if (!onCambiosRef.current || modoOperacion !== 'mapeo') return;
+    const firmaActual = JSON.stringify({
+      modelo: modeloId || nombreModelo || '',
+      sector: sectorPlaca,
+      caraA: imgPlacaCaraAUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraAUrl,
+      caraB: imgPlacaCaraBUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraBUrl,
+      esq: imgEsquemaUrl || '',
+      rutas: rutasRedes,
+      comps: (componentes || []).map(c => ({
+        id: c.id, nombre: c.nombre, tipo: c.tipo, cara: c.cara || 'A', x: c.x, y: c.y, w: c.w, h: c.h,
+        pads: (c.pads || []).map(p => ({
+          id: p.id, netName: p.netName, tipo: p.tipo, categoria: p.categoria, forma: p.forma,
+          x_rel: p.x_rel, y_rel: p.y_rel, w: p.w, h: p.h, fpcRef: p.fpcRef || null,
+          sD: p.valorSanoDiodo, sV: p.valorSanoVoltio, sU: p.valorSanoUa, sO: p.valorSanoOhmio
+        }))
+      }))
+    });
+
+    if (ultimaFirmaPlantillaRef.current === null) {
+      ultimaFirmaPlantillaRef.current = firmaActual;
+      return;
+    }
+
+    if (modoOperacion !== 'mapeo') {
+      // Si cambió por carga inicial de modelo/sector fuera de Estudio, actualizar la línea base sin emitir onCambios
+      ultimaFirmaPlantillaRef.current = firmaActual;
+      return;
+    }
+
+    if (!onCambiosRef.current || firmaActual === ultimaFirmaPlantillaRef.current) return;
+
     const t = setTimeout(() => {
+      ultimaFirmaPlantillaRef.current = firmaActual;
       const sectoresActualizados = {
         ...sectores,
         [sectorPlaca]: {
@@ -979,7 +1019,7 @@ export default function VisorMapeoPCB({
       });
     }, 400);
     return () => clearTimeout(t);
-  }, [componentes, imgPlacaCaraAUrl, imgPlacaCaraBUrl, imgEsquemaUrl, sectorPlaca, sectores, modoOperacion, rutasRedes]);
+  }, [componentes, imgPlacaCaraAUrl, imgPlacaCaraBUrl, imgEsquemaUrl, sectorPlaca, sectores, modoOperacion, rutasRedes, modeloId, nombreModelo]);
 
   // Sonido Beep Sintetizado de Confirmación (Web Audio API)
   const playBeep = useCallback(() => {
@@ -2339,9 +2379,7 @@ export default function VisorMapeoPCB({
     setInputMedicionLocal(val !== undefined && val !== '---' ? val : '');
   }, [selectedCompId, selectedPadId, activeScale, componentes]);
 
-  // Evaluar color de pad:
-  // - Si no está medido (---): Hereda el color funcional de su red (Rojo para Alimentación, Amarillo para Datos, etc.)
-  // - Si tiene medición activa real: Refleja el estado de salud (Verde=Sano, Rojo=Corto <0.050V, Naranja=Alterado)
+  // Evaluar color de pad (100% independiente: lee estrictamente los valores guardados en este pad)
   const obtenerColorDePad = (pad, compId) => {
     if (!pad) return '#d4af37';
     if (pad.tipo === 'GND' || pad.netName === 'GND') return '#4b5563';
@@ -2482,10 +2520,29 @@ export default function VisorMapeoPCB({
   }, [selectedCompId, selectedPadId, activeScale, propagarRedSano, propagarRedActual, modoMedicionGuiada, avanzarSiguientePadMedicion, playBeep]);
 
   // Guardar medición en pad activo proveniente de la sonda/multímetro
+  // Guardar medición en pad activo proveniente de la sonda/multímetro:
+  // - En Modo Estudio (puedeEditarMapa): guarda en Valor Sano permanente (para que no se limpie al guardar en la nube).
+  // - En Modo Medición: guarda en Medición Actual de diagnóstico.
   const grabarMedicionActual = useCallback((valorEntrada) => {
     guardarSnapshotHistorial();
+    if (puedeEditarMapa && selectedCompId && selectedPadId) {
+      const propSano = getPropSano(activeScale);
+      const valNorm = normalizarValorMedicion(valorEntrada);
+      setComponentes(prev => actualizarPadConPropagacion({
+        componentes: prev,
+        compId: selectedCompId,
+        padId: selectedPadId,
+        propiedad: propSano,
+        valor: valNorm,
+        propagarRedSano,
+        propagarRedActual
+      }));
+      playBeep();
+      if (modoMedicionGuiada) avanzarSiguientePadMedicion();
+      return;
+    }
     confirmarMedicionActual(valorEntrada, true);
-  }, [confirmarMedicionActual, guardarSnapshotHistorial]);
+  }, [puedeEditarMapa, selectedCompId, selectedPadId, activeScale, propagarRedSano, propagarRedActual, modoMedicionGuiada, avanzarSiguientePadMedicion, playBeep, confirmarMedicionActual, guardarSnapshotHistorial]);
 
   // AutoHold
   useEffect(() => {
@@ -2607,27 +2664,50 @@ export default function VisorMapeoPCB({
       extraProps.tipo = pin.tipo || 'DATA';
     }
 
-    if (dest === 'valorSano' || dest === 'ambos') {
-      if (pin.valorSano && pin.valorSano !== '---') {
-        extraProps[propS] = pin.valorSano;
+    // Transferir todas las escalas disponibles del pin FPC sin sobrescribir con '---' valores existentes
+    const conectorOrigen = conectoresFpc.find(c => String(c.id) === String(pin.conectorId));
+    const pinOriginal = conectorOrigen?.pines?.find(p => String(p.id) === String(pin.id)) || pin;
+    ['diodo', 'voltio', 'ua', 'ohmio'].forEach(escId => {
+      const pS = getPropSano(escId);
+      const pA = getPropActual(escId);
+      const infoEsc = obtenerValoresPinFpc(pinOriginal, escId);
+      if (dest === 'valorSano' || dest === 'ambos') {
+        if (infoEsc.valorSano && infoEsc.valorSano !== '---') {
+          extraProps[pS] = infoEsc.valorSano;
+        }
       }
-    }
-    if (dest === 'valorActual' || dest === 'ambos') {
-      if (pin.valorActual && pin.valorActual !== '---') {
-        extraProps[propA] = pin.valorActual;
+      if (dest === 'valorActual' || dest === 'ambos') {
+        if (infoEsc.valorActual && infoEsc.valorActual !== '---') {
+          extraProps[pA] = infoEsc.valorActual;
+        }
       }
-    }
+    });
 
-    setComponentes(prev => actualizarPadConPropagacion({
-      componentes: prev,
-      compId: comp.id,
-      padId: pad.id,
-      propiedad: dest === 'valorActual' ? propA : propS,
-      valor: dest === 'valorActual' ? (pin.valorActual || '---') : (pin.valorSano || '---'),
-      propagarRedSano,
-      propagarRedActual,
-      extraProps
-    }));
+    const propPrincipal = dest === 'valorActual' ? propA : propS;
+    const valorPrincipal = extraProps[propPrincipal];
+
+    setComponentes(prev => {
+      if (valorPrincipal && valorPrincipal !== '---') {
+        return actualizarPadConPropagacion({
+          componentes: prev,
+          compId: comp.id,
+          padId: pad.id,
+          propiedad: propPrincipal,
+          valor: valorPrincipal,
+          propagarRedSano,
+          propagarRedActual,
+          extraProps
+        });
+      }
+      // Si en la escala activa el pin FPC no tenía valor, aplicar extraProps solo al pad sin borrar la red con '---'
+      return prev.map(c => {
+        if (c.id !== comp.id) return c;
+        return {
+          ...c,
+          pads: c.pads.map(p => (p.id === pad.id ? { ...p, ...extraProps } : p))
+        };
+      });
+    });
 
     setSelectedCompId(comp.id);
     setSelectedPadId(pad.id);
@@ -2657,6 +2737,7 @@ export default function VisorMapeoPCB({
   const actualizarPropiedadPad = (padId, prop, valor, extraCategoria = null, compIdObjetivo = null) => {
     const cId = compIdObjetivo || selectedCompId;
     if (!cId) return;
+    edicionMapaRealizadaRef.current = true;
 
     // Si es propiedad de medición (sano o actual), usar actualizador central con propagación
     const esPropSano = prop.startsWith('valorSano');
@@ -2713,7 +2794,7 @@ export default function VisorMapeoPCB({
               actualizacion.categoria = 'tierra';
             } else {
               actualizacion.tipo = cat;
-              if (p.netName === 'GND' || p.tipo === 'GND' || p.valorActualDiodo === '0.000') {
+              if (p.netName === 'GND' || p.tipo === 'GND') {
                 actualizacion.valorActualDiodo = '---';
                 actualizacion.valorSanoDiodo = '---';
               }
@@ -2728,7 +2809,7 @@ export default function VisorMapeoPCB({
               actualizacion.tipo = 'NC';
               actualizacion.categoria = 'tierra';
             } else if (valLimpio) {
-              if (p.netName === 'GND' || p.tipo === 'GND' || p.valorActualDiodo === '0.000') {
+              if ((p.netName === 'GND' || p.tipo === 'GND') && p.valorSanoDiodo === '0.000') {
                 actualizacion.valorActualDiodo = '---';
                 actualizacion.valorSanoDiodo = '---';
               }
@@ -2886,6 +2967,40 @@ export default function VisorMapeoPCB({
 
   const ejecutarGuardadoManualBoardview = useCallback(async () => {
     if (!onGuardar || !puedeEditarMapa || guardando) return;
+
+    // Rescatar únicamente en el propio pad (sin mezclar con otros pads ni con el FPC)
+    // cualquier medición huérfana en valorActual* si su propio valorSano* estaba vacío.
+    const esValido = (v) => v !== undefined && v !== null && String(v).trim() !== '' && v !== '---';
+    let huboRescatePropio = false;
+    const compsSeguros = componentes.map(comp => {
+      if (!comp || !Array.isArray(comp.pads)) return comp;
+      let cambioEnComp = false;
+      const nuevosPads = comp.pads.map(p => {
+        if (!p) return p;
+        const nNorm = normalizarNetName(p.netName);
+        if (p.tipo === 'GND' || p.tipo === 'NC' || nNorm === 'GND' || nNorm === 'NC') return p;
+
+        let modPad = null;
+        ['diodo', 'voltio', 'ua', 'ohmio'].forEach(escId => {
+          const propS = getPropSano(escId);
+          const propA = getPropActual(escId);
+          if (!esValido(p[propS]) && esValido(p[propA])) {
+            if (!modPad) modPad = { ...p };
+            modPad[propS] = p[propA];
+            cambioEnComp = true;
+            huboRescatePropio = true;
+          }
+        });
+
+        return modPad || p;
+      });
+      return cambioEnComp ? { ...comp, pads: nuevosPads } : comp;
+    });
+
+    if (huboRescatePropio) {
+      setComponentes(compsSeguros);
+    }
+
     const sectoresConsolidados = {
       ...sectores,
       [sectorPlaca]: {
@@ -2893,13 +3008,13 @@ export default function VisorMapeoPCB({
         imagenCaraA: imgPlacaCaraAUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraAUrl,
         imagenCaraB: imgPlacaCaraBUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraBUrl,
         imagenEsquema: imgEsquemaUrl,
-        componentes: componentes,
+        componentes: compsSeguros,
         rutasRedes: rutasRedes
       }
     };
     const res = await onGuardar({
       sectores: sectoresConsolidados,
-      componentes,
+      componentes: compsSeguros,
       imagenPlacaCaraA: imgPlacaCaraAUrl,
       imagenPlacaCaraB: imgPlacaCaraBUrl,
       imagenEsquema: imgEsquemaUrl,
@@ -6119,18 +6234,26 @@ export default function VisorMapeoPCB({
                       <div style={{ display: 'flex', gap: '8px' }}>
                         <button
                           onClick={() => {
+                            if (puedeEditarMapa) {
+                              grabarMedicionActual(lecturaEnVivo);
+                              return;
+                            }
                             guardarSnapshotHistorial();
                             confirmarMedicionActual(lecturaEnVivo, true);
                           }}
                           disabled={lecturaEnVivo === '----'}
                           style={{ ...styles.btn, flex: 1, backgroundColor: ESCALAS_CONFIG.find(e => e.id === activeScale)?.color || '#3b82f6', color: 'white' }}
-                          title={`Registrar valor en escala ${activeScale.toUpperCase()}`}
+                          title={puedeEditarMapa ? `Guardar en Valor Sano (${activeScale.toUpperCase()})` : `Registrar medición en escala ${activeScale.toUpperCase()}`}
                         >
                           Grabar {activeScale.toUpperCase()}: {lecturaEnVivo}
                         </button>
 
                         <button
                           onClick={() => {
+                            if (puedeEditarMapa) {
+                              grabarMedicionActual('OL');
+                              return;
+                            }
                             guardarSnapshotHistorial();
                             confirmarMedicionActual('OL', true);
                           }}
@@ -6233,37 +6356,41 @@ export default function VisorMapeoPCB({
                               </button>
                             </div>
 
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', alignItems: 'center' }}>
-                              {/* Valor Sano Referencia */}
+                            {puedeEditarMapa ? (
+                              /* MODO ESTUDIO: Único campo permanente para el Valor Guardado (nunca usa el campo volátil de prueba) */
                               <div>
-                                <label style={{ fontSize: '0.68rem', color: '#9ca3af', display: 'block', marginBottom: '4px' }}>
-                                  Valor Sano ({cfgEscalaActiva.unidad}):
-                                </label>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                                  <label style={{ fontSize: '0.68rem', color: '#9ca3af' }}>
+                                    Valor Guardado en este Pad ({cfgEscalaActiva.unidad}):
+                                  </label>
+                                  {valSano && valSano !== '---' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        guardarSnapshotHistorial();
+                                        actualizarPropiedadPad(padActivo.id, propSanoActivo, '---');
+                                      }}
+                                      style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: '0.65rem', cursor: 'pointer', textDecoration: 'underline' }}
+                                      title="Borrar explícitamente el valor de este pad"
+                                    >
+                                      Borrar valor
+                                    </button>
+                                  )}
+                                </div>
                                 <input
                                   type="text"
                                   placeholder="---"
-                                  disabled={!puedeEditarMapa}
                                   value={valSano !== undefined && valSano !== '---' ? valSano : ''}
-                                  onFocus={(e) => {
-                                    valorInicialSanoRef.current = e.target.value || '';
+                                  onFocus={() => {
                                     snapshotTomadoSanoRef.current = false;
                                   }}
                                   onChange={(e) => {
-                                    if (!puedeEditarMapa) return;
                                     if (!snapshotTomadoSanoRef.current) {
                                       guardarSnapshotHistorial();
                                       snapshotTomadoSanoRef.current = true;
                                     }
-                                    actualizarPropiedadPad(padActivo.id, propSanoActivo, e.target.value);
-                                  }}
-                                  onBlur={(e) => {
-                                    if (!puedeEditarMapa) return;
-                                    const norm = normalizarValorMedicion(e.target.value);
-                                    if (norm !== e.target.value) {
-                                      actualizarPropiedadPad(padActivo.id, propSanoActivo, norm);
-                                    }
-                                    snapshotTomadoSanoRef.current = false;
-                                    valorInicialSanoRef.current = norm;
+                                    const raw = e.target.value;
+                                    actualizarPropiedadPad(padActivo.id, propSanoActivo, raw.trim() === '' ? '---' : raw.replace(',', '.'));
                                   }}
                                   style={{
                                     width: '100%',
@@ -6275,78 +6402,99 @@ export default function VisorMapeoPCB({
                                     fontWeight: 'bold',
                                     fontSize: '0.95rem',
                                     textAlign: 'center',
-                                    outline: 'none',
-                                    opacity: puedeEditarMapa ? 1 : 0.65,
-                                    cursor: puedeEditarMapa ? 'text' : 'not-allowed'
+                                    outline: 'none'
                                   }}
-                                  title={puedeEditarMapa ? 'Valor de referencia de placa sana' : 'Protegido en Modo Diagnóstico'}
+                                  title="Valor permanente de este pad (solo cambia si escribes aquí)"
                                 />
                               </div>
-
-                              {/* Medición Registrada Actual (Editable Manualmente) */}
-                              <div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                                  <label style={{ fontSize: '0.68rem', color: '#9ca3af' }}>
-                                    Medición Actual:
+                            ) : (
+                              /* MODO MEDICIÓN / DIAGNÓSTICO: Referencia 100% blindada (solo lectura) + Medición de Prueba aislada */
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', alignItems: 'center' }}>
+                                <div>
+                                  <label style={{ fontSize: '0.68rem', color: '#9ca3af', display: 'block', marginBottom: '4px' }}>
+                                    Ref. Guardada ({cfgEscalaActiva.unidad}):
                                   </label>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      guardarSnapshotHistorial();
-                                      confirmarMedicionActual('---', false);
-                                      valorInicialMedicionActualRef.current = '---';
+                                  <div
+                                    style={{
+                                      width: '100%',
+                                      padding: '8px',
+                                      backgroundColor: '#090d16',
+                                      border: '1px solid #374151',
+                                      borderRadius: '6px',
+                                      color: '#10b981',
+                                      fontWeight: 'bold',
+                                      fontSize: '0.95rem',
+                                      textAlign: 'center',
+                                      userSelect: 'none'
                                     }}
-                                    style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: '0.65rem', cursor: 'pointer', textDecoration: 'underline' }}
-                                    title="Limpiar medición de este pad"
+                                    title="Valor de referencia blindado (no editable en Modo Medición)"
                                   >
-                                    Limpiar
-                                  </button>
+                                    {valSano && valSano !== '---' ? valSano : '---'}
+                                  </div>
                                 </div>
-                                <input
-                                  type="text"
-                                  placeholder="---"
-                                  value={inputMedicionLocal}
-                                  onFocus={() => {
-                                    valorInicialMedicionActualRef.current = inputMedicionLocal || '';
-                                  }}
-                                  onChange={(e) => setInputMedicionLocal(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      e.preventDefault();
+
+                                <div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                                    <label style={{ fontSize: '0.68rem', color: '#9ca3af' }}>
+                                      Medición Prueba:
+                                    </label>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        confirmarMedicionActual('---', false);
+                                        valorInicialMedicionActualRef.current = '---';
+                                      }}
+                                      style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: '0.65rem', cursor: 'pointer', textDecoration: 'underline' }}
+                                      title="Limpiar medición temporal de este pad"
+                                    >
+                                      Limpiar
+                                    </button>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    placeholder="---"
+                                    value={inputMedicionLocal}
+                                    onFocus={() => {
+                                      focoMedicionKeyRef.current = `${compActivo.id}__${padActivo.id}__${activeScale}`;
+                                      valorInicialMedicionActualRef.current = inputMedicionLocal || '';
+                                    }}
+                                    onChange={(e) => setInputMedicionLocal(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        const norm = normalizarValorMedicion(inputMedicionLocal);
+                                        confirmarMedicionActual(norm, true);
+                                        valorInicialMedicionActualRef.current = norm;
+                                      }
+                                    }}
+                                    onBlur={() => {
+                                      const currentKey = `${compActivo.id}__${padActivo.id}__${activeScale}`;
+                                      if (focoMedicionKeyRef.current !== currentKey) return;
+                                      focoMedicionKeyRef.current = null;
                                       const norm = normalizarValorMedicion(inputMedicionLocal);
                                       const inicialNorm = normalizarValorMedicion(valorInicialMedicionActualRef.current);
                                       if (norm !== inicialNorm) {
-                                        guardarSnapshotHistorial();
+                                        confirmarMedicionActual(norm, false);
+                                        valorInicialMedicionActualRef.current = norm;
                                       }
-                                      confirmarMedicionActual(norm, true);
-                                      valorInicialMedicionActualRef.current = norm;
-                                    }
-                                  }}
-                                  onBlur={() => {
-                                    const norm = normalizarValorMedicion(inputMedicionLocal);
-                                    const inicialNorm = normalizarValorMedicion(valorInicialMedicionActualRef.current);
-                                    if (norm !== inicialNorm) {
-                                      guardarSnapshotHistorial();
-                                      confirmarMedicionActual(norm, false);
-                                      valorInicialMedicionActualRef.current = norm;
-                                    }
-                                  }}
-                                  style={{
-                                    width: '100%',
-                                    padding: '8px',
-                                    backgroundColor: '#111827',
-                                    border: `1px solid ${obtenerColorDePad(padActivo, compActivo.id)}`,
-                                    borderRadius: '6px',
-                                    color: obtenerColorDePad(padActivo, compActivo.id),
-                                    fontWeight: 'bold',
-                                    fontSize: '0.95rem',
-                                    textAlign: 'center',
-                                    outline: 'none'
-                                  }}
-                                  title="Escribe la medición y presiona Enter para guardar (avanza automáticamente si estás en medición guiada)"
-                                />
+                                    }}
+                                    style={{
+                                      width: '100%',
+                                      padding: '8px',
+                                      backgroundColor: '#111827',
+                                      border: `1px solid ${obtenerColorDePad(padActivo, compActivo.id)}`,
+                                      borderRadius: '6px',
+                                      color: obtenerColorDePad(padActivo, compActivo.id),
+                                      fontWeight: 'bold',
+                                      fontSize: '0.95rem',
+                                      textAlign: 'center',
+                                      outline: 'none'
+                                    }}
+                                    title="Medición temporal de diagnóstico (guardada localmente, no altera la referencia)"
+                                  />
+                                </div>
                               </div>
-                            </div>
+                            )}
 
                             {/* Sugerencia Rápida si existe coincidencia en FPC */}
                             {valorFpcDisponible && valorFpcDisponible !== '---' && (
@@ -6367,7 +6515,11 @@ export default function VisorMapeoPCB({
                                   type="button"
                                   onClick={() => {
                                     guardarSnapshotHistorial();
-                                    confirmarMedicionActual(valorFpcDisponible, false);
+                                    if (puedeEditarMapa) {
+                                      actualizarPropiedadPad(padActivo.id, propSanoActivo, valorFpcDisponible);
+                                    } else {
+                                      confirmarMedicionActual(valorFpcDisponible, false);
+                                    }
                                   }}
                                   style={{
                                     padding: '2px 7px',
@@ -6379,7 +6531,7 @@ export default function VisorMapeoPCB({
                                     fontWeight: 'bold',
                                     cursor: 'pointer'
                                   }}
-                                  title="Copiar valor de FPC a Medición Actual"
+                                  title={puedeEditarMapa ? 'Copiar valor de FPC a Valor Sano permanente' : 'Copiar valor de FPC a Medición Actual'}
                                 >
                                   Copiar
                                 </button>
@@ -6403,16 +6555,28 @@ export default function VisorMapeoPCB({
                                   return (
                                     <div key={esc.id} style={{ backgroundColor: '#111827', padding: '6px', borderRadius: '6px', border: '1px solid #27303f' }}>
                                       <div style={{ fontSize: '0.65rem', color: esc.border, fontWeight: 'bold' }}>{esc.label}</div>
-                                      <input
-                                        type="text"
-                                        placeholder="Ref Sano"
-                                        value={vS !== undefined && vS !== '---' ? vS : ''}
-                                        onChange={(e) => actualizarPropiedadPad(padActivo.id, propS, e.target.value)}
-                                        style={{ ...styles.smallInput, width: '100%', fontSize: '0.75rem', padding: '2px 4px', margin: '3px 0', textAlign: 'center' }}
-                                      />
-                                      <div style={{ fontSize: '0.65rem', color: '#9ca3af', textAlign: 'center', marginTop: '2px' }}>
-                                        Act: <strong style={{ color: vA && vA !== '---' ? esc.color : '#6b7280' }}>{vA || '---'}</strong>
-                                      </div>
+                                      {puedeEditarMapa ? (
+                                        <input
+                                          type="text"
+                                          placeholder="---"
+                                          value={vS !== undefined && vS !== '---' ? vS : ''}
+                                          onChange={(e) => {
+                                            guardarSnapshotHistorial();
+                                            const raw = e.target.value;
+                                            actualizarPropiedadPad(padActivo.id, propS, raw.trim() === '' ? '---' : raw.replace(',', '.'));
+                                          }}
+                                          style={{ ...styles.smallInput, width: '100%', fontSize: '0.75rem', padding: '2px 4px', margin: '3px 0', textAlign: 'center' }}
+                                        />
+                                      ) : (
+                                        <div style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 'bold', textAlign: 'center', margin: '4px 0' }}>
+                                          {vS && vS !== '---' ? vS : '---'}
+                                        </div>
+                                      )}
+                                      {!puedeEditarMapa && (
+                                        <div style={{ fontSize: '0.65rem', color: '#9ca3af', textAlign: 'center', marginTop: '2px' }}>
+                                          Act: <strong style={{ color: vA && vA !== '---' ? esc.color : '#6b7280' }}>{vA || '---'}</strong>
+                                        </div>
+                                      )}
                                     </div>
                                   );
                                 })}

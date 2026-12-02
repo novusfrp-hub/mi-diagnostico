@@ -241,33 +241,37 @@ export function autoMatchFpcBoardview({
       }
 
       if (pinEncontrado) {
-        const valoresPin = obtenerValoresPinFpc(pinEncontrado, escala);
+        const escalasAEvaluar = ['diodo', 'voltio', 'ua', 'ohmio'];
         const actualizaciones = {};
         let actualizado = false;
 
-        // Evaluar destino Sano
-        if (destino === 'valorSano' || destino === 'ambos') {
-          const valorActualEnPad = pad[propSano];
-          const estaVacio = !valorActualEnPad || valorActualEnPad === '---';
-          if (!soloVacios || estaVacio) {
-            if (valoresPin.valorSano && valoresPin.valorSano !== '---') {
-              actualizaciones[propSano] = valoresPin.valorSano;
-              actualizado = true;
-            }
-          }
-        }
+        escalasAEvaluar.forEach(escId => {
+          const pSano = getPropSano(escId);
+          const pAct = getPropActual(escId);
+          const valoresPinEsc = obtenerValoresPinFpc(pinEncontrado, escId);
 
-        // Evaluar destino Actual
-        if (destino === 'valorActual' || destino === 'ambos') {
-          const valorActualEnPad = pad[propActual];
-          const estaVacio = !valorActualEnPad || valorActualEnPad === '---';
-          if (!soloVacios || estaVacio) {
-            if (valoresPin.valorActual && valoresPin.valorActual !== '---') {
-              actualizaciones[propActual] = valoresPin.valorActual;
-              actualizado = true;
+          if (destino === 'valorSano' || destino === 'ambos') {
+            const valorActualEnPad = pad[pSano];
+            const estaVacio = !valorActualEnPad || valorActualEnPad === '---';
+            if (!soloVacios || estaVacio) {
+              if (valoresPinEsc.valorSano && valoresPinEsc.valorSano !== '---') {
+                actualizaciones[pSano] = valoresPinEsc.valorSano;
+                actualizado = true;
+              }
             }
           }
-        }
+
+          if (destino === 'valorActual' || destino === 'ambos') {
+            const valorActualEnPad = pad[pAct];
+            const estaVacio = !valorActualEnPad || valorActualEnPad === '---';
+            if (!soloVacios || estaVacio) {
+              if (valoresPinEsc.valorActual && valoresPinEsc.valorActual !== '---') {
+                actualizaciones[pAct] = valoresPinEsc.valorActual;
+                actualizado = true;
+              }
+            }
+          }
+        });
 
         if (actualizado) {
           coincidenciasCount++;
@@ -331,7 +335,10 @@ export function actualizarPadConPropagacion({
 
   const esSano = propiedad.startsWith('valorSano');
   const esActual = propiedad.startsWith('valorActual');
-  const debePropagar = esPropagable && (
+  const esValorVacio = valor === undefined || valor === null || String(valor).trim() === '' || valor === '---';
+  // PROTECCIÓN CRÍTICA: Jamás propagar '---' (vacío) en cascada a otros pads de la misma línea,
+  // para evitar borrar accidentalmente valores previamente guardados en la red.
+  const debePropagar = esPropagable && !esValorVacio && (
     (esSano && propagarRedSano) ||
     (esActual && propagarRedActual)
   );
