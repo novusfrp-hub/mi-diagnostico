@@ -485,8 +485,12 @@ export default function VisorMapeoPCB({
     return Array.isArray(comps) && comps.length > 0 ? comps[0]?.id : null;
   });
   const [selectedPadId, setSelectedPadId] = useState('1'); // '1' | '2'
-  const [sidebarAbierto, setSidebarAbierto] = useState(true);
+  const [sidebarAbierto, setSidebarAbierto] = useState(() => modoInicial !== 'vista');
   const [mostrarTodasEscalas, setMostrarTodasEscalas] = useState(false);
+  const [rutasRedes, setRutasRedes] = useState(() => {
+    const secInit = sectorInicial || 'Placa Completa';
+    return (sectoresIniciales && sectoresIniciales[secInit]?.rutasRedes) || {};
+  });
 
   // --- Capas de Imágenes de Fondo (Placa Cara A, Placa Cara B + Esquemático) ---
   const [capaActiva, setCapaActiva] = useState('placa'); // 'placa' | 'esquema'
@@ -610,6 +614,7 @@ export default function VisorMapeoPCB({
         if (secData.componentes) setComponentes(secData.componentes);
         if (secData.imagenCaraA) setImgPlacaCaraAUrl(secData.imagenCaraA);
         if (secData.imagenCaraB) setImgPlacaCaraBUrl(secData.imagenCaraB);
+        setRutasRedes(secData.rutasRedes || {});
       }
     }
   }, [sectoresIniciales]);
@@ -937,7 +942,8 @@ export default function VisorMapeoPCB({
           imagenCaraA: imgPlacaCaraAUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraAUrl,
           imagenCaraB: imgPlacaCaraBUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraBUrl,
           imagenEsquema: imgEsquemaUrl,
-          componentes: componentes
+          componentes: componentes,
+          rutasRedes: rutasRedes
         }
       };
       onCambiosRef.current({
@@ -950,7 +956,7 @@ export default function VisorMapeoPCB({
       });
     }, 400);
     return () => clearTimeout(t);
-  }, [componentes, imgPlacaCaraAUrl, imgPlacaCaraBUrl, imgEsquemaUrl, sectorPlaca, sectores, modoOperacion]);
+  }, [componentes, imgPlacaCaraAUrl, imgPlacaCaraBUrl, imgEsquemaUrl, sectorPlaca, sectores, modoOperacion, rutasRedes]);
 
   // Sonido Beep Sintetizado de Confirmación (Web Audio API)
   const playBeep = useCallback(() => {
@@ -971,51 +977,102 @@ export default function VisorMapeoPCB({
     } catch (e) { }
   }, []);
 
-  // Fit to view
-  const fitToView = useCallback(() => {
+  // Fit to view (acepta dimensiones directas para evitar condiciones de carrera con refs)
+  const fitToView = useCallback((overrideSize = null) => {
     const svg = svgRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
-    const cw = rect.width || 800;
-    const ch = rect.height || 600;
-    const pad = 50;
+    if (!rect.width || !rect.height) return;
+    const cw = rect.width;
+    const ch = rect.height;
+    const pad = 48;
 
-    const baseW = capaActiva === 'esquema' ? (esquemaSizeRef.current.w || 1024) : (placaSizeRef.current.w || 1024);
-    const baseH = capaActiva === 'esquema' ? (esquemaSizeRef.current.h || 1024) : (placaSizeRef.current.h || 1024);
+    const sizeFuente = (overrideSize && overrideSize.w && overrideSize.h)
+      ? overrideSize
+      : (capaActiva === 'esquema' ? esquemaSizeRef.current : placaSizeRef.current);
+
+    const baseW = sizeFuente?.w || 1024;
+    const baseH = sizeFuente?.h || 1024;
 
     const scale = Math.min((cw - pad) / baseW, (ch - pad) / baseH);
     const z = Math.max(0.15, Math.min(4, scale));
     setZoom(z);
-    setPosicion({ x: (cw - baseW * z) / 2, y: (ch - baseH * z) / 2 });
+    setPosicion({
+      x: Math.round((cw - baseW * z) / 2),
+      y: Math.round((ch - baseH * z) / 2)
+    });
   }, [capaActiva]);
 
   // Cargar dimensiones de imagen Placa (según Cara A o Cara B activa)
   useEffect(() => {
     if (!activeImgPlacaUrl) return;
+    let cancelado = false;
     const img = new Image();
     img.onload = () => {
+      if (cancelado) return;
       const w = img.naturalWidth || img.width || 1024;
       const h = img.naturalHeight || img.height || 1024;
+      placaSizeRef.current = { w, h };
       setPlacaSize({ w, h });
-      if (capaActiva === 'placa') requestAnimationFrame(() => fitToView());
+      if (capaActiva === 'placa') {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (!cancelado) fitToView({ w, h });
+          });
+        });
+      }
     };
-    img.onerror = () => setPlacaSize({ w: 1024, h: 1024 });
+    img.onerror = () => {
+      placaSizeRef.current = { w: 1024, h: 1024 };
+      setPlacaSize({ w: 1024, h: 1024 });
+    };
     img.src = activeImgPlacaUrl;
+    return () => { cancelado = true; };
   }, [activeImgPlacaUrl, fitToView, capaActiva]);
 
   // Cargar dimensiones de imagen Esquemático
   useEffect(() => {
     if (!imgEsquemaUrl) return;
+    let cancelado = false;
     const img = new Image();
     img.onload = () => {
+      if (cancelado) return;
       const w = img.naturalWidth || img.width || 1024;
       const h = img.naturalHeight || img.height || 1024;
+      esquemaSizeRef.current = { w, h };
       setEsquemaSize({ w, h });
-      if (capaActiva === 'esquema') requestAnimationFrame(() => fitToView());
+      if (capaActiva === 'esquema') {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (!cancelado) fitToView({ w, h });
+          });
+        });
+      }
     };
-    img.onerror = () => setEsquemaSize({ w: 1024, h: 1024 });
+    img.onerror = () => {
+      esquemaSizeRef.current = { w: 1024, h: 1024 };
+      setEsquemaSize({ w: 1024, h: 1024 });
+    };
     img.src = imgEsquemaUrl;
+    return () => { cancelado = true; };
   }, [imgEsquemaUrl, fitToView, capaActiva]);
+
+  // Re-centrar suavemente el eje horizontal cuando se abre/cierra el panel lateral o cambia el modo de vista
+  const svgWidthPrevRef = useRef(null);
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      const svg = svgRef.current;
+      if (!svg) return;
+      const nuevoAncho = svg.getBoundingClientRect().width;
+      if (!nuevoAncho) return;
+      if (svgWidthPrevRef.current !== null && Math.abs(nuevoAncho - svgWidthPrevRef.current) > 10) {
+        const deltaX = (nuevoAncho - svgWidthPrevRef.current) / 2;
+        setPosicion(prev => ({ ...prev, x: Math.round(prev.x + deltaX) }));
+      }
+      svgWidthPrevRef.current = nuevoAncho;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [esModoVista, sidebarAbierto]);
 
   // Zoom al cursor
   useEffect(() => {
@@ -2763,6 +2820,40 @@ export default function VisorMapeoPCB({
     );
   };
 
+  // --- Gestión de Rutas Ortogonales Manuales por Red ---
+  const actualizarRutaArista = useCallback((rutaNetKey, edgeKey, nuevosNodos) => {
+    setRutasRedes(prev => {
+      const copia = { ...prev };
+      const mapaNet = { ...(copia[rutaNetKey] || {}) };
+      if (nuevosNodos === null) {
+        delete mapaNet[edgeKey];
+      } else {
+        mapaNet[edgeKey] = nuevosNodos;
+      }
+      if (Object.keys(mapaNet).length === 0) {
+        delete copia[rutaNetKey];
+      } else {
+        copia[rutaNetKey] = mapaNet;
+      }
+      return copia;
+    });
+  }, []);
+
+  const resetearRutasRedActiva = useCallback(() => {
+    if (!activeNetName) return;
+    const rutaNetKey = `${caraPlaca}__${normalizarNetName(activeNetName)}`;
+    setRutasRedes(prev => {
+      if (!prev[rutaNetKey]) return prev;
+      const copia = { ...prev };
+      delete copia[rutaNetKey];
+      return copia;
+    });
+    setAvisoHudInline({
+      tipo: 'exito',
+      texto: `↺ Pista ${activeNetName} restaurada a trazado ortogonal automático.`
+    });
+  }, [activeNetName, caraPlaca]);
+
   // --- Funciones de Gestión y Navegación de Sectores y Caras ---
 
   // Reasigna / Renombra un sector transfiriendo todas las fotos y SMDs sin perder datos
@@ -2778,13 +2869,15 @@ export default function VisorMapeoPCB({
       imagenCaraA: imgPlacaCaraAUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraAUrl,
       imagenCaraB: imgPlacaCaraBUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraBUrl,
       imagenEsquema: imgEsquemaUrl,
-      componentes: componentes
+      componentes: componentes,
+      rutasRedes: rutasRedes
     } : (sectores[origen] || {
       nombre: destino,
       imagenCaraA: '',
       imagenCaraB: '',
       imagenEsquema: '',
-      componentes: []
+      componentes: [],
+      rutasRedes: {}
     });
 
     const copia = { ...sectores };
@@ -2862,7 +2955,8 @@ export default function VisorMapeoPCB({
         imagenCaraA: imgPlacaCaraAUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraAUrl,
         imagenCaraB: imgPlacaCaraBUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraBUrl,
         imagenEsquema: imgEsquemaUrl,
-        componentes: componentes
+        componentes: componentes,
+        rutasRedes: rutasRedes
       }
     };
 
@@ -2872,7 +2966,8 @@ export default function VisorMapeoPCB({
       imagenCaraA: '',
       imagenCaraB: '',
       imagenEsquema: '',
-      componentes: []
+      componentes: [],
+      rutasRedes: {}
     };
 
     sectoresActualizados[nuevoNombreSector] = destino;
@@ -2884,6 +2979,7 @@ export default function VisorMapeoPCB({
     setImgPlacaCaraBUrl(destino.imagenCaraB || '');
     setImgEsquemaUrl(destino.imagenEsquema || '');
     setComponentes(Array.isArray(destino.componentes) ? destino.componentes : []);
+    setRutasRedes(destino.rutasRedes || {});
     if (caraObjetivo) {
       setCaraPlaca(caraObjetivo);
     }
@@ -3201,9 +3297,9 @@ export default function VisorMapeoPCB({
                 fontSize: '0.7rem',
                 cursor: 'pointer'
               }}
-              title="Vista Limpia: placa al 100% sin menús ni formularios de edición"
+              title="Vista Consulta: placa al 100% sin menús ni formularios de edición (pasa el mouse sobre un pad para ver las 4 escalas)"
             >
-              👁️ Solo Ver
+              🔍 Consulta
             </button>
             <button
               type="button"
@@ -3456,43 +3552,47 @@ export default function VisorMapeoPCB({
             </div>
           )}
 
-          <div style={styles.divider} />
+          {/* Selector de Escalas de Medición (oculto en Modo Consulta ya que el tooltip muestra las 4 escalas) */}
+          {!esModoVista && (
+            <>
+              <div style={styles.divider} />
 
-          {/* Selector de Escalas de Medición (Diodo, Voltios, uA, Ohmios) */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#111827', padding: '3px 4px', borderRadius: '8px', border: '1px solid #374151' }}>
-            <span style={{ fontSize: '0.68rem', color: '#9ca3af', fontWeight: 'bold', marginLeft: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}>
-              <Gauge size={13} /> Escala:
-            </span>
-            {ESCALAS_CONFIG.map(esc => {
-              const isSelected = activeScale === esc.id;
-              return (
-                <button
-                  key={esc.id}
-                  onClick={() => seleccionarEscala(esc.id)}
-                  style={{
-                    padding: '4px 9px',
-                    borderRadius: '5px',
-                    border: isSelected ? `1.5px solid ${esc.border}` : '1px solid transparent',
-                    background: isSelected ? esc.color : 'transparent',
-                    color: isSelected ? '#ffffff' : '#9ca3af',
-                    fontWeight: 'bold',
-                    fontSize: '0.72rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s',
-                    boxShadow: isSelected ? `0 0 8px ${esc.color}66` : 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '3px'
-                  }}
-                  title={`Gira el dial del multímetro a ${esc.label} y haz clic aquí`}
-                >
-                  {esc.label}
-                </button>
-              );
-            })}
-          </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#111827', padding: '3px 4px', borderRadius: '8px', border: '1px solid #374151' }}>
+                <span style={{ fontSize: '0.68rem', color: '#9ca3af', fontWeight: 'bold', marginLeft: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                  <Gauge size={13} /> Escala:
+                </span>
+                {ESCALAS_CONFIG.map(esc => {
+                  const isSelected = activeScale === esc.id;
+                  return (
+                    <button
+                      key={esc.id}
+                      onClick={() => seleccionarEscala(esc.id)}
+                      style={{
+                        padding: '4px 9px',
+                        borderRadius: '5px',
+                        border: isSelected ? `1.5px solid ${esc.border}` : '1px solid transparent',
+                        background: isSelected ? esc.color : 'transparent',
+                        color: isSelected ? '#ffffff' : '#9ca3af',
+                        fontWeight: 'bold',
+                        fontSize: '0.72rem',
+                        cursor: 'pointer',
+                        transition: 'all 0.15s',
+                        boxShadow: isSelected ? `0 0 8px ${esc.color}66` : 'none',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '3px'
+                      }}
+                      title={`Gira el dial del multímetro a ${esc.label} y haz clic aquí`}
+                    >
+                      {esc.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-          <div style={styles.divider} />
+              <div style={styles.divider} />
+            </>
+          )}
 
           {/* Botones de AutoHold y Medición Guiada (ocultos en Modo Solo Ver) */}
           {!esModoVista && (
@@ -3632,7 +3732,8 @@ export default function VisorMapeoPCB({
                         imagenCaraA: imgPlacaCaraAUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraAUrl,
                         imagenCaraB: imgPlacaCaraBUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraBUrl,
                         imagenEsquema: imgEsquemaUrl,
-                        componentes: componentes
+                        componentes: componentes,
+                        rutasRedes: rutasRedes
                       }
                     };
                     const res = await onGuardar({
@@ -3935,13 +4036,30 @@ export default function VisorMapeoPCB({
           )}
         </div>
 
-        {/* Indicador de Línea Activa */}
+        {/* Indicador de Línea Activa + Botón Resetear Ruta Manual */}
         {activeNetName && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', color: '#00ffff' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.75rem', color: '#00ffff' }}>
             <span>Línea Activa:</span>
             <strong style={{ background: 'rgba(0,255,255,0.15)', padding: '2px 8px', borderRadius: '4px', border: '1px solid rgba(0,255,255,0.3)' }}>
               {activeNetName}
             </strong>
+            {puedeEditarMapa && esRedPropagable(activeNetName) && rutasRedes[`${caraPlaca}__${normalizarNetName(activeNetName)}`] && (
+              <button
+                type="button"
+                onClick={resetearRutasRedActiva}
+                style={{
+                  ...styles.imgBtn,
+                  padding: '2px 7px',
+                  fontSize: '0.66rem',
+                  color: '#fbbf24',
+                  borderColor: 'rgba(245, 158, 11, 0.45)',
+                  backgroundColor: 'rgba(245, 158, 11, 0.12)'
+                }}
+                title="Restaurar los codos arrastrados manualmente de esta pista a su ruta automática"
+              >
+                ↺ Resetear Pista
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -4660,11 +4778,16 @@ export default function VisorMapeoPCB({
                 </g>
               )}
 
-              {/* CAPA 3: HILOS VISUALES ESTILO BORNEO (RATSNEST 0-BYTES) */}
+              {/* CAPA 3: HILOS VISUALES ESTILO BORNEO (MST + CHAFLÁN 45° + ARRASTRE) */}
               <BoardviewRatsnest
                 componentesVisibles={componentesVisibles}
                 activeNetName={activeNetName}
                 modoHilos={modoHilos}
+                caraPlaca={caraPlaca}
+                rutasRedes={rutasRedes}
+                editable={puedeEditarMapa && tool === 'select' && !pinFpcActivoParaVincular}
+                getCanvasCoords={getCanvasCoords}
+                onActualizarRutaArista={actualizarRutaArista}
                 obtenerCategoriaInfo={obtenerCategoriaInfo}
               />
 

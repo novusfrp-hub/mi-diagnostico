@@ -3858,7 +3858,7 @@ export default function AppDiagnostico() {
                           boardview: {
                             titulo: '🗺️ Boardview Pro (PCB)',
                             pasos: [
-                              'Elige un sector y entra en 👁️ Solo Ver (vista limpia estilo Borneo), 🩺 Diagnóstico (medir placa cliente) o 🛠️ Estudio (dibujar SMD, Peine FPC, Bandeja FPC y guardar).',
+                              'Elige un sector y entra en 🔍 Consulta (plano limpio estilo Borneo), 🩺 Diagnóstico (medir placa cliente) o 🛠️ Estudio (dibujar SMD, Peine FPC, Bandeja FPC y guardar).',
                               'En Diagnóstico y Estudio tienes el Mini Visor del Multímetro en la esquina superior izquierda con botón directo Conectar / USB ON.',
                               'Activa 🔗 Hilos para ver las rutas estilo Borneo sin gastar espacio en la base de datos.'
                             ],
@@ -4521,9 +4521,9 @@ export default function AppDiagnostico() {
                                   boxShadow: '0 0 18px rgba(0,255,255,0.16)'
                                 }}
                               >
-                                <span style={{ fontSize: '0.92rem', fontWeight: 'bold', color: '#00ffff' }}>👁️ Solo Ver / Consultar</span>
+                                <span style={{ fontSize: '0.92rem', fontWeight: 'bold', color: '#00ffff' }}>🔍 Modo Consulta</span>
                                 <span style={{ fontSize: '0.72rem', color: '#cbd5e1', lineHeight: 1.35 }}>
-                                  Pantalla limpia al 100% estilo Borneo, sin paneles ni menús de edición.
+                                  Plano guía limpio al 100% de pantalla: pasa el cursor sobre cualquier pin para ver todas sus escalas y recorrido de pista.
                                 </span>
                               </button>
 
