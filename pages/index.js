@@ -1533,6 +1533,7 @@ export default function AppDiagnostico() {
   const [modalBoardviewAbierto, setModalBoardviewAbierto] = useState(false);
   const [modoInicialBoardview, setModoInicialBoardview] = useState('vista'); // 'vista' | 'diagnostico' | 'mapeo'
   const [sectorInicialBoardviewOverride, setSectorInicialBoardviewOverride] = useState(null);
+  const [modalAyudaSeccionAbierto, setModalAyudaSeccionAbierto] = useState(false);
   const [formNuevoIc, setFormNuevoIc] = useState({ nombre: '', filas: 5, columnas: 5, esquinaGuia: 'top-left' });
   const [padActivoIc, setPadActivoIc] = useState('A1');
   const [modoIc, setModoIc] = useState('crear');
@@ -3794,7 +3795,110 @@ export default function AppDiagnostico() {
                         <button onClick={() => cambiarSeccionLibreria('ic')} style={{ padding: '10px 15px', borderRadius: '8px', border: 'none', background: seccionLibreria === 'ic' ? '#ec4899' : '#1f2937', color: 'white', fontWeight: 'bold', cursor: 'pointer', flex: 1 }}>Planos IC / BGA</button>
                         <button onClick={() => cambiarSeccionLibreria('rffe')} style={{ padding: '10px 15px', borderRadius: '8px', border: 'none', background: seccionLibreria === 'rffe' ? '#10b981' : '#1f2937', color: 'white', fontWeight: 'bold', cursor: 'pointer', flex: 1 }}>Módulo RFFE</button>
                         <button onClick={() => cambiarSeccionLibreria('boardview')} style={{ padding: '10px 15px', borderRadius: '8px', border: 'none', background: seccionLibreria === 'boardview' ? '#00ffff' : '#1f2937', color: seccionLibreria === 'boardview' ? 'black' : 'white', fontWeight: 'bold', cursor: 'pointer', flex: 1 }}>Boardview PCB</button>
+                        <button
+                          type="button"
+                          onClick={() => setModalAyudaSeccionAbierto(true)}
+                          style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid #374151', background: '#111827', color: '#38bdf8', fontWeight: 'bold', cursor: 'pointer', flex: '0 0 auto' }}
+                          title="Ver guía de uso, funcionalidades y atajos de esta sección"
+                        >
+                          ?
+                        </button>
                       </div>
+
+                      {modalAyudaSeccionAbierto && (() => {
+                        const guias = {
+                          docktest: {
+                            titulo: '🔌 Docktest (Multímetro)',
+                            pasos: [
+                              'Conecta el multímetro UNI-T UT61E+ por USB desde el botón superior.',
+                              'Selecciona la escala (Diodo, Voltio, uA, Ohmio) y toca el campo (VBUS, DP, DM, CC1, CC2).',
+                              'Pulsa Guardar para registrar los valores de referencia de placa buena.'
+                            ],
+                            atajos: ['Espacio / Enter: Avanzar al siguiente campo al capturar.']
+                          },
+                          mc_meter: {
+                            titulo: '⚡ MC Meter (Power Meter USB)',
+                            pasos: [
+                              'Monitorea en vivo VBUS, corriente (IBUS), potencia (W) y líneas D+/D-/CC1/CC2.',
+                              'Puedes desacoplar el medidor en tarjeta flotante, PiP de escritorio o ventana para OBS.'
+                            ],
+                            atajos: ['Usa el botón Re-Acoplar para devolver el instrumento a esta pestaña.']
+                          },
+                          fpc: {
+                            titulo: '📍 Planos FPC',
+                            pasos: [
+                              'En 1. Placa Buena defines pines, nombres de línea y valores patrón.',
+                              'En 2. Diagnóstico la plantilla queda protegida (Golden Lock) y tus pruebas se guardan solo en tu navegador.'
+                            ],
+                            atajos: ['Espacio / Enter: Avanzar al siguiente pin.', 'Voz: Di "ok", "listo" o "siguiente".']
+                          },
+                          fpc_bateria: {
+                            titulo: '🔋 FPC Batería',
+                            pasos: [
+                              'Elige un preset rápido (iPhone / Android) o personaliza los pines del conector de batería.',
+                              'Registra los valores de referencia en diodo, uA y ohmios.'
+                            ],
+                            atajos: ['Espacio / Enter: Avanzar al siguiente pin.']
+                          },
+                          ic: {
+                            titulo: '🔲 Planos IC / BGA',
+                            pasos: [
+                              'Crea un integrado indicando filas, columnas y esquina guía (Top-Left, etc.).',
+                              'Mide pad por pad en la escala activa para detectar cortos o líneas abiertas.'
+                            ],
+                            atajos: ['Espacio / Enter: Avanzar al siguiente pad.']
+                          },
+                          rffe: {
+                            titulo: '📡 Módulo RFFE',
+                            pasos: [
+                              'Conecta el escáner RP2040 por WebSerial para leer los registros e IDs del bus RFFE.'
+                            ],
+                            atajos: []
+                          },
+                          boardview: {
+                            titulo: '🗺️ Boardview Pro (PCB)',
+                            pasos: [
+                              'Elige un sector y entra en 👁️ Solo Ver (vista limpia estilo Borneo), 🩺 Diagnóstico (medir placa cliente) o 🛠️ Estudio (dibujar SMD, Peine FPC, Bandeja FPC y guardar).',
+                              'En Diagnóstico y Estudio tienes el Mini Visor del Multímetro en la esquina superior izquierda con botón directo Conectar / USB ON.',
+                              'Activa 🔗 Hilos para ver las rutas estilo Borneo sin gastar espacio en la base de datos.'
+                            ],
+                            atajos: [
+                              'R: Rotar componente 90° (Estudio).',
+                              '← / →: Navegar pads en Medir en Orden.',
+                              'Enter (en Medición Actual): Guarda (convierte , en .) y avanza.',
+                              'Ctrl + Z / Ctrl + Y: Deshacer / Rehacer.',
+                              'Shift (al dibujar): Alinea pines rectos.',
+                              'Esc: Salir de estampado, medición guiada o dibujo.'
+                            ]
+                          }
+                        };
+                        const info = guias[seccionLibreria] || guias.boardview;
+                        return (
+                          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.75)', zIndex: 4000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }} onClick={() => setModalAyudaSeccionAbierto(false)}>
+                            <div style={{ backgroundColor: '#0f172a', border: '1.5px solid #38bdf8', borderRadius: '14px', maxWidth: '520px', width: '100%', padding: '20px', color: '#e5e7eb', boxShadow: '0 20px 50px rgba(0,0,0,0.8)' }} onClick={(e) => e.stopPropagation()}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '10px', marginBottom: '12px' }}>
+                                <h3 style={{ margin: 0, color: '#38bdf8', fontSize: '1rem' }}>❓ Guía Rápida: {info.titulo}</h3>
+                                <button type="button" onClick={() => setModalAyudaSeccionAbierto(false)} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', fontSize: '1rem', fontWeight: 'bold' }}>✕</button>
+                              </div>
+                              <div style={{ fontSize: '0.8rem', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '14px' }}>
+                                {info.pasos.map((p, idx) => (
+                                  <div key={idx} style={{ backgroundColor: '#111827', padding: '8px 10px', borderRadius: '8px', border: '1px solid #1f2937' }}>
+                                    <strong style={{ color: '#00ffff' }}>{idx + 1}.</strong> {p}
+                                  </div>
+                                ))}
+                              </div>
+                              {info.atajos.length > 0 && (
+                                <div style={{ backgroundColor: '#090d16', padding: '10px 12px', borderRadius: '8px', border: '1px solid #1e293b' }}>
+                                  <div style={{ fontSize: '0.72rem', fontWeight: 'bold', color: '#fbbf24', marginBottom: '6px', textTransform: 'uppercase' }}>⌨️ Atajos y Controles</div>
+                                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.76rem', color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                    {info.atajos.map((a, idx) => <li key={idx}>{a}</li>)}
+                                  </ul>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                     {seccionLibreria === 'docktest' && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
