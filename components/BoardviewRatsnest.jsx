@@ -1,13 +1,26 @@
 // components/BoardviewRatsnest.jsx
-// Trazado vectorial ligero estilo "Borneo Hardware Solutions" + CAD Ortogonal con Chaflán 45°.
+// Trazado vectorial profesional estilo EDA / Borneo Hardware Solutions:
 // - Conecta 2, 3, 4 o N pads mediante Árbol de Expansión Mínima (Prim MST) pasando por el centro exacto de cada pad.
-// - Dibuja tramos ortogonales (0° / 90°) con chaflán limpio de 45° en cada esquina.
-// - En Modo Estudio (editable), permite arrastrar codos (◆) y crear desvíos (+) con imán ortogonal 90° / 45° (Shift).
-// - Animación CSS compositada ultraligera (stroke-dashoffset + opacity, sin drop-shadow).
+// - Dibuja tramos ortogonales estrictos (0° / 90°) con chaflán limpio de 45° en cada esquina.
+// - En Modo Estudio (editable), permite deslizar segmentos rectos completos en paralelo (Orthogonal Segment Sliding),
+//   crear puentes ortogonales locales (Alt + Arrastrar o doble clic en tramo) y auto-fusiona colineales al soltar.
+// - Animación CSS compositada ultraligera con contraste máximo (rieles negros + carril cian + cuadraditos rojos).
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { normalizarNetName, esRedPropagable } from '../utils/boardviewNetUtils';
 
-const UMBRAL_SNAP = 7;
+const UMBRAL_SNAP = 6;
+const COLOR_RIEL_EXTERIOR = '#05070d';
+const COLOR_PISTA_ACTIVA = '#00e5ff';
+const COLOR_PULSO_ACTIVO = '#ff1744'; // Rojo carmesí de alto contraste complementario sobre cian
+
+// Sincronización ligera a nivel de módulo para compartir el drag temporal entre la capa 'pistas' y 'controles'
+// a 60 FPS sin re-renderizar todo VisorMapeoPCB.
+let sharedDragRutaTemp = null;
+const dragRutaListeners = new Set();
+function setSharedDragRutaTemp(nextVal) {
+  sharedDragRutaTemp = nextVal;
+  dragRutaListeners.forEach(fn => fn(nextVal));
+}
 
 /**
  * Construye un Árbol de Expansión Mínima (Algoritmo de Prim) usando distancia Manhattan
@@ -51,27 +64,230 @@ function construirMstPrim(pads) {
 }
 
 /**
- * Genera nodos intermedios ortogonales por defecto (tramo en Z equilibrado)
+ * Genera nodos intermedios estrictamente ortogonales (0° / 90°) por defecto
  * cuando la arista no tiene nodos manuales guardados.
  */
 function generarNodosOrtogonalesAuto(pIni, pFin) {
-  const dx = pFin.x - pIni.x;
-  const dy = pFin.y - pIni.y;
-  if (Math.abs(dx) <= 4 || Math.abs(dy) <= 4) {
+  const x1 = Math.round(pIni.x);
+  const y1 = Math.round(pIni.y);
+  const x2 = Math.round(pFin.x);
+  const y2 = Math.round(pFin.y);
+
+  if (x1 === x2 || y1 === y2) {
     return [];
   }
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    const midX = Math.round((pIni.x + pFin.x) / 2);
+
+  const dx = Math.abs(x2 - x1);
+  const dy = Math.abs(y2 - y1);
+
+  if (dx <= 3) {
+    const midY = Math.round((y1 + y2) / 2);
     return [
-      { x: midX, y: Math.round(pIni.y) },
-      { x: midX, y: Math.round(pFin.y) }
+      { x: x1, y: midY },
+      { x: x2, y: midY }
     ];
   }
-  const midY = Math.round((pIni.y + pFin.y) / 2);
+  if (dy <= 3) {
+    const midX = Math.round((x1 + x2) / 2);
+    return [
+      { x: midX, y: y1 },
+      { x: midX, y: y2 }
+    ];
+  }
+
+  if (dx >= dy) {
+    const midX = Math.round((x1 + x2) / 2);
+    return [
+      { x: midX, y: y1 },
+      { x: midX, y: y2 }
+    ];
+  }
+
+  const midY = Math.round((y1 + y2) / 2);
   return [
-    { x: Math.round(pIni.x), y: midY },
-    { x: Math.round(pFin.x), y: midY }
+    { x: x1, y: midY },
+    { x: x2, y: midY }
   ];
+}
+
+/**
+ * Desliza un segmento recto completo en paralelo (Orthogonal Segment Sliding),
+ * o crea un puente ortogonal local (4 codos a 90°) si crearPuenteLocal === true.
+ */
+function deslizarSegmentoOrtogonal(verticesBase, segIdx, coordMouse, crearPuenteLocal = false, coordInicio = null) {
+  const pts = verticesBase.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+  if (segIdx < 0 || segIdx >= pts.length - 1) return pts.slice(1, -1);
+
+  const A = pts[segIdx];
+  const B = pts[segIdx + 1];
+  const dx = B.x - A.x;
+  const dy = B.y - A.y;
+  const L = Math.hypot(dx, dy);
+  const esHorizontal = Math.abs(dx) >= Math.abs(dy);
+
+  // Modo Puente Local (Alt + Arrastrar sobre un segmento largo >= 48px)
+  if (crearPuenteLocal && L >= 48) {
+    const half = Math.min(28, Math.max(14, Math.round(L * 0.22)));
+    const ancla = coordInicio || coordMouse;
+    const nuevosPts = [...pts];
+
+    if (esHorizontal) {
+      const minX = Math.min(A.x, B.x);
+      const maxX = Math.max(A.x, B.x);
+      const cx = Math.max(minX + half + 6, Math.min(maxX - half - 6, Math.round(ancla.x)));
+      const dir = B.x >= A.x ? 1 : -1;
+      const xIn = Math.round(cx - dir * half);
+      const xOut = Math.round(cx + dir * half);
+      const targetY = Math.round(coordMouse.y);
+
+      nuevosPts.splice(
+        segIdx + 1,
+        0,
+        { x: xIn, y: A.y },
+        { x: xIn, y: targetY },
+        { x: xOut, y: targetY },
+        { x: xOut, y: B.y }
+      );
+      return nuevosPts.slice(1, -1);
+    } else {
+      const minY = Math.min(A.y, B.y);
+      const maxY = Math.max(A.y, B.y);
+      const cy = Math.max(minY + half + 6, Math.min(maxY - half - 6, Math.round(ancla.y)));
+      const dir = B.y >= A.y ? 1 : -1;
+      const yIn = Math.round(cy - dir * half);
+      const yOut = Math.round(cy + dir * half);
+      const targetX = Math.round(coordMouse.x);
+
+      nuevosPts.splice(
+        segIdx + 1,
+        0,
+        { x: A.x, y: yIn },
+        { x: targetX, y: yIn },
+        { x: targetX, y: yOut },
+        { x: B.x, y: yOut }
+      );
+      return nuevosPts.slice(1, -1);
+    }
+  }
+
+  // Modo Estándar: Deslizamiento Paralelo de todo el segmento
+  const nuevosPts = [...pts];
+  const idxIni = segIdx;
+  const idxFin = segIdx + 1;
+  const ultimoIdx = nuevosPts.length - 1;
+
+  if (esHorizontal) {
+    let targetY = Math.round(coordMouse.y);
+    const candidatosSnapY = [pts[0].y, pts[ultimoIdx].y];
+    if (segIdx > 1) candidatosSnapY.push(pts[segIdx - 1].y);
+    if (segIdx + 2 <= ultimoIdx) candidatosSnapY.push(pts[segIdx + 2].y);
+
+    for (const cy of candidatosSnapY) {
+      if (Math.abs(targetY - cy) < UMBRAL_SNAP) {
+        targetY = cy;
+        break;
+      }
+    }
+
+    // Procesar extremo final primero para no alterar idxIni si se inserta un nodo
+    if (idxFin === ultimoIdx) {
+      nuevosPts.splice(idxFin, 0, { x: B.x, y: targetY });
+    } else {
+      nuevosPts[idxFin] = { ...nuevosPts[idxFin], y: targetY };
+    }
+
+    if (idxIni === 0) {
+      nuevosPts.splice(1, 0, { x: A.x, y: targetY });
+    } else {
+      nuevosPts[idxIni] = { ...nuevosPts[idxIni], y: targetY };
+    }
+  } else {
+    let targetX = Math.round(coordMouse.x);
+    const candidatosSnapX = [pts[0].x, pts[ultimoIdx].x];
+    if (segIdx > 1) candidatosSnapX.push(pts[segIdx - 1].x);
+    if (segIdx + 2 <= ultimoIdx) candidatosSnapX.push(pts[segIdx + 2].x);
+
+    for (const cx of candidatosSnapX) {
+      if (Math.abs(targetX - cx) < UMBRAL_SNAP) {
+        targetX = cx;
+        break;
+      }
+    }
+
+    if (idxFin === ultimoIdx) {
+      nuevosPts.splice(idxFin, 0, { x: targetX, y: B.y });
+    } else {
+      nuevosPts[idxFin] = { ...nuevosPts[idxFin], x: targetX };
+    }
+
+    if (idxIni === 0) {
+      nuevosPts.splice(1, 0, { x: targetX, y: A.y });
+    } else {
+      nuevosPts[idxIni] = { ...nuevosPts[idxIni], x: targetX };
+    }
+  }
+
+  return nuevosPts.slice(1, -1);
+}
+
+/**
+ * Auto-fusión / limpieza de vértices redundantes o colineales al soltar el mouse.
+ */
+function simplificarNodosOrtogonales(pIni, nodos, pFin) {
+  let pts = [
+    { x: Math.round(pIni.x), y: Math.round(pIni.y) },
+    ...(Array.isArray(nodos) ? nodos.map(n => ({ x: Math.round(n.x), y: Math.round(n.y) })) : []),
+    { x: Math.round(pFin.x), y: Math.round(pFin.y) }
+  ];
+
+  let cambio = true;
+  let guard = 0;
+  while (cambio && guard < 12) {
+    cambio = false;
+    guard++;
+
+    // 1. Eliminar puntos intermedios prácticamente duplicados
+    const sinDuplicados = [pts[0]];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const prev = sinDuplicados[sinDuplicados.length - 1];
+      if (Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y) >= 2) {
+        sinDuplicados.push(pts[i]);
+      } else {
+        cambio = true;
+      }
+    }
+    const ultimo = pts[pts.length - 1];
+    while (
+      sinDuplicados.length > 1 &&
+      Math.hypot(ultimo.x - sinDuplicados[sinDuplicados.length - 1].x, ultimo.y - sinDuplicados[sinDuplicados.length - 1].y) < 2
+    ) {
+      sinDuplicados.pop();
+      cambio = true;
+    }
+    sinDuplicados.push(ultimo);
+    pts = sinDuplicados;
+
+    // 2. Eliminar vértices intermedios colineales (3 puntos seguidos en misma X o misma Y)
+    if (pts.length >= 3) {
+      const sinColineales = [pts[0]];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const prev = sinColineales[sinColineales.length - 1];
+        const curr = pts[i];
+        const next = pts[i + 1];
+        const colinealV = Math.abs(prev.x - curr.x) <= 2 && Math.abs(curr.x - next.x) <= 2;
+        const colinealH = Math.abs(prev.y - curr.y) <= 2 && Math.abs(curr.y - next.y) <= 2;
+        if (colinealV || colinealH) {
+          cambio = true;
+          continue;
+        }
+        sinColineales.push(curr);
+      }
+      sinColineales.push(pts[pts.length - 1]);
+      pts = sinColineales;
+    }
+  }
+
+  return pts.slice(1, -1);
 }
 
 /**
@@ -118,38 +334,6 @@ function construirPathPcbChaflan(vertices, chaflan = 9) {
   return d;
 }
 
-/**
- * Aplica imán ortogonal (90°) respecto a vértices vecinos o ángulo exacto de 45° con Shift.
- */
-function aplicarSnapOrtogonal(coord, prevPt, nextPt, shiftActivo) {
-  let x = Math.round(coord.x);
-  let y = Math.round(coord.y);
-
-  if (shiftActivo && prevPt) {
-    const dx = x - prevPt.x;
-    const dy = y - prevPt.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 2) {
-      const ang = Math.atan2(dy, dx);
-      const snapAng = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
-      x = Math.round(prevPt.x + Math.cos(snapAng) * dist);
-      y = Math.round(prevPt.y + Math.sin(snapAng) * dist);
-      return { x, y };
-    }
-  }
-
-  if (prevPt) {
-    if (Math.abs(x - prevPt.x) < UMBRAL_SNAP) x = Math.round(prevPt.x);
-    if (Math.abs(y - prevPt.y) < UMBRAL_SNAP) y = Math.round(prevPt.y);
-  }
-  if (nextPt) {
-    if (Math.abs(x - nextPt.x) < UMBRAL_SNAP) x = Math.round(nextPt.x);
-    if (Math.abs(y - nextPt.y) < UMBRAL_SNAP) y = Math.round(nextPt.y);
-  }
-
-  return { x, y };
-}
-
 export default function BoardviewRatsnest({
   componentesVisibles = [],
   activeNetName = null,
@@ -157,14 +341,25 @@ export default function BoardviewRatsnest({
   caraPlaca = 'A',
   rutasRedes = {},
   editable = false,
+  capaRender = 'ambas', // 'pistas' | 'controles' | 'ambas'
   getCanvasCoords = null,
   onActualizarRutaArista = null,
   obtenerCategoriaInfo
 }) {
-  // Estado local efímero durante el arrastre para mantener 60 FPS sin re-renderizar VisorMapeoPCB
-  const [dragRutaTemp, setDragRutaTemp] = useState(null); // { rutaNetKey, edgeKey, nodos }
-  const dragRutaTempRef = useRef(null);
-  useEffect(() => { dragRutaTempRef.current = dragRutaTemp; }, [dragRutaTemp]);
+  const [dragRutaTemp, setDragRutaTemp] = useState(sharedDragRutaTemp);
+  const [segHoverKey, setSegHoverKey] = useState(null);
+  const dragRutaTempRef = useRef(sharedDragRutaTemp);
+
+  useEffect(() => {
+    const listener = (val) => {
+      dragRutaTempRef.current = val;
+      setDragRutaTemp(val);
+    };
+    dragRutaListeners.add(listener);
+    return () => {
+      dragRutaListeners.delete(listener);
+    };
+  }, []);
 
   const rutas = useMemo(() => {
     if (modoHilos === 'off' || !Array.isArray(componentesVisibles) || componentesVisibles.length === 0) {
@@ -179,14 +374,18 @@ export default function BoardviewRatsnest({
       return [];
     }
 
-    // Agrupar pads por netName normalizado
+    // Si solo renderizamos controles interactivos, únicamente necesitamos la red activa
+    if (capaRender === 'controles' && (!editable || !activeNorm)) {
+      return [];
+    }
+
     const grupos = new Map();
     componentesVisibles.forEach(comp => {
       if (!comp || !Array.isArray(comp.pads)) return;
       comp.pads.forEach(pad => {
         if (!pad || !esRedPropagable(pad.netName)) return;
         const netNorm = normalizarNetName(pad.netName);
-        if (modoHilos === 'activo' && netNorm !== activeNorm) return;
+        if ((modoHilos === 'activo' || capaRender === 'controles') && netNorm !== activeNorm) return;
 
         if (!grupos.has(netNorm)) {
           const catInfo = obtenerCategoriaInfo ? obtenerCategoriaInfo(pad.netName || pad.tipo, pad) : null;
@@ -194,7 +393,7 @@ export default function BoardviewRatsnest({
             netNorm,
             rutaNetKey: `${caraPlaca}__${netNorm}`,
             netLabel: pad.netName,
-            color: catInfo?.color || '#00ffff',
+            color: catInfo?.color || COLOR_PISTA_ACTIVA,
             esActiva: netNorm === activeNorm,
             puntos: []
           });
@@ -244,41 +443,45 @@ export default function BoardviewRatsnest({
       });
     });
 
-    // Dibujar primero las inactivas y al final la red activa para que quede encima
     resultado.sort((a, b) => Number(a.esActiva) - Number(b.esActiva));
     return resultado;
-  }, [componentesVisibles, activeNetName, modoHilos, caraPlaca, rutasRedes, dragRutaTemp, obtenerCategoriaInfo]);
+  }, [componentesVisibles, activeNetName, modoHilos, caraPlaca, rutasRedes, dragRutaTemp, obtenerCategoriaInfo, capaRender, editable]);
 
-  const iniciarArrastreNodo = (e, rutaNetKey, edgeKey, nodosBase, idxNodo) => {
+  const iniciarArrastreSegmento = (e, rutaNetKey, arista, segIdx) => {
     if (!editable || !getCanvasCoords) return;
     e.stopPropagation();
     e.preventDefault();
 
-    setDragRutaTemp({ rutaNetKey, edgeKey, nodos: nodosBase });
+    const coordInicio = getCanvasCoords(e);
+    const verticesBase = arista.vertices.map(v => ({ x: Math.round(v.x), y: Math.round(v.y) }));
+    const crearPuenteLocal = Boolean(e.altKey);
+    let haMovido = false;
 
     const onMouseMove = (ev) => {
-      const actual = dragRutaTempRef.current;
-      if (!actual) return;
       const coords = getCanvasCoords(ev);
+      if (!haMovido && Math.hypot(coords.x - coordInicio.x, coords.y - coordInicio.y) < 3) {
+        return;
+      }
+      haMovido = true;
 
-      // Buscar vértices vecinos para snap
-      const grupoRuta = rutas.find(r => r.rutaNetKey === rutaNetKey);
-      const arista = grupoRuta?.aristas.find(a => a.edgeKey === edgeKey);
-      const prevPt = idxNodo === 0 ? arista?.pIni : actual.nodos[idxNodo - 1];
-      const nextPt = idxNodo === actual.nodos.length - 1 ? arista?.pFin : actual.nodos[idxNodo + 1];
-
-      const puntoSnapped = aplicarSnapOrtogonal(coords, prevPt, nextPt, ev.shiftKey);
-      const nuevosNodos = actual.nodos.map((n, i) => (i === idxNodo ? puntoSnapped : n));
-      setDragRutaTemp({ rutaNetKey, edgeKey, nodos: nuevosNodos });
+      const nuevosNodos = deslizarSegmentoOrtogonal(
+        verticesBase,
+        segIdx,
+        coords,
+        crearPuenteLocal,
+        coordInicio
+      );
+      setSharedDragRutaTemp({ rutaNetKey, edgeKey: arista.edgeKey, nodos: nuevosNodos });
     };
 
     const onMouseUp = () => {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
       const finalState = dragRutaTempRef.current;
-      setDragRutaTemp(null);
-      if (finalState && onActualizarRutaArista) {
-        onActualizarRutaArista(finalState.rutaNetKey, finalState.edgeKey, finalState.nodos);
+      setSharedDragRutaTemp(null);
+      if (haMovido && finalState && onActualizarRutaArista) {
+        const nodosLimpios = simplificarNodosOrtogonales(arista.pIni, finalState.nodos, arista.pFin);
+        onActualizarRutaArista(finalState.rutaNetKey, finalState.edgeKey, nodosLimpios);
       }
     };
 
@@ -286,167 +489,202 @@ export default function BoardviewRatsnest({
     window.addEventListener('mouseup', onMouseUp);
   };
 
-  const iniciarDesvioEnSegmento = (e, rutaNetKey, arista, segIdx) => {
-    if (!editable || !getCanvasCoords) return;
+  const insertarPuenteDobleClic = (e, rutaNetKey, arista, segIdx) => {
+    if (!editable || !getCanvasCoords || !onActualizarRutaArista) return;
     e.stopPropagation();
     e.preventDefault();
 
-    const coords = getCanvasCoords(e);
-    const vPrev = arista.vertices[segIdx];
-    const vNext = arista.vertices[segIdx + 1];
-    const puntoInicial = aplicarSnapOrtogonal(coords, vPrev, vNext, e.shiftKey);
+    const coordClick = getCanvasCoords(e);
+    const vA = arista.vertices[segIdx];
+    const vB = arista.vertices[segIdx + 1];
+    if (!vA || !vB) return;
 
-    const nodosConNuevo = [...arista.nodos];
-    // segIdx 0 corresponde a insertar en posición 0 de nodos (entre pIni y nodos[0])
-    nodosConNuevo.splice(segIdx, 0, puntoInicial);
+    const L = Math.hypot(vB.x - vA.x, vB.y - vA.y);
+    if (L < 48) return;
 
-    iniciarArrastreNodo(e, rutaNetKey, arista.edgeKey, nodosConNuevo, segIdx);
+    const esHorizontal = Math.abs(vB.x - vA.x) >= Math.abs(vB.y - vA.y);
+    const destino = esHorizontal
+      ? { x: coordClick.x, y: coordClick.y - 22 }
+      : { x: coordClick.x - 22, y: coordClick.y };
+
+    const nuevosNodos = deslizarSegmentoOrtogonal(arista.vertices, segIdx, destino, true, coordClick);
+    const nodosLimpios = simplificarNodosOrtogonales(arista.pIni, nuevosNodos, arista.pFin);
+    onActualizarRutaArista(rutaNetKey, arista.edgeKey, nodosLimpios);
   };
 
   if (rutas.length === 0) return null;
 
+  const mostrarPistas = capaRender === 'ambas' || capaRender === 'pistas';
+  const mostrarControles = editable && (capaRender === 'ambas' || capaRender === 'controles');
+
   return (
-    <g className="boardview-ratsnest-layer" style={{ pointerEvents: 'none' }}>
-      <style>{`
-        @keyframes pcbSignalFlow {
-          from { stroke-dashoffset: 26; }
-          to { stroke-dashoffset: 0; }
-        }
-        @keyframes pcbTracePulse {
-          0%, 100% { opacity: 0.82; }
-          50% { opacity: 1; }
-        }
-        .pcb-trace-active-base {
-          animation: pcbTracePulse 1.8s ease-in-out infinite;
-        }
-        .pcb-trace-active-flow {
-          stroke-dasharray: 7 19;
-          animation: pcbSignalFlow 1.1s linear infinite;
-        }
-      `}</style>
+    <g
+      className={capaRender === 'controles' ? 'boardview-ratsnest-controls' : 'boardview-ratsnest-layer'}
+      style={{ pointerEvents: 'none' }}
+    >
+      {mostrarPistas && (
+        <style>{`
+          @keyframes pcbSignalFlow {
+            from { stroke-dashoffset: 22; }
+            to { stroke-dashoffset: 0; }
+          }
+          .pcb-trace-active-flow {
+            stroke-dasharray: 6 16;
+            animation: pcbSignalFlow 0.95s linear infinite;
+          }
+        `}</style>
+      )}
 
       {rutas.map(ruta => {
-        const strokeColor = ruta.esActiva ? '#00ffff' : ruta.color;
-        const opacity = ruta.esActiva ? 0.96 : (modoHilos === 'todos' ? 0.62 : 0.85);
-        const strokeWidth = ruta.esActiva ? 2.4 : 1.7;
+        const strokeColor = ruta.esActiva ? COLOR_PISTA_ACTIVA : ruta.color;
+        const opacity = ruta.esActiva ? 1 : (modoHilos === 'todos' ? 0.62 : 0.85);
 
         return (
           <g key={ruta.netNorm} opacity={opacity}>
-            {ruta.aristas.map(arista => (
-              <g key={arista.edgeKey}>
-                {/* 1. Contorno oscuro de contraste */}
+            {mostrarPistas && ruta.aristas.map(arista => (
+              <g key={`trace_${arista.edgeKey}`}>
+                {/* 1. Rieles negros exteriores de aislamiento sobre cualquier placa (verde, negra, azul o blindaje) */}
                 <path
                   d={arista.pathD}
                   fill="none"
-                  stroke="#000000"
-                  strokeWidth={strokeWidth + 2}
+                  stroke={COLOR_RIEL_EXTERIOR}
+                  strokeWidth={ruta.esActiva ? 5.2 : 3.4}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   vectorEffect="non-scaling-stroke"
-                  opacity={0.75}
+                  opacity={ruta.esActiva ? 0.92 : 0.72}
                 />
 
-                {/* 2. Pista principal de color */}
+                {/* 2. Cuerpo continuo de la pista (Cian firme al 100% para la red activa) */}
                 <path
                   d={arista.pathD}
                   fill="none"
                   stroke={strokeColor}
-                  strokeWidth={strokeWidth}
+                  strokeWidth={ruta.esActiva ? 3.0 : 1.7}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   vectorEffect="non-scaling-stroke"
-                  className={ruta.esActiva ? 'pcb-trace-active-base' : undefined}
                 />
 
-                {/* 3. Flujo de señal ligero exclusivo para la red activa */}
+                {/* 3. Cuadraditos / bloques rectangulares rojos viajeros de alto contraste */}
                 {ruta.esActiva && (
                   <path
                     d={arista.pathD}
                     fill="none"
-                    stroke="#e0f2fe"
-                    strokeWidth={1.4}
-                    strokeLinecap="round"
+                    stroke={COLOR_PULSO_ACTIVO}
+                    strokeWidth={2.0}
+                    strokeLinecap="butt"
                     strokeLinejoin="round"
                     vectorEffect="non-scaling-stroke"
                     className="pcb-trace-active-flow"
                   />
                 )}
-
-                {/* 4. Tiradores interactivos (Solo en Modo Estudio y sobre la red activa) */}
-                {editable && ruta.esActiva && (
-                  <g>
-                    {/* Puntos medios (+) para crear desvíos */}
-                    {arista.vertices.slice(0, -1).map((vA, segIdx) => {
-                      const vB = arista.vertices[segIdx + 1];
-                      if (Math.hypot(vB.x - vA.x, vB.y - vA.y) < 18) return null;
-                      const midX = (vA.x + vB.x) / 2;
-                      const midY = (vA.y + vB.y) / 2;
-                      return (
-                        <g
-                          key={`mid_${arista.edgeKey}_${segIdx}`}
-                          className="interactive-handle"
-                          style={{ pointerEvents: 'auto', cursor: 'pointer' }}
-                          onMouseDown={(e) => iniciarDesvioEnSegmento(e, ruta.rutaNetKey, arista, segIdx)}
-                        >
-                          <circle
-                            cx={midX}
-                            cy={midY}
-                            r="4.2"
-                            fill="rgba(15, 23, 42, 0.85)"
-                            stroke="#38bdf8"
-                            strokeWidth="1.2"
-                            vectorEffect="non-scaling-stroke"
-                          />
-                          <title>Arrastra para desviar este tramo de pista (esquivar pads)</title>
-                        </g>
-                      );
-                    })}
-
-                    {/* Codos (◆) arrastrables con snap 90° / 45°; doble clic para eliminar */}
-                    {arista.nodos.map((nodo, idxNodo) => (
-                      <rect
-                        key={`nodo_${arista.edgeKey}_${idxNodo}`}
-                        className="interactive-handle"
-                        x={nodo.x - 4}
-                        y={nodo.y - 4}
-                        width="8"
-                        height="8"
-                        transform={`rotate(45 ${nodo.x} ${nodo.y})`}
-                        fill="#00ffff"
-                        stroke="#090d16"
-                        strokeWidth="1.3"
-                        vectorEffect="non-scaling-stroke"
-                        style={{ pointerEvents: 'auto', cursor: 'grab' }}
-                        onMouseDown={(e) => iniciarArrastreNodo(e, ruta.rutaNetKey, arista.edgeKey, arista.nodos, idxNodo)}
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          const restantes = arista.nodos.filter((_, i) => i !== idxNodo);
-                          if (onActualizarRutaArista) {
-                            onActualizarRutaArista(ruta.rutaNetKey, arista.edgeKey, restantes);
-                          }
-                        }}
-                      >
-                        <title>Arrastra para mover codo (imán 90° | Shift = 45° | Doble clic = eliminar)</title>
-                      </rect>
-                    ))}
-                  </g>
-                )}
               </g>
             ))}
 
             {/* Nodos de anclaje en el centro exacto de cada pad unido */}
-            {ruta.puntos.map((pt, idx) => (
+            {mostrarPistas && ruta.puntos.map((pt, idx) => (
               <circle
                 key={`${ruta.netNorm}_${pt.compId}_${pt.padId}_${idx}`}
                 cx={pt.x}
                 cy={pt.y}
                 r={ruta.esActiva ? 2.8 : 2}
                 fill={strokeColor}
-                stroke="#000000"
-                strokeWidth="0.9"
+                stroke={COLOR_RIEL_EXTERIOR}
+                strokeWidth="1.0"
                 vectorEffect="non-scaling-stroke"
               />
             ))}
+
+            {/* 4. Controles de Deslizamiento Paralelo de Segmentos (Solo en Modo Estudio y sobre la red activa) */}
+            {mostrarControles && ruta.esActiva && ruta.aristas.map(arista => {
+              const totalSegs = arista.vertices.length - 1;
+              return (
+                <g key={`ctrl_${arista.edgeKey}`}>
+                  {arista.vertices.slice(0, -1).map((vA, segIdx) => {
+                    const vB = arista.vertices[segIdx + 1];
+                    const dx = vB.x - vA.x;
+                    const dy = vB.y - vA.y;
+                    const L = Math.hypot(dx, dy);
+                    if (L < 14) return null;
+
+                    const esHoriz = Math.abs(dx) >= Math.abs(dy);
+                    const cursor = esHoriz ? 'ns-resize' : 'ew-resize';
+
+                    // Dejar 8px libres alrededor de los pads extremos para no interferir con el clic en el pad
+                    const ux = dx / L;
+                    const uy = dy / L;
+                    const recorteIni = segIdx === 0 ? Math.min(8, L * 0.25) : 2;
+                    const recorteFin = segIdx === totalSegs - 1 ? Math.min(8, L * 0.25) : 2;
+                    const x1 = vA.x + ux * recorteIni;
+                    const y1 = vA.y + uy * recorteIni;
+                    const x2 = vB.x - ux * recorteFin;
+                    const y2 = vB.y - uy * recorteFin;
+                    if (Math.hypot(x2 - x1, y2 - y1) < 6) return null;
+
+                    const midX = (x1 + x2) / 2;
+                    const midY = (y1 + y2) / 2;
+                    const segKey = `${arista.edgeKey}_${segIdx}`;
+                    const isHover = segHoverKey === segKey;
+
+                    return (
+                      <g
+                        key={`seg_${segKey}`}
+                        className="interactive-handle"
+                        onMouseEnter={() => setSegHoverKey(segKey)}
+                        onMouseLeave={() => setSegHoverKey(prev => (prev === segKey ? null : prev))}
+                      >
+                        {/* Área táctil invisible ancha a lo largo de todo el tramo recto */}
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke={isHover ? 'rgba(255, 23, 68, 0.28)' : 'transparent'}
+                          strokeWidth={12}
+                          strokeLinecap="butt"
+                          vectorEffect="non-scaling-stroke"
+                          style={{ pointerEvents: 'stroke', cursor }}
+                          onMouseDown={(e) => iniciarArrastreSegmento(e, ruta.rutaNetKey, arista, segIdx)}
+                          onDoubleClick={(e) => insertarPuenteDobleClic(e, ruta.rutaNetKey, arista, segIdx)}
+                        >
+                          <title>
+                            {esHoriz
+                              ? 'Arrastra ↑↓ para deslizar todo este tramo en paralelo | Alt+Arrastrar o Doble clic: crear puente'
+                              : 'Arrastra ←→ para deslizar todo este tramo en paralelo | Alt+Arrastrar o Doble clic: crear puente'}
+                          </title>
+                        </line>
+
+                        {/* Pastilla guía discreta en el centro del segmento */}
+                        {L >= 22 && (
+                          <rect
+                            x={esHoriz ? midX - 6 : midX - 2.2}
+                            y={esHoriz ? midY - 2.2 : midY - 6}
+                            width={esHoriz ? 12 : 4.4}
+                            height={esHoriz ? 4.4 : 12}
+                            rx="2"
+                            ry="2"
+                            fill={isHover ? COLOR_PULSO_ACTIVO : '#0f172a'}
+                            stroke={isHover ? '#ffffff' : COLOR_PISTA_ACTIVA}
+                            strokeWidth="1.1"
+                            vectorEffect="non-scaling-stroke"
+                            style={{ pointerEvents: 'auto', cursor }}
+                            onMouseDown={(e) => iniciarArrastreSegmento(e, ruta.rutaNetKey, arista, segIdx)}
+                            onDoubleClick={(e) => insertarPuenteDobleClic(e, ruta.rutaNetKey, arista, segIdx)}
+                          >
+                            <title>
+                              {esHoriz
+                                ? 'Arrastra ↑↓ para deslizar todo este tramo en paralelo | Alt+Arrastrar o Doble clic: crear puente'
+                                : 'Arrastra ←→ para deslizar todo este tramo en paralelo | Alt+Arrastrar o Doble clic: crear puente'}
+                            </title>
+                          </rect>
+                        )}
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            })}
           </g>
         );
       })}

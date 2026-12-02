@@ -605,8 +605,12 @@ export default function VisorMapeoPCB({
     if (imagenEsquemaInicial) setImgEsquemaUrl(imagenEsquemaInicial);
   }, [imagenEsquemaInicial]);
 
+  const ultimoSectorSyncKeyRef = useRef(null);
   useEffect(() => {
+    const syncKey = `${modeloId || nombreModelo || 'modelo'}__${sectorInicial || 'Placa Completa'}`;
     if (sectoresIniciales && typeof sectoresIniciales === 'object' && Object.keys(sectoresIniciales).length > 0) {
+      if (ultimoSectorSyncKeyRef.current === syncKey) return;
+      ultimoSectorSyncKeyRef.current = syncKey;
       setSectores(sectoresIniciales);
       if (sectorInicial && sectoresIniciales[sectorInicial]) {
         setSectorPlaca(sectorInicial);
@@ -617,7 +621,7 @@ export default function VisorMapeoPCB({
         setRutasRedes(secData.rutasRedes || {});
       }
     }
-  }, [sectoresIniciales]);
+  }, [sectoresIniciales, modeloId, nombreModelo, sectorInicial]);
 
   // Configuración de visualización de vectores (por defecto limpio sin cajas que estorben)
   const [showHitbox, setShowHitbox] = useState(false);
@@ -691,25 +695,35 @@ export default function VisorMapeoPCB({
   const [estadoCargaImagen, setEstadoCargaImagen] = useState(null);
 
   const guardarSnapshotHistorial = useCallback(() => {
-    setHistorialComps(prev => [...prev.slice(-30), componentes]);
+    setHistorialComps(prev => [...prev.slice(-30), { componentes, rutasRedes }]);
     setFuturoComps([]);
-  }, [componentes]);
+  }, [componentes, rutasRedes]);
 
   const deshacer = useCallback(() => {
     if (historialComps.length === 0) return;
-    const estadoPrevio = historialComps[historialComps.length - 1];
+    const snapPrevio = historialComps[historialComps.length - 1];
     setHistorialComps(prev => prev.slice(0, prev.length - 1));
-    setFuturoComps(prev => [componentes, ...prev]);
-    setComponentes(estadoPrevio);
-  }, [historialComps, componentes]);
+    setFuturoComps(prev => [{ componentes, rutasRedes }, ...prev]);
+    if (Array.isArray(snapPrevio)) {
+      setComponentes(snapPrevio);
+    } else if (snapPrevio && typeof snapPrevio === 'object') {
+      if (snapPrevio.componentes !== undefined) setComponentes(snapPrevio.componentes);
+      if (snapPrevio.rutasRedes !== undefined) setRutasRedes(snapPrevio.rutasRedes);
+    }
+  }, [historialComps, componentes, rutasRedes]);
 
   const rehacer = useCallback(() => {
     if (futuroComps.length === 0) return;
-    const estadoSiguiente = futuroComps[0];
+    const snapSiguiente = futuroComps[0];
     setFuturoComps(prev => prev.slice(1));
-    setHistorialComps(prev => [...prev, componentes]);
-    setComponentes(estadoSiguiente);
-  }, [futuroComps, componentes]);
+    setHistorialComps(prev => [...prev, { componentes, rutasRedes }]);
+    if (Array.isArray(snapSiguiente)) {
+      setComponentes(snapSiguiente);
+    } else if (snapSiguiente && typeof snapSiguiente === 'object') {
+      if (snapSiguiente.componentes !== undefined) setComponentes(snapSiguiente.componentes);
+      if (snapSiguiente.rutasRedes !== undefined) setRutasRedes(snapSiguiente.rutasRedes);
+    }
+  }, [futuroComps, componentes, rutasRedes]);
 
   // Limpiar mensaje flotante de estado de imagen después de 5 segundos
   useEffect(() => {
@@ -721,6 +735,7 @@ export default function VisorMapeoPCB({
 
   const avanzarRef = useRef(null);
   const retrocederRef = useRef(null);
+  const guardarManualRef = useRef(null);
   const pinFpcActivoParaVincularRef = useRef(pinFpcActivoParaVincular);
   useEffect(() => { pinFpcActivoParaVincularRef.current = pinFpcActivoParaVincular; }, [pinFpcActivoParaVincular]);
   const modoMedicionGuiadaRef = useRef(modoMedicionGuiada);
@@ -728,11 +743,19 @@ export default function VisorMapeoPCB({
   const drawerFpcAbiertoRef = useRef(drawerFpcAbierto);
   useEffect(() => { drawerFpcAbiertoRef.current = drawerFpcAbierto; }, [drawerFpcAbierto]);
 
-  // Listener para tecla Shift / Ctrl, atajos de teclado y Ctrl + Z / Y
+  // Listener para tecla Shift / Ctrl, atajos de teclado y Ctrl + Z / Y / S
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Shift' || e.key === 'Control') {
         setIsShiftDown(true);
+      }
+      // Ctrl + S: Guardar Boardview manualmente
+      if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        if (guardarManualRef.current) {
+          guardarManualRef.current();
+        }
+        return;
       }
       // Ctrl + Z: Deshacer
       if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z') && !e.shiftKey) {
@@ -2822,6 +2845,11 @@ export default function VisorMapeoPCB({
 
   // --- Gestión de Rutas Ortogonales Manuales por Red ---
   const actualizarRutaArista = useCallback((rutaNetKey, edgeKey, nuevosNodos) => {
+    const prevNodos = rutasRedes?.[rutaNetKey]?.[edgeKey] ?? null;
+    const nextNodos = nuevosNodos ?? null;
+    if (JSON.stringify(prevNodos) === JSON.stringify(nextNodos)) return;
+
+    guardarSnapshotHistorial();
     setRutasRedes(prev => {
       const copia = { ...prev };
       const mapaNet = { ...(copia[rutaNetKey] || {}) };
@@ -2837,11 +2865,13 @@ export default function VisorMapeoPCB({
       }
       return copia;
     });
-  }, []);
+  }, [rutasRedes, guardarSnapshotHistorial]);
 
   const resetearRutasRedActiva = useCallback(() => {
     if (!activeNetName) return;
     const rutaNetKey = `${caraPlaca}__${normalizarNetName(activeNetName)}`;
+    if (!rutasRedes?.[rutaNetKey]) return;
+    guardarSnapshotHistorial();
     setRutasRedes(prev => {
       if (!prev[rutaNetKey]) return prev;
       const copia = { ...prev };
@@ -2852,7 +2882,45 @@ export default function VisorMapeoPCB({
       tipo: 'exito',
       texto: `↺ Pista ${activeNetName} restaurada a trazado ortogonal automático.`
     });
-  }, [activeNetName, caraPlaca]);
+  }, [activeNetName, caraPlaca, rutasRedes, guardarSnapshotHistorial]);
+
+  const ejecutarGuardadoManualBoardview = useCallback(async () => {
+    if (!onGuardar || !puedeEditarMapa || guardando) return;
+    const sectoresConsolidados = {
+      ...sectores,
+      [sectorPlaca]: {
+        nombre: sectorPlaca,
+        imagenCaraA: imgPlacaCaraAUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraAUrl,
+        imagenCaraB: imgPlacaCaraBUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraBUrl,
+        imagenEsquema: imgEsquemaUrl,
+        componentes: componentes,
+        rutasRedes: rutasRedes
+      }
+    };
+    const res = await onGuardar({
+      sectores: sectoresConsolidados,
+      componentes,
+      imagenPlacaCaraA: imgPlacaCaraAUrl,
+      imagenPlacaCaraB: imgPlacaCaraBUrl,
+      imagenEsquema: imgEsquemaUrl,
+      sector: sectorPlaca
+    });
+    if (res && res.ok) {
+      setAvisoHudInline({
+        tipo: 'exito',
+        texto: `☁️ Boardview guardado (${res.sector} · A: ${res.compsA} | B: ${res.compsB})`
+      });
+    } else if (res && res.ok === false) {
+      setAvisoHudInline({
+        tipo: 'alerta',
+        texto: `⚠️ Sin nube (${res.error}). Respaldado en este navegador.`
+      });
+    }
+  }, [onGuardar, puedeEditarMapa, guardando, sectores, sectorPlaca, imgPlacaCaraAUrl, imgPlacaCaraBUrl, imgEsquemaUrl, componentes, rutasRedes]);
+
+  useEffect(() => {
+    guardarManualRef.current = ejecutarGuardadoManualBoardview;
+  }, [ejecutarGuardadoManualBoardview]);
 
   // --- Funciones de Gestión y Navegación de Sectores y Caras ---
 
@@ -2980,6 +3048,8 @@ export default function VisorMapeoPCB({
     setImgEsquemaUrl(destino.imagenEsquema || '');
     setComponentes(Array.isArray(destino.componentes) ? destino.componentes : []);
     setRutasRedes(destino.rutasRedes || {});
+    setHistorialComps([]);
+    setFuturoComps([]);
     if (caraObjetivo) {
       setCaraPlaca(caraObjetivo);
     }
@@ -3452,7 +3522,7 @@ export default function VisorMapeoPCB({
                 alignItems: 'center',
                 gap: '3px'
               }}
-              title="Deshacer cambio en componentes (Ctrl + Z)"
+              title="Deshacer cambio en componentes o pistas (Ctrl + Z)"
             >
               <RotateCcw size={13} /> <span style={{ fontSize: '0.66rem' }}>Ctrl+Z</span>
             </button>
@@ -3468,7 +3538,7 @@ export default function VisorMapeoPCB({
                 alignItems: 'center',
                 gap: '3px'
               }}
-              title="Rehacer cambio en componentes (Ctrl + Y)"
+              title="Rehacer cambio en componentes o pistas (Ctrl + Y)"
             >
               <RotateCw size={13} /> <span style={{ fontSize: '0.66rem' }}>Ctrl+Y</span>
             </button>
@@ -3724,48 +3794,18 @@ export default function VisorMapeoPCB({
               )}
               {onGuardar && puedeEditarMapa && (
                 <button
-                  onClick={async () => {
-                    const sectoresConsolidados = {
-                      ...sectores,
-                      [sectorPlaca]: {
-                        nombre: sectorPlaca,
-                        imagenCaraA: imgPlacaCaraAUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraAUrl,
-                        imagenCaraB: imgPlacaCaraBUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraBUrl,
-                        imagenEsquema: imgEsquemaUrl,
-                        componentes: componentes,
-                        rutasRedes: rutasRedes
-                      }
-                    };
-                    const res = await onGuardar({
-                      sectores: sectoresConsolidados,
-                      componentes,
-                      imagenPlacaCaraA: imgPlacaCaraAUrl,
-                      imagenPlacaCaraB: imgPlacaCaraBUrl,
-                      imagenEsquema: imgEsquemaUrl,
-                      sector: sectorPlaca
-                    });
-                    if (res && res.ok) {
-                      setAvisoHudInline({
-                        tipo: 'exito',
-                        texto: `☁️ Boardview guardado (${res.sector} · A: ${res.compsA} | B: ${res.compsB})`
-                      });
-                    } else if (res && res.ok === false) {
-                      setAvisoHudInline({
-                        tipo: 'alerta',
-                        texto: `⚠️ Sin nube (${res.error}). Respaldado en este navegador.`
-                      });
-                    }
-                  }}
+                  onClick={ejecutarGuardadoManualBoardview}
                   disabled={guardando}
+                  title="Guardar Boardview y recorridos de pistas en la nube (Ctrl + S)"
                   style={{
                     ...styles.btn,
                     backgroundColor: cambiosPendientes ? '#d97706' : '#10b981',
                     color: '#fff',
-                    boxShadow: cambiosPendientes ? '0 0 10px rgba(217,119,6,0.3)' : 'none'
+                    boxShadow: cambiosPendientes ? '0 0 10px rgba(217,119,6,0.35)' : 'none'
                   }}
                 >
                   <Save size={14} />
-                  {guardando ? 'Guardando...' : 'Guardar Boardview'}
+                  {guardando ? 'Guardando...' : (cambiosPendientes ? 'Guardar Cambios ●' : 'Boardview Guardado')}
                 </button>
               )}
             </>
@@ -4778,7 +4818,7 @@ export default function VisorMapeoPCB({
                 </g>
               )}
 
-              {/* CAPA 3: HILOS VISUALES ESTILO BORNEO (MST + CHAFLÁN 45° + ARRASTRE) */}
+              {/* CAPA 3: HILOS VISUALES ESTILO BORNEO (PISTAS DEBAJO DE LOS PADS SMD) */}
               <BoardviewRatsnest
                 componentesVisibles={componentesVisibles}
                 activeNetName={activeNetName}
@@ -4786,6 +4826,7 @@ export default function VisorMapeoPCB({
                 caraPlaca={caraPlaca}
                 rutasRedes={rutasRedes}
                 editable={puedeEditarMapa && tool === 'select' && !pinFpcActivoParaVincular}
+                capaRender="pistas"
                 getCanvasCoords={getCanvasCoords}
                 onActualizarRutaArista={actualizarRutaArista}
                 obtenerCategoriaInfo={obtenerCategoriaInfo}
@@ -5075,6 +5116,22 @@ export default function VisorMapeoPCB({
                   </g>
                 );
               })}
+
+              {/* CAPA SUPERIOR DE CONTROLES DE DESLIZAMIENTO DE SEGMENTOS (ENCIMA DE LOS SMD PARA NO ARRASTRAR COMPONENTES POR ERROR) */}
+              {puedeEditarMapa && tool === 'select' && !pinFpcActivoParaVincular && activeNetName && (
+                <BoardviewRatsnest
+                  componentesVisibles={componentesVisibles}
+                  activeNetName={activeNetName}
+                  modoHilos={modoHilos}
+                  caraPlaca={caraPlaca}
+                  rutasRedes={rutasRedes}
+                  editable={true}
+                  capaRender="controles"
+                  getCanvasCoords={getCanvasCoords}
+                  onActualizarRutaArista={actualizarRutaArista}
+                  obtenerCategoriaInfo={obtenerCategoriaInfo}
+                />
+              )}
 
               {/* CLONES TEMPORALES DE MATRIZ */}
               {isMatrixDragging && matrixClonesPreview.map((clone) => (

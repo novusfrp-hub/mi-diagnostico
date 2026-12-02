@@ -2600,6 +2600,9 @@ export default function AppDiagnostico() {
 
     try {
       await guardarModeloActualDB(modeloActualizado, true);
+      if (typeof descartarCambiosBoardview === 'function') {
+        descartarCambiosBoardview();
+      }
       const compsA = nuevosComp.filter(c => (c.cara || 'A') === 'A').length;
       const compsB = nuevosComp.filter(c => c.cara === 'B').length;
       return { ok: true, sector: nuevoSector, compsA, compsB };
