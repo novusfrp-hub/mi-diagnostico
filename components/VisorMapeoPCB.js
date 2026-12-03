@@ -5389,8 +5389,8 @@ export default function VisorMapeoPCB({
             </g>
           </svg>
 
-          {/* TOOLTIP EN HOVER PRO */}
-          {hoveredComp && (() => {
+          {/* TOOLTIP EN HOVER PRO (solo en Modo Consulta para no estorbar al editar o medir) */}
+          {esModoVista && hoveredComp && (() => {
             const { comp, pad } = hoveredComp;
 
             // Diagnóstico visual inteligente
