@@ -117,6 +117,7 @@ export default function Visor3DProceduralPCB({
 
   const [mostrarTexturaFoto, setMostrarTexturaFoto] = useState(true);
   const [vistaActual, setVistaActual] = useState('isometrica');
+  const [corsBloqueado, setCorsBloqueado] = useState(false);
 
   const tieneFoto = Boolean(imgCaraA || imgCaraB);
 
@@ -281,6 +282,7 @@ export default function Visor3DProceduralPCB({
       disposables.push(boxGeo, sideMat, topMat, botMat);
 
       if (mostrarTexturaFoto) {
+        setCorsBloqueado(false);
         const loader = new THREE.TextureLoader();
         loader.setCrossOrigin('anonymous');
         if (imgCaraA) {
@@ -289,13 +291,15 @@ export default function Visor3DProceduralPCB({
             (tex) => {
               tex.colorSpace = THREE.SRGBColorSpace;
               topMat.map = tex;
-              topMat.color.setHex(0xd4d4d8);
+              topMat.color.setHex(0xffffff);
               topMat.needsUpdate = true;
               disposables.push(tex);
               requestRender();
             },
             undefined,
-            () => {}
+            () => {
+              setCorsBloqueado(true);
+            }
           );
         }
         if (imgCaraB) {
@@ -304,13 +308,15 @@ export default function Visor3DProceduralPCB({
             (tex) => {
               tex.colorSpace = THREE.SRGBColorSpace;
               botMat.map = tex;
-              botMat.color.setHex(0xd4d4d8);
+              botMat.color.setHex(0xffffff);
               botMat.needsUpdate = true;
               disposables.push(tex);
               requestRender();
             },
             undefined,
-            () => {}
+            () => {
+              setCorsBloqueado(true);
+            }
           );
         }
       }
@@ -676,9 +682,9 @@ export default function Visor3DProceduralPCB({
               cursor: 'pointer',
               marginLeft: '2px'
             }}
-            title="Mostrar u ocultar fotografía real de la placa sobre el modelo 3D"
+            title={corsBloqueado ? 'Tu servidor de imágenes bloqueó CORS para WebGL; usa imagen local o habilita CORS en Firebase Storage' : 'Mostrar u ocultar fotografía real de la placa sobre el modelo 3D'}
           >
-            <ImageIcon size={12} /> Foto
+            <ImageIcon size={12} /> {corsBloqueado ? 'Foto (CORS)' : 'Foto'}
           </button>
         )}
       </div>

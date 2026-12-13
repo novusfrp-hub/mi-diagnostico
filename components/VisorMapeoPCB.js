@@ -1031,7 +1031,7 @@ export default function VisorMapeoPCB({
         });
         return cambiado ? { ...comp, pads: nuevosPads } : comp;
       }));
-    } catch (e) {}
+    } catch (e) { }
   }, [modoOperacion, storageDiagKey]);
 
   // Guardar mediciones de diagnóstico en localStorage (0 escrituras en Firestore)
@@ -1061,7 +1061,7 @@ export default function VisorMapeoPCB({
         } else {
           localStorage.removeItem(storageDiagKey);
         }
-      } catch (e) {}
+      } catch (e) { }
     }, 350);
     return () => clearTimeout(t);
   }, [componentes, modoOperacion, storageDiagKey]);
@@ -1087,7 +1087,7 @@ export default function VisorMapeoPCB({
     }));
     try {
       if (typeof window !== 'undefined') localStorage.removeItem(storageDiagKey);
-    } catch (e) {}
+    } catch (e) { }
     setAvisoHudInline({
       tipo: 'exito',
       texto: '🧹 Mediciones de prueba limpiadas. Listo para una nueva placa.'
@@ -1123,7 +1123,7 @@ export default function VisorMapeoPCB({
     }));
     try {
       if (typeof window !== 'undefined') localStorage.removeItem(storageDiagKey);
-    } catch (e) {}
+    } catch (e) { }
     setModoOperacion('mapeo');
     setAvisoHudInline({
       tipo: 'exito',
@@ -1339,7 +1339,7 @@ export default function VisorMapeoPCB({
     return () => {
       if (container) container.removeEventListener('wheel', handleWheel);
     };
-  }, []);
+  }, [esModoVista, modoDimension, layoutConsulta]);
 
   const zoomCentro = (factor) => {
     const svg = svgRef.current;
@@ -4083,6 +4083,7 @@ export default function VisorMapeoPCB({
     setSectores(sectoresActualizados);
 
     // 3. Cargar en estados reactivos del visor
+    setCadOutline([]);
     setSectorPlaca(nuevoNombreSector);
     setImgPlacaCaraAUrl(destino.imagenCaraA || IMAGEN_PREDETERMINADA);
     setImgPlacaCaraBUrl(destino.imagenCaraB || '');
@@ -4760,310 +4761,951 @@ export default function VisorMapeoPCB({
           </div>
         </>
       ) : (
-      <div style={styles.header}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.95rem', fontWeight: 'bold', color: '#60a5fa', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Map size={18} /> BOARDVIEW PRO
-          </span>
-          {nombreModelo && (
-            <span style={{ fontSize: '0.75rem', padding: '2px 9px', borderRadius: '5px', backgroundColor: '#161920', color: '#cbd5e1', fontWeight: 600, border: '1px solid #1f242d', letterSpacing: '0.02em' }}>
-              {nombreModelo}
+        <div style={styles.header}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.95rem', fontWeight: 'bold', color: '#60a5fa', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Map size={18} /> BOARDVIEW PRO
             </span>
-          )}
+            {nombreModelo && (
+              <span style={{ fontSize: '0.75rem', padding: '2px 9px', borderRadius: '5px', backgroundColor: '#161920', color: '#cbd5e1', fontWeight: 600, border: '1px solid #1f242d', letterSpacing: '0.02em' }}>
+                {nombreModelo}
+              </span>
+            )}
 
-          {/* PANEL INTEGRADO: SECTOR Y CARA DE LA PLACA */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            backgroundColor: '#111317',
-            padding: '3px 8px',
-            borderRadius: '7px',
-            border: '1px solid #1f242d'
-          }}>
-            {/* Selector de Sector / Zona */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ fontSize: '0.65rem', color: '#8b92a5', fontWeight: 700 }}>SECTOR:</span>
-              <select
-                value={sectorPlaca}
-                onChange={(e) => {
-                  if (e.target.value === '__custom__') {
-                    const custom = window.prompt("Ingresa el nombre del nuevo sector o área de la placa (ej: Backlight LCD):", "");
-                    if (custom && custom.trim()) cambiarSector(custom.trim());
-                  } else {
-                    cambiarSector(e.target.value);
-                  }
-                }}
-                style={{
-                  backgroundColor: '#161920',
-                  color: '#e5e7eb',
-                  border: '1px solid #1f242d',
-                  borderRadius: '5px',
-                  padding: '3px 8px',
-                  fontSize: '0.72rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  maxWidth: '185px'
-                }}
-                title="Seleccionar sector o sección de la placa base"
-              >
-                <optgroup label="VISTA GENERAL (MACRO)">
-                  <option value="Placa Completa">
-                    Placa Completa {sectores['Placa Completa']?.componentes?.length ? `(${sectores['Placa Completa'].componentes.length} SMD)` : ''}
-                  </option>
-                </optgroup>
+            {/* PANEL INTEGRADO: SECTOR Y CARA DE LA PLACA */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              backgroundColor: '#111317',
+              padding: '3px 8px',
+              borderRadius: '7px',
+              border: '1px solid #1f242d'
+            }}>
+              {/* Selector de Sector / Zona */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ fontSize: '0.65rem', color: '#8b92a5', fontWeight: 700 }}>SECTOR:</span>
+                <select
+                  value={sectorPlaca}
+                  onChange={(e) => {
+                    if (e.target.value === '__custom__') {
+                      const custom = window.prompt("Ingresa el nombre del nuevo sector o área de la placa (ej: Backlight LCD):", "");
+                      if (custom && custom.trim()) cambiarSector(custom.trim());
+                    } else {
+                      cambiarSector(e.target.value);
+                    }
+                  }}
+                  style={{
+                    backgroundColor: '#161920',
+                    color: '#e5e7eb',
+                    border: '1px solid #1f242d',
+                    borderRadius: '5px',
+                    padding: '3px 8px',
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    maxWidth: '185px'
+                  }}
+                  title="Seleccionar sector o sección de la placa base"
+                >
+                  <optgroup label="VISTA GENERAL (MACRO)">
+                    <option value="Placa Completa">
+                      Placa Completa {sectores['Placa Completa']?.componentes?.length ? `(${sectores['Placa Completa'].componentes.length} SMD)` : ''}
+                    </option>
+                  </optgroup>
 
-                <optgroup label="SECTORES MAPEADOS EN ESTE MODELO">
-                  {sectoresDisponibles
-                    .filter(sec => sec.nombre !== 'Placa Completa')
-                    .map(sec => (
-                      <option key={sec.nombre} value={sec.nombre}>
-                        {sec.nombre} (A: {sec.compsA} | B: {sec.compsB})
-                      </option>
-                    ))}
-                </optgroup>
+                  <optgroup label="SECTORES MAPEADOS EN ESTE MODELO">
+                    {sectoresDisponibles
+                      .filter(sec => sec.nombre !== 'Placa Completa')
+                      .map(sec => (
+                        <option key={sec.nombre} value={sec.nombre}>
+                          {sec.nombre} (A: {sec.compsA} | B: {sec.compsB})
+                        </option>
+                      ))}
+                  </optgroup>
 
-                <optgroup label="MAPEAR NUEVA SECCIÓN">
-                  {SECTORES_PRESET
-                    .filter(p => p !== 'Placa Completa' && !sectoresDisponibles.some(d => d.nombre === p))
-                    .map(p => (
-                      <option key={p} value={p}>
-                        {p} (Sin mapear)
-                      </option>
-                    ))}
-                  <option value="__custom__">+ Escribir nuevo sector...</option>
-                </optgroup>
-              </select>
+                  <optgroup label="MAPEAR NUEVA SECCIÓN">
+                    {SECTORES_PRESET
+                      .filter(p => p !== 'Placa Completa' && !sectoresDisponibles.some(d => d.nombre === p))
+                      .map(p => (
+                        <option key={p} value={p}>
+                          {p} (Sin mapear)
+                        </option>
+                      ))}
+                    <option value="__custom__">+ Escribir nuevo sector...</option>
+                  </optgroup>
+                </select>
 
-              {/* Botón directo de Reasignar Sector (solo en Modo Estudio) */}
-              {puedeEditarMapa && (
+                {/* Botón directo de Reasignar Sector (solo en Modo Estudio) */}
+                {puedeEditarMapa && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSectorModalOrigen(sectorPlaca);
+                      setSectorDestinoInput(sectorPlaca === 'Placa Completa' ? 'Backlight / Pantalla LCD' : '');
+                      setModalReasignarSector(true);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      background: '#1f2937',
+                      border: '1px solid #3b82f6',
+                      color: '#60a5fa',
+                      padding: '3px 7px',
+                      borderRadius: '5px',
+                      fontSize: '0.7rem',
+                      fontWeight: 'bold',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s'
+                    }}
+                    title="Reasignar o renombrar este sector (mover fotos y componentes a otro sector sin perderlos)"
+                  >
+                    <Edit3 size={12} /> Reasignar
+                  </button>
+                )}
+              </div>
+
+              {/* Selector de Cara integrado al sector activo */}
+              <div style={{ display: 'flex', backgroundColor: '#090a0c', padding: '2px', borderRadius: '6px', border: '1px solid #1f242d' }}>
                 <button
                   type="button"
                   onClick={() => {
-                    setSectorModalOrigen(sectorPlaca);
-                    setSectorDestinoInput(sectorPlaca === 'Placa Completa' ? 'Backlight / Pantalla LCD' : '');
-                    setModalReasignarSector(true);
+                    setCaraPlaca('A');
+                    const compA = componentes.find(c => (c.cara || 'A') === 'A');
+                    if (compA) { setSelectedCompId(compA.id); setSelectedPadId('1'); }
+                    else { setSelectedCompId(null); }
                   }}
                   style={{
+                    padding: '3px 8px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    backgroundColor: caraPlaca === 'A' ? '#1f2937' : 'transparent',
+                    color: caraPlaca === 'A' ? '#f3f4f6' : '#8b92a5',
+                    fontWeight: 600,
+                    fontSize: '0.71rem',
+                    cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '3px',
-                    background: '#1f2937',
-                    border: '1px solid #3b82f6',
-                    color: '#60a5fa',
-                    padding: '3px 7px',
-                    borderRadius: '5px',
-                    fontSize: '0.7rem',
-                    fontWeight: 'bold',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s'
+                    gap: '4px'
                   }}
-                  title="Reasignar o renombrar este sector (mover fotos y componentes a otro sector sin perderlos)"
+                  title={`Ver Cara A del sector "${sectorPlaca}"`}
                 >
-                  <Edit3 size={12} /> Reasignar
+                  Cara A {sectorActivoInfo.compsA > 0 ? `(${sectorActivoInfo.compsA})` : ''}
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCaraPlaca('B');
+                    const compB = componentes.find(c => c.cara === 'B');
+                    if (compB) { setSelectedCompId(compB.id); setSelectedPadId('1'); }
+                    else { setSelectedCompId(null); }
+                  }}
+                  style={{
+                    padding: '3px 8px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    backgroundColor: caraPlaca === 'B' ? '#1f2937' : 'transparent',
+                    color: caraPlaca === 'B' ? '#f3f4f6' : '#8b92a5',
+                    fontWeight: 600,
+                    fontSize: '0.71rem',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px'
+                  }}
+                  title={`Ver Cara B del sector "${sectorPlaca}"`}
+                >
+                  Cara B {sectorActivoInfo.compsB > 0 ? `(${sectorActivoInfo.compsB})` : ''}
+                </button>
+              </div>
+
+              {/* Badge visual claro y explícito: CARA + SECTOR (contextual) */}
+              <span style={{
+                fontSize: '0.71rem',
+                padding: '2px 8px',
+                borderRadius: '5px',
+                background: sectorActivoInfo.tieneDatos ? 'rgba(16, 185, 129, 0.15)' : 'rgba(56, 189, 248, 0.12)',
+                color: sectorActivoInfo.tieneDatos ? '#34d399' : '#38bdf8',
+                border: `1px solid ${sectorActivoInfo.tieneDatos ? 'rgba(16, 185, 129, 0.4)' : 'rgba(56, 189, 248, 0.3)'}`,
+                fontWeight: 'bold',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px'
+              }}>
+                {sectorPlaca === 'Placa Completa' ? (
+                  <>
+                    <span style={{ color: '#00ffff' }}>📐 Placa Completa</span>
+                    <span style={{ opacity: 0.6 }}>·</span>
+                    <span style={{ color: caraPlaca === 'A' ? '#60a5fa' : '#c084fc' }}>Cara {caraPlaca} (Macro)</span>
+                  </>
+                ) : (
+                  <>
+                    <span style={{ color: caraPlaca === 'A' ? '#60a5fa' : '#c084fc' }}>Cara {caraPlaca}</span>
+                    <span style={{ opacity: 0.6 }}>·</span>
+                    <span style={{ color: '#00ffff' }}>🔍 {sectorPlaca}</span>
+                  </>
+                )}
+                <span style={{ fontSize: '0.62rem', opacity: 0.85 }}>({sectorActivoInfo.tieneDatos ? '🟢 Mapeado' : '⚪ Sin datos'})</span>
+              </span>
+
+              {/* Botón Explorador Modal */}
+              <button
+                type="button"
+                onClick={() => setModalExploradorSectores(true)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  background: '#1f2937',
+                  border: '1px solid #4b5563',
+                  color: '#38bdf8',
+                  padding: '3px 8px',
+                  borderRadius: '5px',
+                  fontSize: '0.7rem',
+                  fontWeight: 'bold',
+                  cursor: 'pointer'
+                }}
+                title="Abrir explorador detallado de sectores y caras"
+              >
+                <FolderOpen size={13} /> Explorador
+              </button>
             </div>
 
-            {/* Selector de Cara integrado al sector activo */}
+            <div style={styles.divider} />
+
+            {/* Selector de Modo: Consulta | Diagnóstico | Estudio */}
             <div style={{ display: 'flex', backgroundColor: '#090a0c', padding: '2px', borderRadius: '6px', border: '1px solid #1f242d' }}>
               <button
                 type="button"
-                onClick={() => {
-                  setCaraPlaca('A');
-                  const compA = componentes.find(c => (c.cara || 'A') === 'A');
-                  if (compA) { setSelectedCompId(compA.id); setSelectedPadId('1'); }
-                  else { setSelectedCompId(null); }
-                }}
-                style={{
-                  padding: '3px 8px',
-                  borderRadius: '4px',
-                  border: 'none',
-                  backgroundColor: caraPlaca === 'A' ? '#1f2937' : 'transparent',
-                  color: caraPlaca === 'A' ? '#f3f4f6' : '#8b92a5',
-                  fontWeight: 600,
-                  fontSize: '0.71rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}
-                title={`Ver Cara A del sector "${sectorPlaca}"`}
-              >
-                Cara A {sectorActivoInfo.compsA > 0 ? `(${sectorActivoInfo.compsA})` : ''}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCaraPlaca('B');
-                  const compB = componentes.find(c => c.cara === 'B');
-                  if (compB) { setSelectedCompId(compB.id); setSelectedPadId('1'); }
-                  else { setSelectedCompId(null); }
-                }}
-                style={{
-                  padding: '3px 8px',
-                  borderRadius: '4px',
-                  border: 'none',
-                  backgroundColor: caraPlaca === 'B' ? '#1f2937' : 'transparent',
-                  color: caraPlaca === 'B' ? '#f3f4f6' : '#8b92a5',
-                  fontWeight: 600,
-                  fontSize: '0.71rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}
-                title={`Ver Cara B del sector "${sectorPlaca}"`}
-              >
-                Cara B {sectorActivoInfo.compsB > 0 ? `(${sectorActivoInfo.compsB})` : ''}
-              </button>
-            </div>
-
-            {/* Badge visual claro y explícito: CARA + SECTOR (contextual) */}
-            <span style={{
-              fontSize: '0.71rem',
-              padding: '2px 8px',
-              borderRadius: '5px',
-              background: sectorActivoInfo.tieneDatos ? 'rgba(16, 185, 129, 0.15)' : 'rgba(56, 189, 248, 0.12)',
-              color: sectorActivoInfo.tieneDatos ? '#34d399' : '#38bdf8',
-              border: `1px solid ${sectorActivoInfo.tieneDatos ? 'rgba(16, 185, 129, 0.4)' : 'rgba(56, 189, 248, 0.3)'}`,
-              fontWeight: 'bold',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px'
-            }}>
-              {sectorPlaca === 'Placa Completa' ? (
-                <>
-                  <span style={{ color: '#00ffff' }}>📐 Placa Completa</span>
-                  <span style={{ opacity: 0.6 }}>·</span>
-                  <span style={{ color: caraPlaca === 'A' ? '#60a5fa' : '#c084fc' }}>Cara {caraPlaca} (Macro)</span>
-                </>
-              ) : (
-                <>
-                  <span style={{ color: caraPlaca === 'A' ? '#60a5fa' : '#c084fc' }}>Cara {caraPlaca}</span>
-                  <span style={{ opacity: 0.6 }}>·</span>
-                  <span style={{ color: '#00ffff' }}>🔍 {sectorPlaca}</span>
-                </>
-              )}
-              <span style={{ fontSize: '0.62rem', opacity: 0.85 }}>({sectorActivoInfo.tieneDatos ? '🟢 Mapeado' : '⚪ Sin datos'})</span>
-            </span>
-
-            {/* Botón Explorador Modal */}
-            <button
-              type="button"
-              onClick={() => setModalExploradorSectores(true)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                background: '#1f2937',
-                border: '1px solid #4b5563',
-                color: '#38bdf8',
-                padding: '3px 8px',
-                borderRadius: '5px',
-                fontSize: '0.7rem',
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
-              title="Abrir explorador detallado de sectores y caras"
-            >
-              <FolderOpen size={13} /> Explorador
-            </button>
-          </div>
-
-          <div style={styles.divider} />
-
-          {/* Selector de Modo: Consulta | Diagnóstico | Estudio */}
-          <div style={{ display: 'flex', backgroundColor: '#090a0c', padding: '2px', borderRadius: '6px', border: '1px solid #1f242d' }}>
-            <button
-              type="button"
-              onClick={() => cambiarModoOperacion('vista')}
-              style={{
-                padding: '4px 9px',
-                borderRadius: '4px',
-                border: 'none',
-                backgroundColor: esModoVista ? '#1f242d' : 'transparent',
-                color: esModoVista ? '#f3f4f6' : '#8b92a5',
-                fontWeight: 600,
-                fontSize: '0.7rem',
-                cursor: 'pointer'
-              }}
-              title="Vista Consulta: interfaz técnica de solo lectura"
-            >
-              Consulta
-            </button>
-            <button
-              type="button"
-              onClick={() => cambiarModoOperacion('diagnostico')}
-              style={{
-                padding: '4px 9px',
-                borderRadius: '4px',
-                border: 'none',
-                backgroundColor: esModoDiagnostico ? '#162032' : 'transparent',
-                color: esModoDiagnostico ? '#93c5fd' : '#8b92a5',
-                fontWeight: 600,
-                fontSize: '0.7rem',
-                cursor: 'pointer'
-              }}
-              title="Modo Diagnóstico: protege la plantilla de referencia y mide con multímetro USB"
-            >
-              Diagnóstico
-            </button>
-            {puedeEditar && (
-              <button
-                type="button"
-                onClick={() => cambiarModoOperacion('mapeo')}
+                onClick={() => cambiarModoOperacion('vista')}
                 style={{
                   padding: '4px 9px',
                   borderRadius: '4px',
                   border: 'none',
-                  backgroundColor: puedeEditarMapa ? '#0d231c' : 'transparent',
-                  color: puedeEditarMapa ? '#34d399' : '#8b92a5',
+                  backgroundColor: esModoVista ? '#1f242d' : 'transparent',
+                  color: esModoVista ? '#f3f4f6' : '#8b92a5',
                   fontWeight: 600,
                   fontSize: '0.7rem',
                   cursor: 'pointer'
                 }}
-                title="Estudio de Edición: dibuja SMD, ICs, Peine FPC, sube fotos y guarda en la nube"
+                title="Vista Consulta: interfaz técnica de solo lectura"
               >
-                Estudio
+                Consulta
+              </button>
+              <button
+                type="button"
+                onClick={() => cambiarModoOperacion('diagnostico')}
+                style={{
+                  padding: '4px 9px',
+                  borderRadius: '4px',
+                  border: 'none',
+                  backgroundColor: esModoDiagnostico ? '#162032' : 'transparent',
+                  color: esModoDiagnostico ? '#93c5fd' : '#8b92a5',
+                  fontWeight: 600,
+                  fontSize: '0.7rem',
+                  cursor: 'pointer'
+                }}
+                title="Modo Diagnóstico: protege la plantilla de referencia y mide con multímetro USB"
+              >
+                Diagnóstico
+              </button>
+              {puedeEditar && (
+                <button
+                  type="button"
+                  onClick={() => cambiarModoOperacion('mapeo')}
+                  style={{
+                    padding: '4px 9px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    backgroundColor: puedeEditarMapa ? '#0d231c' : 'transparent',
+                    color: puedeEditarMapa ? '#34d399' : '#8b92a5',
+                    fontWeight: 600,
+                    fontSize: '0.7rem',
+                    cursor: 'pointer'
+                  }}
+                  title="Estudio de Edición: dibuja SMD, ICs, Peine FPC, sube fotos y guarda en la nube"
+                >
+                  Estudio
+                </button>
+              )}
+            </div>
+
+            {/* Controles compactos exclusivos para Modo Solo Ver (sin 2da barra) */}
+            {esModoVista && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <button
+                  type="button"
+                  onClick={() => setModoHilos(prev => prev === 'activo' ? 'todos' : (prev === 'todos' ? 'off' : 'activo'))}
+                  style={{
+                    ...styles.imgBtn,
+                    backgroundColor: modoHilos === 'off' ? '#111827' : (modoHilos === 'todos' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(6, 182, 212, 0.18)'),
+                    borderColor: modoHilos === 'off' ? '#374151' : (modoHilos === 'todos' ? '#10b981' : '#06b6d4'),
+                    color: modoHilos === 'off' ? '#9ca3af' : (modoHilos === 'todos' ? '#34d399' : '#22d3ee'),
+                    fontWeight: 'bold'
+                  }}
+                  title="Alternar Hilos Borneo (Red Activa / Todas / Off)"
+                >
+                  🔗 Hilos: {modoHilos === 'activo' ? 'Activa' : (modoHilos === 'todos' ? 'Todas' : 'Off')}
+                </button>
+                {activeNetName && esRedPropagable(activeNetName) && (
+                  <button
+                    type="button"
+                    onClick={() => (reproduccionActiva?.modo === 'red' ? setReproduccionActiva(null) : iniciarAnimacionRedActiva())}
+                    style={{
+                      ...styles.imgBtn,
+                      backgroundColor: reproduccionActiva?.modo === 'red' ? 'rgba(16, 185, 129, 0.25)' : '#1f2937',
+                      borderColor: reproduccionActiva?.modo === 'red' ? '#10b981' : '#374151',
+                      color: reproduccionActiva?.modo === 'red' ? '#34d399' : '#e5e7eb',
+                      fontWeight: 'bold'
+                    }}
+                    title="Animar el recorrido secuencial de los pads de esta línea"
+                  >
+                    {reproduccionActiva?.modo === 'red' ? '⏹ Detener' : '▶ Animar'}
+                  </button>
+                )}
+                {secuencias.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPanelSecuenciasAbierto(prev => !prev)}
+                    style={{
+                      ...styles.imgBtn,
+                      backgroundColor: panelSecuenciasAbierto ? 'rgba(245, 158, 11, 0.22)' : '#1f2937',
+                      borderColor: panelSecuenciasAbierto ? '#f59e0b' : '#374151',
+                      color: panelSecuenciasAbierto ? '#fbbf24' : '#e5e7eb',
+                      fontWeight: 'bold'
+                    }}
+                    title="Ver secuencias animadas de funcionamiento de este sector"
+                  >
+                    🎬 Secuencias ({secuencias.length})
+                  </button>
+                )}
+                {Boolean(imgEsquemaUrl) && (
+                  <button
+                    type="button"
+                    onClick={() => setCapaActiva(prev => prev === 'placa' ? 'esquema' : 'placa')}
+                    style={{
+                      ...styles.imgBtn,
+                      backgroundColor: capaActiva === 'esquema' ? 'rgba(139, 92, 246, 0.25)' : '#1f2937',
+                      borderColor: capaActiva === 'esquema' ? '#8b5cf6' : '#374151',
+                      color: capaActiva === 'esquema' ? '#c4b5fd' : '#e5e7eb',
+                      fontWeight: 'bold'
+                    }}
+                    title="Alternar entre Foto de Placa y Diagrama Esquemático"
+                  >
+                    {capaActiva === 'placa' ? '🗺️ Ver Esquema' : '📸 Ver Placa'}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Selector de Herramientas (Oculto en Modo Solo Ver) */}
+            {!esModoVista && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '3px', background: '#111827', padding: '3px 4px', borderRadius: '8px', border: '1px solid #374151' }}>
+                <button
+                  onClick={() => { setTool('select'); setDrawingStep(0); }}
+                  style={{
+                    ...styles.toolBtn,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    background: tool === 'select' ? '#2563eb' : 'transparent',
+                    color: tool === 'select' ? '#ffffff' : '#9ca3af',
+                    boxShadow: tool === 'select' ? '0 0 8px rgba(37,99,235,0.6)' : 'none'
+                  }}
+                  title="Puntero de selección (Haz clic para seleccionar componentes o pins)"
+                >
+                  <MousePointer size={13} /> Puntero
+                </button>
+                {puedeEditarMapa && (
+                  <button
+                    onClick={() => {
+                      if (tool === 'drawSMD') {
+                        setTool('select');
+                        setDrawingStep(0);
+                      } else {
+                        setTool('drawSMD');
+                        setDrawingStep(0);
+                      }
+                    }}
+                    style={{
+                      ...styles.toolBtn,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      background: tool === 'drawSMD' ? 'rgba(245, 158, 11, 0.25)' : 'transparent',
+                      color: tool === 'drawSMD' ? '#fbbf24' : '#9ca3af',
+                      border: tool === 'drawSMD' ? '1px solid #f59e0b' : '1px solid transparent',
+                      boxShadow: tool === 'drawSMD' ? '0 0 10px rgba(245, 158, 11, 0.6)' : 'none',
+                      animation: tool === 'drawSMD' ? 'pulseDrawBtn 1.6s infinite' : 'none'
+                    }}
+                    title="Dibujar Componente SMD (Haz clic para alternar o presiona ESC para salir)"
+                  >
+                    <Edit3 size={13} /> {tool === 'drawSMD' ? '✏️ Dibujando SMD' : '+ Dibujar SMD'}
+                  </button>
+                )}
+                <button
+                  onClick={() => { setTool('pan'); setDrawingStep(0); }}
+                  style={{
+                    ...styles.toolBtn,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    background: tool === 'pan' ? '#7c3aed' : 'transparent',
+                    color: tool === 'pan' ? '#ffffff' : '#9ca3af',
+                    boxShadow: tool === 'pan' ? '0 0 8px rgba(124,58,237,0.6)' : 'none'
+                  }}
+                  title="Arrastrar / Panear lienzo (Mover vista)"
+                >
+                  <Move size={13} /> Mover
+                </button>
+
+                {/* Separador sutil */}
+                <div style={{ width: '1px', height: '18px', background: '#374151', margin: '0 2px' }} />
+
+                {/* Botones Deshacer y Rehacer */}
+                <button
+                  onClick={deshacer}
+                  disabled={historialComps.length === 0}
+                  style={{
+                    ...styles.toolBtn,
+                    padding: '4px 7px',
+                    color: historialComps.length > 0 ? '#38bdf8' : '#4b5563',
+                    cursor: historialComps.length > 0 ? 'pointer' : 'not-allowed',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '3px'
+                  }}
+                  title="Deshacer cambio en componentes o pistas (Ctrl + Z)"
+                >
+                  <RotateCcw size={13} /> <span style={{ fontSize: '0.66rem' }}>Ctrl+Z</span>
+                </button>
+                <button
+                  onClick={rehacer}
+                  disabled={futuroComps.length === 0}
+                  style={{
+                    ...styles.toolBtn,
+                    padding: '4px 7px',
+                    color: futuroComps.length > 0 ? '#38bdf8' : '#4b5563',
+                    cursor: futuroComps.length > 0 ? 'pointer' : 'not-allowed',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '3px'
+                  }}
+                  title="Rehacer cambio en componentes o pistas (Ctrl + Y)"
+                >
+                  <RotateCw size={13} /> <span style={{ fontSize: '0.66rem' }}>Ctrl+Y</span>
+                </button>
+
+                <div style={{ width: '1px', height: '18px', background: '#374151', margin: '0 2px' }} />
+
+                {/* Botón Guía Rápida y Atajos (?) */}
+                <button
+                  type="button"
+                  onClick={() => setModalAyudaAbierto(true)}
+                  style={{
+                    ...styles.toolBtn,
+                    padding: '4px 7px',
+                    color: '#38bdf8',
+                    background: 'rgba(56, 189, 248, 0.1)',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '3px',
+                    fontWeight: 'bold'
+                  }}
+                  title="Ver guía rápida, funciones de pistas y atajos de teclado (Ctrl+D, R, Esc...)"
+                >
+                  <HelpCircle size={13} /> <span style={{ fontSize: '0.66rem' }}>Ayuda</span>
+                </button>
+              </div>
+            )}
+
+            {tool === 'drawSMD' && puedeEditarMapa && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', animation: 'fadeIn 0.3s', background: '#0f172a', padding: '3px 8px', borderRadius: '8px', border: '1px solid #f59e0b', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.7rem', color: '#fbbf24', fontWeight: 'bold' }}>Dibujar:</span>
+                <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap' }}>
+                  {[
+                    { id: 'Capacitor', label: 'Cap (C)', desc: '2 Pines - Filtro Pad 2 GND', color: '#60a5fa' },
+                    { id: 'Bobina', label: 'Bobina (L)', desc: '2 Pines - Serie (Sin GND)', color: '#34d399' },
+                    { id: 'Diodo', label: 'Diodo (D)', desc: '2 Pines - Serie Ánodo/Cátodo', color: '#f59e0b' },
+                    { id: 'Resistencia', label: 'Res (R)', desc: '2 Pines - Serie (Sin GND)', color: '#c084fc' },
+                    { id: 'IC', label: 'IC (U)', desc: 'Encapsulado de Circuito Integrado (1 paso)', color: '#94a3b8' },
+                    { id: 'Conector', label: 'Conector (J)', desc: 'Cuerpo de Conector (1 paso)', color: '#38bdf8' },
+                    { id: 'Pin_FPC', label: 'Pin FPC', desc: '1 Solo Pin Rectangular', color: '#06b6d4' },
+                    { id: 'Peine_FPC', label: 'Peine FPC', desc: 'Genera conector completo (1 o 2 filas)', color: '#2dd4bf' },
+                    { id: 'TestPoint', label: 'TestPoint', desc: '1 Solo Pin Circular', color: '#eab308' },
+                    { id: 'Transistor', label: 'Trans (Q)', desc: '3 Pines (SOT-23 / 2E)', color: '#ec4899' }
+                  ].map(item => {
+                    const isSel = tipoDrawing === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setTipoDrawing(item.id);
+                          setDrawingStep(0);
+                          setPad1Temp(null);
+                          setPad2Temp(null);
+                        }}
+                        style={{
+                          padding: '3px 7px',
+                          borderRadius: '5px',
+                          border: isSel ? `1px solid ${item.color}` : '1px solid #334155',
+                          background: isSel ? `${item.color}22` : '#1e293b',
+                          color: isSel ? item.color : '#94a3b8',
+                          fontSize: '0.67rem',
+                          fontWeight: isSel ? 'bold' : 'normal',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease'
+                        }}
+                        title={`${item.label} - ${item.desc}`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {tipoDrawing === 'Peine_FPC' && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '1px 6px', background: '#111827', borderRadius: '5px', border: '1px solid #0d9488' }}>
+                    <span style={{ fontSize: '0.65rem', color: '#2dd4bf', fontWeight: 'bold' }}>Pines:</span>
+                    <input
+                      type="number"
+                      min="2"
+                      max="80"
+                      value={peineFpcPines}
+                      onChange={(e) => setPeineFpcPines(Math.max(2, Math.min(80, parseInt(e.target.value) || 2)))}
+                      style={{ ...styles.numInput, width: '40px' }}
+                      title="Cantidad total de pines del conector FPC"
+                    />
+                    <select
+                      value={peineFpcFilas}
+                      onChange={(e) => setPeineFpcFilas(parseInt(e.target.value))}
+                      style={{ background: '#1f2937', color: '#e5e7eb', border: '1px solid #374151', borderRadius: '4px', fontSize: '0.66rem', padding: '2px 4px' }}
+                      title="Distribución en 1 o 2 filas"
+                    >
+                      <option value={2}>2 filas</option>
+                      <option value={1}>1 fila</option>
+                    </select>
+                  </div>
+                )}
+                <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.66rem', color: dibujoContinuo ? '#fbbf24' : '#9ca3af', cursor: 'pointer', marginLeft: '4px' }} title="Mantener herramienta activa tras crear cada componente (sal con ESC)">
+                  <input
+                    type="checkbox"
+                    checked={dibujoContinuo}
+                    onChange={(e) => setDibujoContinuo(e.target.checked)}
+                  />
+                  Ráfaga
+                </label>
+              </div>
+            )}
+
+            {/* Selector de Escalas de Medición (oculto en Modo Consulta ya que el tooltip muestra las 4 escalas) */}
+            {!esModoVista && (
+              <>
+                <div style={styles.divider} />
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#111827', padding: '3px 4px', borderRadius: '8px', border: '1px solid #374151' }}>
+                  <span style={{ fontSize: '0.68rem', color: '#9ca3af', fontWeight: 'bold', marginLeft: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                    <Gauge size={13} /> Escala:
+                  </span>
+                  {ESCALAS_CONFIG.map(esc => {
+                    const isSelected = activeScale === esc.id;
+                    return (
+                      <button
+                        key={esc.id}
+                        onClick={() => seleccionarEscala(esc.id)}
+                        style={{
+                          padding: '4px 9px',
+                          borderRadius: '5px',
+                          border: isSelected ? `1.5px solid ${esc.border}` : '1px solid transparent',
+                          background: isSelected ? esc.color : 'transparent',
+                          color: isSelected ? '#ffffff' : '#9ca3af',
+                          fontWeight: 'bold',
+                          fontSize: '0.72rem',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s',
+                          boxShadow: isSelected ? `0 0 8px ${esc.color}66` : 'none',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '3px'
+                        }}
+                        title={`Gira el dial del multímetro a ${esc.label} y haz clic aquí`}
+                      >
+                        {esc.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div style={styles.divider} />
+              </>
+            )}
+
+            {/* Botones de AutoHold y Medición Guiada (ocultos en Modo Solo Ver) */}
+            {!esModoVista && (
+              <>
+                <button
+                  onClick={() => setAutoHoldActivo(!autoHoldActivo)}
+                  style={{
+                    ...styles.btn,
+                    backgroundColor: autoHoldActivo ? 'rgba(16, 185, 129, 0.2)' : '#1f2937',
+                    color: autoHoldActivo ? '#10b981' : '#9ca3af',
+                    border: autoHoldActivo ? '1px solid #10b981' : '1px solid #374151',
+                    boxShadow: autoHoldActivo ? '0 0 10px rgba(16,185,129,0.4)' : 'none'
+                  }}
+                  title="Captura automática de multímetro al estabilizar y auto-avance"
+                >
+                  <Zap size={14} /> {autoHoldActivo ? 'HOLD ON' : 'HOLD'}
+                </button>
+
+                {/* Botón de Iniciar Flujo de Medición Guiada */}
+                <button
+                  onClick={iniciarMedicionGuiada}
+                  style={{
+                    ...styles.btn,
+                    backgroundColor: modoMedicionGuiada ? '#10b981' : '#3b82f6',
+                    color: '#ffffff',
+                    boxShadow: modoMedicionGuiada ? '0 0 10px rgba(16,185,129,0.5)' : 'none'
+                  }}
+                  title="Recorrer componentes en el orden creado para medir"
+                >
+                  <Play size={13} /> {modoMedicionGuiada ? 'Medición Activa' : 'Medir en Orden'}
+                </button>
+              </>
+            )}
+
+            {/* Botón de Bandeja FPC (solo en Modo Estudio) */}
+            {puedeEditarMapa && conectoresFpc.length > 0 && (
+              <button
+                onClick={() => {
+                  const nuevoEstado = !drawerFpcAbierto;
+                  setDrawerFpcAbierto(nuevoEstado);
+                  if (nuevoEstado && modoMedicionGuiada) {
+                    setModoMedicionGuiada(false);
+                  }
+                }}
+                style={{
+                  ...styles.btn,
+                  backgroundColor: drawerFpcAbierto ? '#0284c7' : '#1e293b',
+                  color: drawerFpcAbierto ? '#ffffff' : '#38bdf8',
+                  border: '1px solid #0284c7'
+                }}
+                title="Abrir bandeja visual de pines FPC para vincular y estampar mediciones"
+              >
+                <Layers size={13} /> Bandeja FPC ({conectoresFpc.length})
+              </button>
+            )}
+
+            <div style={styles.divider} />
+
+            {/* Buscador Rápido */}
+            <div style={{ position: 'relative' }}>
+              <div style={{ display: 'flex', alignItems: 'center', backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '6px', padding: '2px 8px' }}>
+                <Search size={14} color="#9ca3af" />
+                <input
+                  type="text"
+                  placeholder="Buscar componente o net..."
+                  value={busqueda}
+                  onChange={(e) => { setBusqueda(e.target.value); setMostrarResultadosBusqueda(true); }}
+                  onFocus={() => setMostrarResultadosBusqueda(true)}
+                  style={styles.searchInput}
+                />
+                {busqueda && (
+                  <button onClick={() => { setBusqueda(''); setMostrarResultadosBusqueda(false); }} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: 0 }}>
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+
+              {mostrarResultadosBusqueda && resultadosBusqueda.length > 0 && (
+                <div style={styles.searchResultsDropdown}>
+                  {resultadosBusqueda.map(c => (
+                    <div
+                      key={c.id}
+                      onClick={() => centrarEnComponente(c)}
+                      style={styles.searchResultItem}
+                    >
+                      <div>
+                        <strong style={{ color: '#00ffff' }}>{c.nombre}</strong>
+                        <span style={{ fontSize: '0.7rem', color: '#9ca3af', marginLeft: '6px' }}>({c.tipo})</span>
+                      </div>
+                      <div style={{ fontSize: '0.65rem', color: '#6b7280' }}>
+                        {c.pads.map(p => p.netName).join(' · ')}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Acciones de Guardado (Modo Mapeo) o Acciones de Prueba (Modo Diagnóstico) y Cierre */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {!esModoVista && (modoOperacion === 'diagnostico' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={limpiarMedicionesPrueba}
+                  style={{ ...styles.btn, backgroundColor: '#1f2937', color: '#f87171', border: '1px solid #374151', fontSize: '0.72rem' }}
+                  title="Borrar todas las mediciones de prueba de esta placa para empezar otra"
+                >
+                  🧹 Limpiar Pruebas
+                </button>
+                {puedeEditar && (
+                  <button
+                    type="button"
+                    onClick={promoverMedicionesAPlacaBuena}
+                    style={{ ...styles.btn, backgroundColor: '#0284c7', color: '#fff', fontSize: '0.72rem' }}
+                    title={`Copiar las mediciones actuales de ${activeScale.toUpperCase()} como valores de Referencia (Placa Buena)`}
+                  >
+                    ⬆ Pasar a Placa Buena
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                {ultimaSincronizacion && (
+                  <span style={{ fontSize: '0.7rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <Check size={12} /> Sincronizado
+                  </span>
+                )}
+                {onGuardar && puedeEditarMapa && (
+                  <button
+                    onClick={ejecutarGuardadoManualBoardview}
+                    disabled={guardando}
+                    title="Guardar Boardview y recorridos de pistas en la nube (Ctrl + S)"
+                    style={{
+                      ...styles.btn,
+                      backgroundColor: cambiosPendientes ? '#d97706' : '#10b981',
+                      color: '#fff',
+                      boxShadow: cambiosPendientes ? '0 0 10px rgba(217,119,6,0.35)' : 'none'
+                    }}
+                  >
+                    <Save size={14} />
+                    {guardando ? 'Guardando...' : (cambiosPendientes ? 'Guardar Cambios ●' : 'Boardview Guardado')}
+                  </button>
+                )}
+              </>
+            ))}
+            {onCerrar && (
+              <button
+                onClick={onCerrar}
+                style={styles.closeFullscreenBtn}
+                title="Cerrar pantalla completa"
+              >
+                <X size={18} />
               </button>
             )}
           </div>
+        </div>
+      )}
 
-          {/* Controles compactos exclusivos para Modo Solo Ver (sin 2da barra) */}
-          {esModoVista && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+      {/* 2. BARRA COMPACTA DE CAPAS, HILOS BORNEO Y MATRIZ (Oculta en Modo Solo Ver) */}
+      {!esModoVista && (
+        <div style={{ ...styles.layerBar, position: 'relative', zIndex: 40 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+
+            {/* Selector rápido Foto / Esquema */}
+            <div style={{ display: 'flex', background: '#111827', padding: '2px', borderRadius: '6px', border: '1px solid #374151' }}>
+              <button
+                onClick={() => setCapaActiva('placa')}
+                style={{ ...styles.capaBtn, ...(capaActiva === 'placa' && styles.capaBtnActive) }}
+                title={`Capa de Imagen de Placa: Cara ${caraPlaca} del sector "${sectorPlaca}"`}
+              >
+                📸 Foto Placa
+              </button>
+              <button
+                onClick={() => setCapaActiva('esquema')}
+                style={{ ...styles.capaBtn, ...(capaActiva === 'esquema' && styles.capaBtnActive) }}
+                title={`Capa de Diagrama Esquemático del sector "${sectorPlaca}"`}
+              >
+                🗺️ Esquema
+              </button>
+            </div>
+
+            {/* Popover Compacto de Capas / Fotos / Opacidad */}
+            <div style={{ position: 'relative' }}>
               <button
                 type="button"
-                onClick={() => setModoHilos(prev => prev === 'activo' ? 'todos' : (prev === 'todos' ? 'off' : 'activo'))}
+                onClick={() => { setPopoverCapasAbierto(prev => !prev); setPopoverMatrizAbierto(false); }}
                 style={{
                   ...styles.imgBtn,
-                  backgroundColor: modoHilos === 'off' ? '#111827' : (modoHilos === 'todos' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(6, 182, 212, 0.18)'),
-                  borderColor: modoHilos === 'off' ? '#374151' : (modoHilos === 'todos' ? '#10b981' : '#06b6d4'),
-                  color: modoHilos === 'off' ? '#9ca3af' : (modoHilos === 'todos' ? '#34d399' : '#22d3ee'),
-                  fontWeight: 'bold'
+                  backgroundColor: popoverCapasAbierto ? '#1e3a8a' : '#1f2937',
+                  borderColor: popoverCapasAbierto ? '#3b82f6' : '#374151',
+                  color: popoverCapasAbierto ? '#93c5fd' : '#e5e7eb'
                 }}
-                title="Alternar Hilos Borneo (Red Activa / Todas / Off)"
+                title="Gestionar foto, esquema, opacidad y subida de imágenes"
               >
-                🔗 Hilos: {modoHilos === 'activo' ? 'Activa' : (modoHilos === 'todos' ? 'Todas' : 'Off')}
+                <ImageIcon size={12} /> {comprimiendoImagen ? 'Subiendo...' : 'Capas / Fotos'} ▾
               </button>
-              {activeNetName && esRedPropagable(activeNetName) && (
-                <button
-                  type="button"
-                  onClick={() => (reproduccionActiva?.modo === 'red' ? setReproduccionActiva(null) : iniciarAnimacionRedActiva())}
-                  style={{
-                    ...styles.imgBtn,
-                    backgroundColor: reproduccionActiva?.modo === 'red' ? 'rgba(16, 185, 129, 0.25)' : '#1f2937',
-                    borderColor: reproduccionActiva?.modo === 'red' ? '#10b981' : '#374151',
-                    color: reproduccionActiva?.modo === 'red' ? '#34d399' : '#e5e7eb',
-                    fontWeight: 'bold'
-                  }}
-                  title="Animar el recorrido secuencial de los pads de esta línea"
-                >
-                  {reproduccionActiva?.modo === 'red' ? '⏹ Detener' : '▶ Animar'}
-                </button>
+
+              {popoverCapasAbierto && (
+                <div style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 6px)',
+                  left: 0,
+                  zIndex: 200,
+                  width: '320px',
+                  backgroundColor: '#0f172a',
+                  border: '1px solid #334155',
+                  borderRadius: '10px',
+                  padding: '12px',
+                  boxShadow: '0 14px 35px rgba(0,0,0,0.75)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '6px' }}>
+                    <strong style={{ fontSize: '0.75rem', color: '#38bdf8' }}>
+                      {capaActiva === 'placa' ? `📸 Foto Placa (Cara ${caraPlaca})` : '🗺️ Capa Esquemático'}
+                    </strong>
+                    <button type="button" onClick={() => setPopoverCapasAbierto(false)} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: 0 }}>
+                      <X size={14} />
+                    </button>
+                  </div>
+
+                  {capaActiva === 'placa' ? (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                        <label style={styles.checkboxLabel}>
+                          <input type="checkbox" checked={showPlaca} onChange={(e) => setShowPlaca(e.target.checked)} />
+                          Mostrar Foto
+                        </label>
+                        {showPlaca && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <span style={{ fontSize: '0.65rem', color: '#9ca3af' }}>Opacidad:</span>
+                            <input type="range" min="0.1" max="1.0" step="0.05" value={placaOpacity} onChange={(e) => setPlacaOpacity(parseFloat(e.target.value))} style={{ width: '75px', accentColor: '#3b82f6' }} />
+                          </div>
+                        )}
+                      </div>
+
+                      {puedeEditarMapa && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                          <button
+                            onClick={() => fileInputPlacaRef.current && fileInputPlacaRef.current.click()}
+                            disabled={comprimiendoImagen || eliminandoImagen}
+                            style={{ ...styles.imgBtn, opacity: (comprimiendoImagen || eliminandoImagen) ? 0.6 : 1 }}
+                          >
+                            <Upload size={12} /> {comprimiendoImagen ? 'Subiendo...' : 'Subir Foto'}
+                          </button>
+                          <button onClick={() => { setPopoverCapasAbierto(false); pedirUrlPlaca(); }} style={styles.imgBtn}>
+                            <Link size={12} /> URL
+                          </button>
+                          <button
+                            onClick={() => {
+                              if (caraPlaca === 'A') setImgPlacaCaraAUrl(IMAGEN_PREDETERMINADA);
+                              else setImgPlacaCaraBUrl('');
+                            }}
+                            style={styles.imgBtn}
+                          >
+                            <RotateCcw size={12} /> Predet.
+                          </button>
+                          {((caraPlaca === 'A' && imgPlacaCaraAUrl && imgPlacaCaraAUrl !== IMAGEN_PREDETERMINADA) || (caraPlaca === 'B' && Boolean(imgPlacaCaraBUrl))) && (
+                            <button
+                              onClick={eliminarFotoPlaca}
+                              disabled={eliminandoImagen || comprimiendoImagen}
+                              style={{ ...styles.imgBtn, color: '#f87171', borderColor: 'rgba(239,68,68,0.45)', backgroundColor: 'rgba(239,68,68,0.12)' }}
+                            >
+                              <Trash2 size={12} /> {eliminandoImagen ? 'Borrando...' : 'Eliminar'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {activeImgPlacaUrl && activeImgPlacaUrl !== IMAGEN_PREDETERMINADA && (
+                        <div style={{ fontSize: '0.66rem', color: '#38bdf8', background: 'rgba(56,189,248,0.08)', padding: '4px 8px', borderRadius: '5px', border: '1px solid rgba(56,189,248,0.25)' }}>
+                          {esUrlFirebaseStorage(activeImgPlacaUrl) ? '☁️ Firebase Storage' : '⚡ WebP Optimizado'} · {placaSize.w}×{placaSize.h}px
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                        <label style={styles.checkboxLabel}>
+                          <input type="checkbox" checked={showEsquema} onChange={(e) => setShowEsquema(e.target.checked)} />
+                          Mostrar Esquema
+                        </label>
+                        {showEsquema && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <span style={{ fontSize: '0.65rem', color: '#9ca3af' }}>Opacidad:</span>
+                            <input type="range" min="0.1" max="1.0" step="0.05" value={esquemaOpacity} onChange={(e) => setEsquemaOpacity(parseFloat(e.target.value))} style={{ width: '75px', accentColor: '#8b5cf6' }} />
+                          </div>
+                        )}
+                      </div>
+
+                      {puedeEditarMapa && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                          <button
+                            onClick={() => fileInputEsquemaRef.current && fileInputEsquemaRef.current.click()}
+                            disabled={comprimiendoImagen || eliminandoImagen}
+                            style={{ ...styles.imgBtn, opacity: (comprimiendoImagen || eliminandoImagen) ? 0.6 : 1 }}
+                          >
+                            <Upload size={12} /> {comprimiendoImagen ? 'Subiendo...' : 'Subir Esquema'}
+                          </button>
+                          <button onClick={() => { setPopoverCapasAbierto(false); pedirUrlEsquema(); }} style={styles.imgBtn}>
+                            <Link size={12} /> URL
+                          </button>
+                          {Boolean(imgEsquemaUrl) && (
+                            <button
+                              onClick={eliminarFotoEsquema}
+                              disabled={eliminandoImagen || comprimiendoImagen}
+                              style={{ ...styles.imgBtn, color: '#f87171', borderColor: 'rgba(239,68,68,0.45)', backgroundColor: 'rgba(239,68,68,0.12)' }}
+                            >
+                              <Trash2 size={12} /> {eliminandoImagen ? 'Borrando...' : 'Eliminar'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {Boolean(imgEsquemaUrl) && (
+                        <div style={{ fontSize: '0.66rem', color: '#c084fc', background: 'rgba(168,85,247,0.08)', padding: '4px 8px', borderRadius: '5px', border: '1px solid rgba(168,85,247,0.25)' }}>
+                          {esUrlFirebaseStorage(imgEsquemaUrl) ? '☁️ Firebase Storage' : '⚡ WebP Optimizado'} · {esquemaSize.w}×{esquemaSize.h}px
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
               )}
-              {secuencias.length > 0 && (
+
+              <input ref={fileInputPlacaRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={manejarArchivoImagenPlaca} />
+              <input ref={fileInputEsquemaRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={manejarArchivoImagenEsquema} />
+            </div>
+
+            <div style={styles.divider} />
+
+            {/* Toggle de Hilos Visuales estilo Borneo (Ratsnest 0-bytes) */}
+            <button
+              type="button"
+              onClick={() => setModoHilos(prev => prev === 'activo' ? 'todos' : (prev === 'todos' ? 'off' : 'activo'))}
+              style={{
+                ...styles.imgBtn,
+                backgroundColor: modoHilos === 'off' ? '#111827' : (modoHilos === 'todos' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(6, 182, 212, 0.18)'),
+                borderColor: modoHilos === 'off' ? '#374151' : (modoHilos === 'todos' ? '#10b981' : '#06b6d4'),
+                color: modoHilos === 'off' ? '#9ca3af' : (modoHilos === 'todos' ? '#34d399' : '#22d3ee'),
+                fontWeight: 'bold'
+              }}
+              title="Hilos visuales estilo Borneo: alterna entre Red Activa, Todas las Redes o Desactivado (0 bytes extra en Firestore)"
+            >
+              🔗 Hilos: {modoHilos === 'activo' ? 'Red Activa' : (modoHilos === 'todos' ? 'Todas' : 'Off')}
+            </button>
+
+            {/* Filtros de Capas Vectoriales */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <label style={styles.checkboxLabel} title="Contornos perimetrales de componentes SMD">
+                <input type="checkbox" checked={showHitbox} onChange={(e) => setShowHitbox(e.target.checked)} />
+                Bordes
+              </label>
+              <label style={styles.checkboxLabel}>
+                <input type="checkbox" checked={showComponentNames} onChange={(e) => setShowComponentNames(e.target.checked)} />
+                Nombres
+              </label>
+            </div>
+
+            {/* Botón Secuencias: completo en Estudio; solo lectura discreto en Diagnóstico si ya existen secuencias */}
+            {(puedeEditarMapa || secuencias.length > 0) && (
+              <>
+                <div style={styles.divider} />
                 <button
                   type="button"
                   onClick={() => setPanelSecuenciasAbierto(prev => !prev)}
@@ -5074,872 +5716,231 @@ export default function VisorMapeoPCB({
                     color: panelSecuenciasAbierto ? '#fbbf24' : '#e5e7eb',
                     fontWeight: 'bold'
                   }}
-                  title="Ver secuencias animadas de funcionamiento de este sector"
+                  title={puedeEditarMapa
+                    ? 'Crear secuencias multi-red, animar flujo paso a paso y exportar video WebM'
+                    : 'Reproducir secuencias guardadas de este sector'}
                 >
-                  🎬 Secuencias ({secuencias.length})
+                  🎬 Secuencias {secuencias.length > 0 ? `(${secuencias.length})` : ''}
                 </button>
-              )}
-              {Boolean(imgEsquemaUrl) && (
-                <button
-                  type="button"
-                  onClick={() => setCapaActiva(prev => prev === 'placa' ? 'esquema' : 'placa')}
-                  style={{
-                    ...styles.imgBtn,
-                    backgroundColor: capaActiva === 'esquema' ? 'rgba(139, 92, 246, 0.25)' : '#1f2937',
-                    borderColor: capaActiva === 'esquema' ? '#8b5cf6' : '#374151',
-                    color: capaActiva === 'esquema' ? '#c4b5fd' : '#e5e7eb',
-                    fontWeight: 'bold'
-                  }}
-                  title="Alternar entre Foto de Placa y Diagrama Esquemático"
-                >
-                  {capaActiva === 'placa' ? '🗺️ Ver Esquema' : '📸 Ver Placa'}
-                </button>
-              )}
-            </div>
-          )}
+              </>
+            )}
 
-          {/* Selector de Herramientas (Oculto en Modo Solo Ver) */}
-          {!esModoVista && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '3px', background: '#111827', padding: '3px 4px', borderRadius: '8px', border: '1px solid #374151' }}>
-            <button
-              onClick={() => { setTool('select'); setDrawingStep(0); }}
-              style={{
-                ...styles.toolBtn,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                background: tool === 'select' ? '#2563eb' : 'transparent',
-                color: tool === 'select' ? '#ffffff' : '#9ca3af',
-                boxShadow: tool === 'select' ? '0 0 8px rgba(37,99,235,0.6)' : 'none'
-              }}
-              title="Puntero de selección (Haz clic para seleccionar componentes o pins)"
-            >
-              <MousePointer size={13} /> Puntero
-            </button>
+            {/* Popover de Matriz (solo en Modo Mapeo) */}
             {puedeEditarMapa && (
-              <button
-                onClick={() => {
-                  if (tool === 'drawSMD') {
-                    setTool('select');
-                    setDrawingStep(0);
-                  } else {
-                    setTool('drawSMD');
-                    setDrawingStep(0);
-                  }
-                }}
-                style={{
-                  ...styles.toolBtn,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  background: tool === 'drawSMD' ? 'rgba(245, 158, 11, 0.25)' : 'transparent',
-                  color: tool === 'drawSMD' ? '#fbbf24' : '#9ca3af',
-                  border: tool === 'drawSMD' ? '1px solid #f59e0b' : '1px solid transparent',
-                  boxShadow: tool === 'drawSMD' ? '0 0 10px rgba(245, 158, 11, 0.6)' : 'none',
-                  animation: tool === 'drawSMD' ? 'pulseDrawBtn 1.6s infinite' : 'none'
-                }}
-                title="Dibujar Componente SMD (Haz clic para alternar o presiona ESC para salir)"
-              >
-                <Edit3 size={13} /> {tool === 'drawSMD' ? '✏️ Dibujando SMD' : '+ Dibujar SMD'}
-              </button>
-            )}
-            <button
-              onClick={() => { setTool('pan'); setDrawingStep(0); }}
-              style={{
-                ...styles.toolBtn,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                background: tool === 'pan' ? '#7c3aed' : 'transparent',
-                color: tool === 'pan' ? '#ffffff' : '#9ca3af',
-                boxShadow: tool === 'pan' ? '0 0 8px rgba(124,58,237,0.6)' : 'none'
-              }}
-              title="Arrastrar / Panear lienzo (Mover vista)"
-            >
-              <Move size={13} /> Mover
-            </button>
-
-            {/* Separador sutil */}
-            <div style={{ width: '1px', height: '18px', background: '#374151', margin: '0 2px' }} />
-
-            {/* Botones Deshacer y Rehacer */}
-            <button
-              onClick={deshacer}
-              disabled={historialComps.length === 0}
-              style={{
-                ...styles.toolBtn,
-                padding: '4px 7px',
-                color: historialComps.length > 0 ? '#38bdf8' : '#4b5563',
-                cursor: historialComps.length > 0 ? 'pointer' : 'not-allowed',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '3px'
-              }}
-              title="Deshacer cambio en componentes o pistas (Ctrl + Z)"
-            >
-              <RotateCcw size={13} /> <span style={{ fontSize: '0.66rem' }}>Ctrl+Z</span>
-            </button>
-            <button
-              onClick={rehacer}
-              disabled={futuroComps.length === 0}
-              style={{
-                ...styles.toolBtn,
-                padding: '4px 7px',
-                color: futuroComps.length > 0 ? '#38bdf8' : '#4b5563',
-                cursor: futuroComps.length > 0 ? 'pointer' : 'not-allowed',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '3px'
-              }}
-              title="Rehacer cambio en componentes o pistas (Ctrl + Y)"
-            >
-              <RotateCw size={13} /> <span style={{ fontSize: '0.66rem' }}>Ctrl+Y</span>
-            </button>
-
-            <div style={{ width: '1px', height: '18px', background: '#374151', margin: '0 2px' }} />
-
-            {/* Botón Guía Rápida y Atajos (?) */}
-            <button
-              type="button"
-              onClick={() => setModalAyudaAbierto(true)}
-              style={{
-                ...styles.toolBtn,
-                padding: '4px 7px',
-                color: '#38bdf8',
-                background: 'rgba(56, 189, 248, 0.1)',
-                border: '1px solid rgba(56, 189, 248, 0.35)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '3px',
-                fontWeight: 'bold'
-              }}
-              title="Ver guía rápida, funciones de pistas y atajos de teclado (Ctrl+D, R, Esc...)"
-            >
-              <HelpCircle size={13} /> <span style={{ fontSize: '0.66rem' }}>Ayuda</span>
-            </button>
-          </div>
-          )}
-
-          {tool === 'drawSMD' && puedeEditarMapa && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', animation: 'fadeIn 0.3s', background: '#0f172a', padding: '3px 8px', borderRadius: '8px', border: '1px solid #f59e0b', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.7rem', color: '#fbbf24', fontWeight: 'bold' }}>Dibujar:</span>
-              <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap' }}>
-                {[
-                  { id: 'Capacitor', label: 'Cap (C)', desc: '2 Pines - Filtro Pad 2 GND', color: '#60a5fa' },
-                  { id: 'Bobina', label: 'Bobina (L)', desc: '2 Pines - Serie (Sin GND)', color: '#34d399' },
-                  { id: 'Diodo', label: 'Diodo (D)', desc: '2 Pines - Serie Ánodo/Cátodo', color: '#f59e0b' },
-                  { id: 'Resistencia', label: 'Res (R)', desc: '2 Pines - Serie (Sin GND)', color: '#c084fc' },
-                  { id: 'IC', label: 'IC (U)', desc: 'Encapsulado de Circuito Integrado (1 paso)', color: '#94a3b8' },
-                  { id: 'Conector', label: 'Conector (J)', desc: 'Cuerpo de Conector (1 paso)', color: '#38bdf8' },
-                  { id: 'Pin_FPC', label: 'Pin FPC', desc: '1 Solo Pin Rectangular', color: '#06b6d4' },
-                  { id: 'Peine_FPC', label: 'Peine FPC', desc: 'Genera conector completo (1 o 2 filas)', color: '#2dd4bf' },
-                  { id: 'TestPoint', label: 'TestPoint', desc: '1 Solo Pin Circular', color: '#eab308' },
-                  { id: 'Transistor', label: 'Trans (Q)', desc: '3 Pines (SOT-23 / 2E)', color: '#ec4899' }
-                ].map(item => {
-                  const isSel = tipoDrawing === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setTipoDrawing(item.id);
-                        setDrawingStep(0);
-                        setPad1Temp(null);
-                        setPad2Temp(null);
-                      }}
-                      style={{
-                        padding: '3px 7px',
-                        borderRadius: '5px',
-                        border: isSel ? `1px solid ${item.color}` : '1px solid #334155',
-                        background: isSel ? `${item.color}22` : '#1e293b',
-                        color: isSel ? item.color : '#94a3b8',
-                        fontSize: '0.67rem',
-                        fontWeight: isSel ? 'bold' : 'normal',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease'
-                      }}
-                      title={`${item.label} - ${item.desc}`}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {tipoDrawing === 'Peine_FPC' && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '1px 6px', background: '#111827', borderRadius: '5px', border: '1px solid #0d9488' }}>
-                  <span style={{ fontSize: '0.65rem', color: '#2dd4bf', fontWeight: 'bold' }}>Pines:</span>
-                  <input
-                    type="number"
-                    min="2"
-                    max="80"
-                    value={peineFpcPines}
-                    onChange={(e) => setPeineFpcPines(Math.max(2, Math.min(80, parseInt(e.target.value) || 2)))}
-                    style={{ ...styles.numInput, width: '40px' }}
-                    title="Cantidad total de pines del conector FPC"
-                  />
-                  <select
-                    value={peineFpcFilas}
-                    onChange={(e) => setPeineFpcFilas(parseInt(e.target.value))}
-                    style={{ background: '#1f2937', color: '#e5e7eb', border: '1px solid #374151', borderRadius: '4px', fontSize: '0.66rem', padding: '2px 4px' }}
-                    title="Distribución en 1 o 2 filas"
-                  >
-                    <option value={2}>2 filas</option>
-                    <option value={1}>1 fila</option>
-                  </select>
-                </div>
-              )}
-              <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.66rem', color: dibujoContinuo ? '#fbbf24' : '#9ca3af', cursor: 'pointer', marginLeft: '4px' }} title="Mantener herramienta activa tras crear cada componente (sal con ESC)">
-                <input
-                  type="checkbox"
-                  checked={dibujoContinuo}
-                  onChange={(e) => setDibujoContinuo(e.target.checked)}
-                />
-                Ráfaga
-              </label>
-            </div>
-          )}
-
-          {/* Selector de Escalas de Medición (oculto en Modo Consulta ya que el tooltip muestra las 4 escalas) */}
-          {!esModoVista && (
-            <>
-              <div style={styles.divider} />
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#111827', padding: '3px 4px', borderRadius: '8px', border: '1px solid #374151' }}>
-                <span style={{ fontSize: '0.68rem', color: '#9ca3af', fontWeight: 'bold', marginLeft: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                  <Gauge size={13} /> Escala:
-                </span>
-                {ESCALAS_CONFIG.map(esc => {
-                  const isSelected = activeScale === esc.id;
-                  return (
-                    <button
-                      key={esc.id}
-                      onClick={() => seleccionarEscala(esc.id)}
-                      style={{
-                        padding: '4px 9px',
-                        borderRadius: '5px',
-                        border: isSelected ? `1.5px solid ${esc.border}` : '1px solid transparent',
-                        background: isSelected ? esc.color : 'transparent',
-                        color: isSelected ? '#ffffff' : '#9ca3af',
-                        fontWeight: 'bold',
-                        fontSize: '0.72rem',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s',
-                        boxShadow: isSelected ? `0 0 8px ${esc.color}66` : 'none',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '3px'
-                      }}
-                      title={`Gira el dial del multímetro a ${esc.label} y haz clic aquí`}
-                    >
-                      {esc.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div style={styles.divider} />
-            </>
-          )}
-
-          {/* Botones de AutoHold y Medición Guiada (ocultos en Modo Solo Ver) */}
-          {!esModoVista && (
-            <>
-              <button
-                onClick={() => setAutoHoldActivo(!autoHoldActivo)}
-                style={{
-                  ...styles.btn,
-                  backgroundColor: autoHoldActivo ? 'rgba(16, 185, 129, 0.2)' : '#1f2937',
-                  color: autoHoldActivo ? '#10b981' : '#9ca3af',
-                  border: autoHoldActivo ? '1px solid #10b981' : '1px solid #374151',
-                  boxShadow: autoHoldActivo ? '0 0 10px rgba(16,185,129,0.4)' : 'none'
-                }}
-                title="Captura automática de multímetro al estabilizar y auto-avance"
-              >
-                <Zap size={14} /> {autoHoldActivo ? 'HOLD ON' : 'HOLD'}
-              </button>
-
-              {/* Botón de Iniciar Flujo de Medición Guiada */}
-              <button
-                onClick={iniciarMedicionGuiada}
-                style={{
-                  ...styles.btn,
-                  backgroundColor: modoMedicionGuiada ? '#10b981' : '#3b82f6',
-                  color: '#ffffff',
-                  boxShadow: modoMedicionGuiada ? '0 0 10px rgba(16,185,129,0.5)' : 'none'
-                }}
-                title="Recorrer componentes en el orden creado para medir"
-              >
-                <Play size={13} /> {modoMedicionGuiada ? 'Medición Activa' : 'Medir en Orden'}
-              </button>
-            </>
-          )}
-
-          {/* Botón de Bandeja FPC (solo en Modo Estudio) */}
-          {puedeEditarMapa && conectoresFpc.length > 0 && (
-            <button
-              onClick={() => {
-                const nuevoEstado = !drawerFpcAbierto;
-                setDrawerFpcAbierto(nuevoEstado);
-                if (nuevoEstado && modoMedicionGuiada) {
-                  setModoMedicionGuiada(false);
-                }
-              }}
-              style={{
-                ...styles.btn,
-                backgroundColor: drawerFpcAbierto ? '#0284c7' : '#1e293b',
-                color: drawerFpcAbierto ? '#ffffff' : '#38bdf8',
-                border: '1px solid #0284c7'
-              }}
-              title="Abrir bandeja visual de pines FPC para vincular y estampar mediciones"
-            >
-              <Layers size={13} /> Bandeja FPC ({conectoresFpc.length})
-            </button>
-          )}
-
-          <div style={styles.divider} />
-
-          {/* Buscador Rápido */}
-          <div style={{ position: 'relative' }}>
-            <div style={{ display: 'flex', alignItems: 'center', backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '6px', padding: '2px 8px' }}>
-              <Search size={14} color="#9ca3af" />
-              <input
-                type="text"
-                placeholder="Buscar componente o net..."
-                value={busqueda}
-                onChange={(e) => { setBusqueda(e.target.value); setMostrarResultadosBusqueda(true); }}
-                onFocus={() => setMostrarResultadosBusqueda(true)}
-                style={styles.searchInput}
-              />
-              {busqueda && (
-                <button onClick={() => { setBusqueda(''); setMostrarResultadosBusqueda(false); }} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: 0 }}>
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-
-            {mostrarResultadosBusqueda && resultadosBusqueda.length > 0 && (
-              <div style={styles.searchResultsDropdown}>
-                {resultadosBusqueda.map(c => (
-                  <div
-                    key={c.id}
-                    onClick={() => centrarEnComponente(c)}
-                    style={styles.searchResultItem}
-                  >
-                    <div>
-                      <strong style={{ color: '#00ffff' }}>{c.nombre}</strong>
-                      <span style={{ fontSize: '0.7rem', color: '#9ca3af', marginLeft: '6px' }}>({c.tipo})</span>
-                    </div>
-                    <div style={{ fontSize: '0.65rem', color: '#6b7280' }}>
-                      {c.pads.map(p => p.netName).join(' · ')}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Acciones de Guardado (Modo Mapeo) o Acciones de Prueba (Modo Diagnóstico) y Cierre */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {!esModoVista && (modoOperacion === 'diagnostico' ? (
-            <>
-              <button
-                type="button"
-                onClick={limpiarMedicionesPrueba}
-                style={{ ...styles.btn, backgroundColor: '#1f2937', color: '#f87171', border: '1px solid #374151', fontSize: '0.72rem' }}
-                title="Borrar todas las mediciones de prueba de esta placa para empezar otra"
-              >
-                🧹 Limpiar Pruebas
-              </button>
-              {puedeEditar && (
-                <button
-                  type="button"
-                  onClick={promoverMedicionesAPlacaBuena}
-                  style={{ ...styles.btn, backgroundColor: '#0284c7', color: '#fff', fontSize: '0.72rem' }}
-                  title={`Copiar las mediciones actuales de ${activeScale.toUpperCase()} como valores de Referencia (Placa Buena)`}
-                >
-                  ⬆ Pasar a Placa Buena
-                </button>
-              )}
-            </>
-          ) : (
-            <>
-              {ultimaSincronizacion && (
-                <span style={{ fontSize: '0.7rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Check size={12} /> Sincronizado
-                </span>
-              )}
-              {onGuardar && puedeEditarMapa && (
-                <button
-                  onClick={ejecutarGuardadoManualBoardview}
-                  disabled={guardando}
-                  title="Guardar Boardview y recorridos de pistas en la nube (Ctrl + S)"
-                  style={{
-                    ...styles.btn,
-                    backgroundColor: cambiosPendientes ? '#d97706' : '#10b981',
-                    color: '#fff',
-                    boxShadow: cambiosPendientes ? '0 0 10px rgba(217,119,6,0.35)' : 'none'
-                  }}
-                >
-                  <Save size={14} />
-                  {guardando ? 'Guardando...' : (cambiosPendientes ? 'Guardar Cambios ●' : 'Boardview Guardado')}
-                </button>
-              )}
-            </>
-          ))}
-          {onCerrar && (
-            <button
-              onClick={onCerrar}
-              style={styles.closeFullscreenBtn}
-              title="Cerrar pantalla completa"
-            >
-              <X size={18} />
-            </button>
-          )}
-        </div>
-      </div>
-      )}
-
-      {/* 2. BARRA COMPACTA DE CAPAS, HILOS BORNEO Y MATRIZ (Oculta en Modo Solo Ver) */}
-      {!esModoVista && (
-      <div style={{ ...styles.layerBar, position: 'relative', zIndex: 40 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-
-          {/* Selector rápido Foto / Esquema */}
-          <div style={{ display: 'flex', background: '#111827', padding: '2px', borderRadius: '6px', border: '1px solid #374151' }}>
-            <button
-              onClick={() => setCapaActiva('placa')}
-              style={{ ...styles.capaBtn, ...(capaActiva === 'placa' && styles.capaBtnActive) }}
-              title={`Capa de Imagen de Placa: Cara ${caraPlaca} del sector "${sectorPlaca}"`}
-            >
-              📸 Foto Placa
-            </button>
-            <button
-              onClick={() => setCapaActiva('esquema')}
-              style={{ ...styles.capaBtn, ...(capaActiva === 'esquema' && styles.capaBtnActive) }}
-              title={`Capa de Diagrama Esquemático del sector "${sectorPlaca}"`}
-            >
-              🗺️ Esquema
-            </button>
-          </div>
-
-          {/* Popover Compacto de Capas / Fotos / Opacidad */}
-          <div style={{ position: 'relative' }}>
-            <button
-              type="button"
-              onClick={() => { setPopoverCapasAbierto(prev => !prev); setPopoverMatrizAbierto(false); }}
-              style={{
-                ...styles.imgBtn,
-                backgroundColor: popoverCapasAbierto ? '#1e3a8a' : '#1f2937',
-                borderColor: popoverCapasAbierto ? '#3b82f6' : '#374151',
-                color: popoverCapasAbierto ? '#93c5fd' : '#e5e7eb'
-              }}
-              title="Gestionar foto, esquema, opacidad y subida de imágenes"
-            >
-              <ImageIcon size={12} /> {comprimiendoImagen ? 'Subiendo...' : 'Capas / Fotos'} ▾
-            </button>
-
-            {popoverCapasAbierto && (
-              <div style={{
-                position: 'absolute',
-                top: 'calc(100% + 6px)',
-                left: 0,
-                zIndex: 200,
-                width: '320px',
-                backgroundColor: '#0f172a',
-                border: '1px solid #334155',
-                borderRadius: '10px',
-                padding: '12px',
-                boxShadow: '0 14px 35px rgba(0,0,0,0.75)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '6px' }}>
-                  <strong style={{ fontSize: '0.75rem', color: '#38bdf8' }}>
-                    {capaActiva === 'placa' ? `📸 Foto Placa (Cara ${caraPlaca})` : '🗺️ Capa Esquemático'}
-                  </strong>
-                  <button type="button" onClick={() => setPopoverCapasAbierto(false)} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: 0 }}>
-                    <X size={14} />
-                  </button>
-                </div>
-
-                {capaActiva === 'placa' ? (
-                  <>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                      <label style={styles.checkboxLabel}>
-                        <input type="checkbox" checked={showPlaca} onChange={(e) => setShowPlaca(e.target.checked)} />
-                        Mostrar Foto
-                      </label>
-                      {showPlaca && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span style={{ fontSize: '0.65rem', color: '#9ca3af' }}>Opacidad:</span>
-                          <input type="range" min="0.1" max="1.0" step="0.05" value={placaOpacity} onChange={(e) => setPlacaOpacity(parseFloat(e.target.value))} style={{ width: '75px', accentColor: '#3b82f6' }} />
-                        </div>
-                      )}
-                    </div>
-
-                    {puedeEditarMapa && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                        <button
-                          onClick={() => fileInputPlacaRef.current && fileInputPlacaRef.current.click()}
-                          disabled={comprimiendoImagen || eliminandoImagen}
-                          style={{ ...styles.imgBtn, opacity: (comprimiendoImagen || eliminandoImagen) ? 0.6 : 1 }}
-                        >
-                          <Upload size={12} /> {comprimiendoImagen ? 'Subiendo...' : 'Subir Foto'}
-                        </button>
-                        <button onClick={() => { setPopoverCapasAbierto(false); pedirUrlPlaca(); }} style={styles.imgBtn}>
-                          <Link size={12} /> URL
-                        </button>
-                        <button
-                          onClick={() => {
-                            if (caraPlaca === 'A') setImgPlacaCaraAUrl(IMAGEN_PREDETERMINADA);
-                            else setImgPlacaCaraBUrl('');
-                          }}
-                          style={styles.imgBtn}
-                        >
-                          <RotateCcw size={12} /> Predet.
-                        </button>
-                        {((caraPlaca === 'A' && imgPlacaCaraAUrl && imgPlacaCaraAUrl !== IMAGEN_PREDETERMINADA) || (caraPlaca === 'B' && Boolean(imgPlacaCaraBUrl))) && (
-                          <button
-                            onClick={eliminarFotoPlaca}
-                            disabled={eliminandoImagen || comprimiendoImagen}
-                            style={{ ...styles.imgBtn, color: '#f87171', borderColor: 'rgba(239,68,68,0.45)', backgroundColor: 'rgba(239,68,68,0.12)' }}
-                          >
-                            <Trash2 size={12} /> {eliminandoImagen ? 'Borrando...' : 'Eliminar'}
-                          </button>
-                        )}
-                      </div>
-                    )}
-
-                    {activeImgPlacaUrl && activeImgPlacaUrl !== IMAGEN_PREDETERMINADA && (
-                      <div style={{ fontSize: '0.66rem', color: '#38bdf8', background: 'rgba(56,189,248,0.08)', padding: '4px 8px', borderRadius: '5px', border: '1px solid rgba(56,189,248,0.25)' }}>
-                        {esUrlFirebaseStorage(activeImgPlacaUrl) ? '☁️ Firebase Storage' : '⚡ WebP Optimizado'} · {placaSize.w}×{placaSize.h}px
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                      <label style={styles.checkboxLabel}>
-                        <input type="checkbox" checked={showEsquema} onChange={(e) => setShowEsquema(e.target.checked)} />
-                        Mostrar Esquema
-                      </label>
-                      {showEsquema && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span style={{ fontSize: '0.65rem', color: '#9ca3af' }}>Opacidad:</span>
-                          <input type="range" min="0.1" max="1.0" step="0.05" value={esquemaOpacity} onChange={(e) => setEsquemaOpacity(parseFloat(e.target.value))} style={{ width: '75px', accentColor: '#8b5cf6' }} />
-                        </div>
-                      )}
-                    </div>
-
-                    {puedeEditarMapa && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                        <button
-                          onClick={() => fileInputEsquemaRef.current && fileInputEsquemaRef.current.click()}
-                          disabled={comprimiendoImagen || eliminandoImagen}
-                          style={{ ...styles.imgBtn, opacity: (comprimiendoImagen || eliminandoImagen) ? 0.6 : 1 }}
-                        >
-                          <Upload size={12} /> {comprimiendoImagen ? 'Subiendo...' : 'Subir Esquema'}
-                        </button>
-                        <button onClick={() => { setPopoverCapasAbierto(false); pedirUrlEsquema(); }} style={styles.imgBtn}>
-                          <Link size={12} /> URL
-                        </button>
-                        {Boolean(imgEsquemaUrl) && (
-                          <button
-                            onClick={eliminarFotoEsquema}
-                            disabled={eliminandoImagen || comprimiendoImagen}
-                            style={{ ...styles.imgBtn, color: '#f87171', borderColor: 'rgba(239,68,68,0.45)', backgroundColor: 'rgba(239,68,68,0.12)' }}
-                          >
-                            <Trash2 size={12} /> {eliminandoImagen ? 'Borrando...' : 'Eliminar'}
-                          </button>
-                        )}
-                      </div>
-                    )}
-
-                    {Boolean(imgEsquemaUrl) && (
-                      <div style={{ fontSize: '0.66rem', color: '#c084fc', background: 'rgba(168,85,247,0.08)', padding: '4px 8px', borderRadius: '5px', border: '1px solid rgba(168,85,247,0.25)' }}>
-                        {esUrlFirebaseStorage(imgEsquemaUrl) ? '☁️ Firebase Storage' : '⚡ WebP Optimizado'} · {esquemaSize.w}×{esquemaSize.h}px
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-
-            <input ref={fileInputPlacaRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={manejarArchivoImagenPlaca} />
-            <input ref={fileInputEsquemaRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={manejarArchivoImagenEsquema} />
-          </div>
-
-          <div style={styles.divider} />
-
-          {/* Toggle de Hilos Visuales estilo Borneo (Ratsnest 0-bytes) */}
-          <button
-            type="button"
-            onClick={() => setModoHilos(prev => prev === 'activo' ? 'todos' : (prev === 'todos' ? 'off' : 'activo'))}
-            style={{
-              ...styles.imgBtn,
-              backgroundColor: modoHilos === 'off' ? '#111827' : (modoHilos === 'todos' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(6, 182, 212, 0.18)'),
-              borderColor: modoHilos === 'off' ? '#374151' : (modoHilos === 'todos' ? '#10b981' : '#06b6d4'),
-              color: modoHilos === 'off' ? '#9ca3af' : (modoHilos === 'todos' ? '#34d399' : '#22d3ee'),
-              fontWeight: 'bold'
-            }}
-            title="Hilos visuales estilo Borneo: alterna entre Red Activa, Todas las Redes o Desactivado (0 bytes extra en Firestore)"
-          >
-            🔗 Hilos: {modoHilos === 'activo' ? 'Red Activa' : (modoHilos === 'todos' ? 'Todas' : 'Off')}
-          </button>
-
-          {/* Filtros de Capas Vectoriales */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <label style={styles.checkboxLabel} title="Contornos perimetrales de componentes SMD">
-              <input type="checkbox" checked={showHitbox} onChange={(e) => setShowHitbox(e.target.checked)} />
-              Bordes
-            </label>
-            <label style={styles.checkboxLabel}>
-              <input type="checkbox" checked={showComponentNames} onChange={(e) => setShowComponentNames(e.target.checked)} />
-              Nombres
-            </label>
-          </div>
-
-          {/* Botón Secuencias: completo en Estudio; solo lectura discreto en Diagnóstico si ya existen secuencias */}
-          {(puedeEditarMapa || secuencias.length > 0) && (
-            <>
-              <div style={styles.divider} />
-              <button
-                type="button"
-                onClick={() => setPanelSecuenciasAbierto(prev => !prev)}
-                style={{
-                  ...styles.imgBtn,
-                  backgroundColor: panelSecuenciasAbierto ? 'rgba(245, 158, 11, 0.22)' : '#1f2937',
-                  borderColor: panelSecuenciasAbierto ? '#f59e0b' : '#374151',
-                  color: panelSecuenciasAbierto ? '#fbbf24' : '#e5e7eb',
-                  fontWeight: 'bold'
-                }}
-                title={puedeEditarMapa
-                  ? 'Crear secuencias multi-red, animar flujo paso a paso y exportar video WebM'
-                  : 'Reproducir secuencias guardadas de este sector'}
-              >
-                🎬 Secuencias {secuencias.length > 0 ? `(${secuencias.length})` : ''}
-              </button>
-            </>
-          )}
-
-          {/* Popover de Matriz (solo en Modo Mapeo) */}
-          {puedeEditarMapa && (
-            <>
-              <div style={styles.divider} />
-              <div style={{ position: 'relative' }}>
-                <button
-                  type="button"
-                  onClick={() => { setPopoverMatrizAbierto(prev => !prev); setPopoverCapasAbierto(false); }}
-                  style={{
-                    ...styles.imgBtn,
-                    backgroundColor: matrizActiva ? 'rgba(0,255,255,0.16)' : '#1f2937',
-                    borderColor: matrizActiva ? '#00ffff' : '#374151',
-                    color: matrizActiva ? '#00ffff' : '#9ca3af',
-                    fontWeight: matrizActiva ? 'bold' : 'normal'
-                  }}
-                  title="Clonar componentes en matriz (arrastrar el nodo cyan)"
-                >
-                  ⊞ Matriz {matrizActiva ? `(${matrizRows}×${matrizCols})` : ''} ▾
-                </button>
-                {popoverMatrizAbierto && (
-                  <div style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 6px)',
-                    left: 0,
-                    zIndex: 200,
-                    backgroundColor: '#0f172a',
-                    border: '1px solid #334155',
-                    borderRadius: '8px',
-                    padding: '10px 12px',
-                    boxShadow: '0 12px 30px rgba(0,0,0,0.75)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '8px',
-                    minWidth: '190px'
-                  }}>
-                    <label style={styles.checkboxLabel}>
-                      <input type="checkbox" checked={matrizActiva} onChange={(e) => setMatrizActiva(e.target.checked)} />
-                      <span style={{ color: matrizActiva ? '#00ffff' : '#e5e7eb', fontWeight: 'bold' }}>Activar Clonado Matriz</span>
-                    </label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Filas:</span>
-                      <input type="number" min="1" max="20" value={matrizRows} onChange={(e) => setMatrizRows(Math.max(1, parseInt(e.target.value) || 1))} style={styles.numInput} />
-                      <span style={{ color: '#6b7280', fontSize: '0.75rem' }}>×</span>
-                      <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Cols:</span>
-                      <input type="number" min="1" max="20" value={matrizCols} onChange={(e) => setMatrizCols(Math.max(1, parseInt(e.target.value) || 1))} style={styles.numInput} />
-                    </div>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Indicador de Línea Activa + Controles de Topología de Pistas (1→N, Auto, Manual, Unir, Limpiar, Reset Codos) */}
-        {activeNetName && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.73rem', color: '#00ffff', flexWrap: 'wrap' }}>
-            <span>Línea Activa:</span>
-            <strong style={{ background: 'rgba(0,255,255,0.15)', padding: '2px 8px', borderRadius: '4px', border: '1px solid rgba(0,255,255,0.3)' }}>
-              {activeNetName}
-            </strong>
-            {puedeEditarMapa && esRedPropagable(activeNetName) && (
               <>
-                {/* Selector compacto de modo de topología */}
-                <div style={{ display: 'inline-flex', alignItems: 'center', background: '#0b1120', border: '1px solid #334155', borderRadius: '6px', padding: '1px', gap: '2px' }}>
+                <div style={styles.divider} />
+                <div style={{ position: 'relative' }}>
                   <button
                     type="button"
-                    onClick={() => cambiarModoTopologiaRed('secuencial')}
+                    onClick={() => { setPopoverMatrizAbierto(prev => !prev); setPopoverCapasAbierto(false); }}
                     style={{
-                      padding: '2px 6px',
-                      borderRadius: '4px',
-                      border: 'none',
-                      fontSize: '0.64rem',
-                      fontWeight: 'bold',
-                      cursor: 'pointer',
-                      background: configRutaRedActiva.modo === 'secuencial' ? '#0284c7' : 'transparent',
-                      color: configRutaRedActiva.modo === 'secuencial' ? '#ffffff' : '#94a3b8'
+                      ...styles.imgBtn,
+                      backgroundColor: matrizActiva ? 'rgba(0,255,255,0.16)' : '#1f2937',
+                      borderColor: matrizActiva ? '#00ffff' : '#374151',
+                      color: matrizActiva ? '#00ffff' : '#9ca3af',
+                      fontWeight: matrizActiva ? 'bold' : 'normal'
                     }}
-                    title="Conectar pads en el orden exacto en que fueron creados (1→2→3→4→5)"
+                    title="Clonar componentes en matriz (arrastrar el nodo cyan)"
                   >
-                    🔢 1→N
+                    ⊞ Matriz {matrizActiva ? `(${matrizRows}×${matrizCols})` : ''} ▾
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => cambiarModoTopologiaRed('mst')}
-                    style={{
-                      padding: '2px 6px',
-                      borderRadius: '4px',
-                      border: 'none',
-                      fontSize: '0.64rem',
-                      fontWeight: 'bold',
-                      cursor: 'pointer',
-                      background: configRutaRedActiva.modo === 'mst' ? '#0284c7' : 'transparent',
-                      color: configRutaRedActiva.modo === 'mst' ? '#ffffff' : '#94a3b8'
-                    }}
-                    title="Conectar automáticamente por cercanía (Árbol MST)"
-                  >
-                    ⚡ Auto
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => cambiarModoTopologiaRed('manual')}
-                    style={{
-                      padding: '2px 6px',
-                      borderRadius: '4px',
-                      border: 'none',
-                      fontSize: '0.64rem',
-                      fontWeight: 'bold',
-                      cursor: 'pointer',
-                      background: configRutaRedActiva.modo === 'manual' ? '#7c3aed' : 'transparent',
-                      color: configRutaRedActiva.modo === 'manual' ? '#ffffff' : '#94a3b8'
-                    }}
-                    title="Topología manual: edita qué pads se conectan entre sí"
-                  >
-                    ✏️ Manual
-                  </button>
+                  {popoverMatrizAbierto && (
+                    <div style={{
+                      position: 'absolute',
+                      top: 'calc(100% + 6px)',
+                      left: 0,
+                      zIndex: 200,
+                      backgroundColor: '#0f172a',
+                      border: '1px solid #334155',
+                      borderRadius: '8px',
+                      padding: '10px 12px',
+                      boxShadow: '0 12px 30px rgba(0,0,0,0.75)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                      minWidth: '190px'
+                    }}>
+                      <label style={styles.checkboxLabel}>
+                        <input type="checkbox" checked={matrizActiva} onChange={(e) => setMatrizActiva(e.target.checked)} />
+                        <span style={{ color: matrizActiva ? '#00ffff' : '#e5e7eb', fontWeight: 'bold' }}>Activar Clonado Matriz</span>
+                      </label>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Filas:</span>
+                        <input type="number" min="1" max="20" value={matrizRows} onChange={(e) => setMatrizRows(Math.max(1, parseInt(e.target.value) || 1))} style={styles.numInput} />
+                        <span style={{ color: '#6b7280', fontSize: '0.75rem' }}>×</span>
+                        <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Cols:</span>
+                        <input type="number" min="1" max="20" value={matrizCols} onChange={(e) => setMatrizCols(Math.max(1, parseInt(e.target.value) || 1))} style={styles.numInput} />
+                      </div>
+                    </div>
+                  )}
                 </div>
+              </>
+            )}
+          </div>
 
-                {/* Botón Unir Pistas (conectar pads haciendo clic en cadena) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModoConectarPistas(prev => {
-                      const next = !prev;
-                      if (!next) setPadOrigenConexion(null);
-                      return next;
-                    });
-                  }}
-                  style={{
-                    ...styles.imgBtn,
-                    padding: '2px 7px',
-                    fontSize: '0.66rem',
-                    fontWeight: 'bold',
-                    color: modoConectarPistas ? '#042f2e' : '#34d399',
-                    borderColor: modoConectarPistas ? '#10b981' : 'rgba(16, 185, 129, 0.45)',
-                    backgroundColor: modoConectarPistas ? '#34d399' : 'rgba(16, 185, 129, 0.12)'
-                  }}
-                  title="Haz clic en Pad 1 → Pad 2 → Pad 3 para unir pistas en orden. Clic en el mismo pad abre otra rama en T. (Esc para salir)"
-                >
-                  {modoConectarPistas ? '🔗 Conectando… (Esc)' : '🔗 Unir Pistas'}
-                </button>
+          {/* Indicador de Línea Activa + Controles de Topología de Pistas (1→N, Auto, Manual, Unir, Limpiar, Reset Codos) */}
+          {activeNetName && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.73rem', color: '#00ffff', flexWrap: 'wrap' }}>
+              <span>Línea Activa:</span>
+              <strong style={{ background: 'rgba(0,255,255,0.15)', padding: '2px 8px', borderRadius: '4px', border: '1px solid rgba(0,255,255,0.3)' }}>
+                {activeNetName}
+              </strong>
+              {puedeEditarMapa && esRedPropagable(activeNetName) && (
+                <>
+                  {/* Selector compacto de modo de topología */}
+                  <div style={{ display: 'inline-flex', alignItems: 'center', background: '#0b1120', border: '1px solid #334155', borderRadius: '6px', padding: '1px', gap: '2px' }}>
+                    <button
+                      type="button"
+                      onClick={() => cambiarModoTopologiaRed('secuencial')}
+                      style={{
+                        padding: '2px 6px',
+                        borderRadius: '4px',
+                        border: 'none',
+                        fontSize: '0.64rem',
+                        fontWeight: 'bold',
+                        cursor: 'pointer',
+                        background: configRutaRedActiva.modo === 'secuencial' ? '#0284c7' : 'transparent',
+                        color: configRutaRedActiva.modo === 'secuencial' ? '#ffffff' : '#94a3b8'
+                      }}
+                      title="Conectar pads en el orden exacto en que fueron creados (1→2→3→4→5)"
+                    >
+                      🔢 1→N
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => cambiarModoTopologiaRed('mst')}
+                      style={{
+                        padding: '2px 6px',
+                        borderRadius: '4px',
+                        border: 'none',
+                        fontSize: '0.64rem',
+                        fontWeight: 'bold',
+                        cursor: 'pointer',
+                        background: configRutaRedActiva.modo === 'mst' ? '#0284c7' : 'transparent',
+                        color: configRutaRedActiva.modo === 'mst' ? '#ffffff' : '#94a3b8'
+                      }}
+                      title="Conectar automáticamente por cercanía (Árbol MST)"
+                    >
+                      ⚡ Auto
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => cambiarModoTopologiaRed('manual')}
+                      style={{
+                        padding: '2px 6px',
+                        borderRadius: '4px',
+                        border: 'none',
+                        fontSize: '0.64rem',
+                        fontWeight: 'bold',
+                        cursor: 'pointer',
+                        background: configRutaRedActiva.modo === 'manual' ? '#7c3aed' : 'transparent',
+                        color: configRutaRedActiva.modo === 'manual' ? '#ffffff' : '#94a3b8'
+                      }}
+                      title="Topología manual: edita qué pads se conectan entre sí"
+                    >
+                      ✏️ Manual
+                    </button>
+                  </div>
 
-                {/* Botón Limpiar Pistas de la red activa */}
-                <button
-                  type="button"
-                  onClick={limpiarPistasRedActiva}
-                  style={{
-                    ...styles.imgBtn,
-                    padding: '2px 7px',
-                    fontSize: '0.66rem',
-                    color: '#f87171',
-                    borderColor: 'rgba(239, 68, 68, 0.45)',
-                    backgroundColor: 'rgba(239, 68, 68, 0.12)'
-                  }}
-                  title="Borra solo las líneas de esta red (sin borrar pads ni mediciones) y activa Unir Pistas para rehacerlas desde cero"
-                >
-                  🧹 Limpiar Pistas
-                </button>
-
-                {/* Botón Resetear Codos Manuales */}
-                {configRutaRedActiva.nodos && Object.keys(configRutaRedActiva.nodos).length > 0 && (
+                  {/* Botón Unir Pistas (conectar pads haciendo clic en cadena) */}
                   <button
                     type="button"
-                    onClick={resetearRutasRedActiva}
+                    onClick={() => {
+                      setModoConectarPistas(prev => {
+                        const next = !prev;
+                        if (!next) setPadOrigenConexion(null);
+                        return next;
+                      });
+                    }}
                     style={{
                       ...styles.imgBtn,
                       padding: '2px 7px',
                       fontSize: '0.66rem',
-                      color: '#fbbf24',
-                      borderColor: 'rgba(245, 158, 11, 0.45)',
-                      backgroundColor: 'rgba(245, 158, 11, 0.12)'
+                      fontWeight: 'bold',
+                      color: modoConectarPistas ? '#042f2e' : '#34d399',
+                      borderColor: modoConectarPistas ? '#10b981' : 'rgba(16, 185, 129, 0.45)',
+                      backgroundColor: modoConectarPistas ? '#34d399' : 'rgba(16, 185, 129, 0.12)'
                     }}
-                    title="Restaurar los codos arrastrados manualmente de esta red a trazado ortogonal limpio (conservando las conexiones)"
+                    title="Haz clic en Pad 1 → Pad 2 → Pad 3 para unir pistas en orden. Clic en el mismo pad abre otra rama en T. (Esc para salir)"
                   >
-                    ↺ Reset Codos
+                    {modoConectarPistas ? '🔗 Conectando… (Esc)' : '🔗 Unir Pistas'}
                   </button>
-                )}
 
-                {/* Botón Invertir Sentido de Flujo */}
-                <button
-                  type="button"
-                  onClick={invertirSentidoRedActiva}
-                  style={{
-                    ...styles.imgBtn,
-                    padding: '2px 7px',
-                    fontSize: '0.66rem',
-                    color: configRutaRedActiva.sentido === -1 ? '#f472b6' : '#38bdf8',
-                    borderColor: configRutaRedActiva.sentido === -1 ? 'rgba(244, 114, 182, 0.5)' : 'rgba(56, 189, 248, 0.45)',
-                    backgroundColor: configRutaRedActiva.sentido === -1 ? 'rgba(244, 114, 182, 0.15)' : 'rgba(56, 189, 248, 0.12)'
-                  }}
-                  title="Invertir la dirección/sentido en que circulan las rayitas de flujo en esta pista"
-                >
-                  ⇄ {configRutaRedActiva.sentido === -1 ? 'Flujo ←' : 'Flujo →'}
-                </button>
+                  {/* Botón Limpiar Pistas de la red activa */}
+                  <button
+                    type="button"
+                    onClick={limpiarPistasRedActiva}
+                    style={{
+                      ...styles.imgBtn,
+                      padding: '2px 7px',
+                      fontSize: '0.66rem',
+                      color: '#f87171',
+                      borderColor: 'rgba(239, 68, 68, 0.45)',
+                      backgroundColor: 'rgba(239, 68, 68, 0.12)'
+                    }}
+                    title="Borra solo las líneas de esta red (sin borrar pads ni mediciones) y activa Unir Pistas para rehacerlas desde cero"
+                  >
+                    🧹 Limpiar Pistas
+                  </button>
 
-                {/* Botón Animar Flujo de esta Red */}
-                <button
-                  type="button"
-                  onClick={() => (reproduccionActiva?.modo === 'red' ? setReproduccionActiva(null) : iniciarAnimacionRedActiva())}
-                  style={{
-                    ...styles.imgBtn,
-                    padding: '2px 7px',
-                    fontSize: '0.66rem',
-                    fontWeight: 'bold',
-                    color: reproduccionActiva?.modo === 'red' ? '#042f2e' : '#a7f3d0',
-                    borderColor: '#10b981',
-                    backgroundColor: reproduccionActiva?.modo === 'red' ? '#34d399' : 'rgba(16, 185, 129, 0.15)'
-                  }}
-                  title="Animar el recorrido secuencial de los pads de esta red"
-                >
-                  {reproduccionActiva?.modo === 'red' ? '⏹ Detener' : '▶ Animar'}
-                </button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
+                  {/* Botón Resetear Codos Manuales */}
+                  {configRutaRedActiva.nodos && Object.keys(configRutaRedActiva.nodos).length > 0 && (
+                    <button
+                      type="button"
+                      onClick={resetearRutasRedActiva}
+                      style={{
+                        ...styles.imgBtn,
+                        padding: '2px 7px',
+                        fontSize: '0.66rem',
+                        color: '#fbbf24',
+                        borderColor: 'rgba(245, 158, 11, 0.45)',
+                        backgroundColor: 'rgba(245, 158, 11, 0.12)'
+                      }}
+                      title="Restaurar los codos arrastrados manualmente de esta red a trazado ortogonal limpio (conservando las conexiones)"
+                    >
+                      ↺ Reset Codos
+                    </button>
+                  )}
+
+                  {/* Botón Invertir Sentido de Flujo */}
+                  <button
+                    type="button"
+                    onClick={invertirSentidoRedActiva}
+                    style={{
+                      ...styles.imgBtn,
+                      padding: '2px 7px',
+                      fontSize: '0.66rem',
+                      color: configRutaRedActiva.sentido === -1 ? '#f472b6' : '#38bdf8',
+                      borderColor: configRutaRedActiva.sentido === -1 ? 'rgba(244, 114, 182, 0.5)' : 'rgba(56, 189, 248, 0.45)',
+                      backgroundColor: configRutaRedActiva.sentido === -1 ? 'rgba(244, 114, 182, 0.15)' : 'rgba(56, 189, 248, 0.12)'
+                    }}
+                    title="Invertir la dirección/sentido en que circulan las rayitas de flujo en esta pista"
+                  >
+                    ⇄ {configRutaRedActiva.sentido === -1 ? 'Flujo ←' : 'Flujo →'}
+                  </button>
+
+                  {/* Botón Animar Flujo de esta Red */}
+                  <button
+                    type="button"
+                    onClick={() => (reproduccionActiva?.modo === 'red' ? setReproduccionActiva(null) : iniciarAnimacionRedActiva())}
+                    style={{
+                      ...styles.imgBtn,
+                      padding: '2px 7px',
+                      fontSize: '0.66rem',
+                      fontWeight: 'bold',
+                      color: reproduccionActiva?.modo === 'red' ? '#042f2e' : '#a7f3d0',
+                      borderColor: '#10b981',
+                      backgroundColor: reproduccionActiva?.modo === 'red' ? '#34d399' : 'rgba(16, 185, 129, 0.15)'
+                    }}
+                    title="Animar el recorrido secuencial de los pads de esta red"
+                  >
+                    {reproduccionActiva?.modo === 'red' ? '⏹ Detener' : '▶ Animar'}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {/* 3. AREA CENTRAL: LIENZO SVG + PANEL LATERAL */}
@@ -5951,7 +5952,7 @@ export default function VisorMapeoPCB({
             componentes={componentes}
             placaSize={placaSize}
             cadOutline={cadOutline}
-            imgCaraA={imgPlacaCaraAUrl !== IMAGEN_PREDETERMINADA ? imgPlacaCaraAUrl : ''}
+            imgCaraA={imgPlacaCaraAUrl || ''}
             imgCaraB={imgPlacaCaraBUrl || ''}
             caraPlaca={caraPlaca}
             selectedCompId={selectedCompId}
@@ -5965,1006 +5966,1006 @@ export default function VisorMapeoPCB({
 
         {/* LIENZO SVG 2D (Oculto si Modo Consulta está en '3D' o en solo 'esquema') */}
         {(!esModoVista || (modoDimension === '2d' && layoutConsulta !== 'esquema')) && (
-        <div
-          ref={svgContainerRef}
-          style={{
-            ...styles.canvasContainer,
-            ...(esModoVista ? { backgroundColor: '#090a0c' } : {}),
-            cursor: tool === 'pan' ? (isPanning ? 'grabbing' : 'grab') : (isDraggingComp ? 'move' : ((pinFpcActivoParaVincular || modoConectarPistas) ? 'crosshair' : 'default'))
-          }}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={() => { setIsPanning(false); setIsDraggingComp(false); setHoveredComp(null); lastMouseCanvasPosRef.current = null; }}
-          onContextMenu={(e) => e.preventDefault()}
-        >
-          {/* MODAL DE AYUDA RÁPIDA Y ATAJOS DENTRO DEL BOARDVIEW */}
-          {modalAyudaAbierto && (
-            <div
-              style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.75)', zIndex: 4500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
-              onClick={() => setModalAyudaAbierto(false)}
-            >
+          <div
+            ref={svgContainerRef}
+            style={{
+              ...styles.canvasContainer,
+              ...(esModoVista ? { backgroundColor: '#090a0c' } : {}),
+              cursor: tool === 'pan' ? (isPanning ? 'grabbing' : 'grab') : (isDraggingComp ? 'move' : ((pinFpcActivoParaVincular || modoConectarPistas) ? 'crosshair' : 'default'))
+            }}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={() => { setIsPanning(false); setIsDraggingComp(false); setHoveredComp(null); lastMouseCanvasPosRef.current = null; }}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {/* MODAL DE AYUDA RÁPIDA Y ATAJOS DENTRO DEL BOARDVIEW */}
+            {modalAyudaAbierto && (
               <div
-                style={{ backgroundColor: '#0f172a', border: '1.5px solid #38bdf8', borderRadius: '14px', maxWidth: '580px', width: '100%', maxHeight: '85vh', overflowY: 'auto', padding: '20px', color: '#e5e7eb', boxShadow: '0 20px 50px rgba(0,0,0,0.85)' }}
-                onClick={(e) => e.stopPropagation()}
+                style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.75)', zIndex: 4500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
+                onClick={() => setModalAyudaAbierto(false)}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '10px', marginBottom: '12px' }}>
-                  <h3 style={{ margin: 0, color: '#38bdf8', fontSize: '1rem' }}>❓ Guía Rápida y Atajos — Boardview Pro</h3>
-                  <button type="button" onClick={() => setModalAyudaAbierto(false)} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', fontSize: '1rem', fontWeight: 'bold' }}>✕</button>
-                </div>
+                <div
+                  style={{ backgroundColor: '#0f172a', border: '1.5px solid #38bdf8', borderRadius: '14px', maxWidth: '580px', width: '100%', maxHeight: '85vh', overflowY: 'auto', padding: '20px', color: '#e5e7eb', boxShadow: '0 20px 50px rgba(0,0,0,0.85)' }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '10px', marginBottom: '12px' }}>
+                    <h3 style={{ margin: 0, color: '#38bdf8', fontSize: '1rem' }}>❓ Guía Rápida y Atajos — Boardview Pro</h3>
+                    <button type="button" onClick={() => setModalAyudaAbierto(false)} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', fontSize: '1rem', fontWeight: 'bold' }}>✕</button>
+                  </div>
 
-                <div style={{ fontSize: '0.78rem', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '14px' }}>
-                  <div style={{ backgroundColor: '#111827', padding: '8px 10px', borderRadius: '8px', border: '1px solid #1f2937' }}>
-                    <strong style={{ color: '#00ffff' }}>1. Modos de Trazado de Pistas:</strong> En 🛠️ Estudio, selecciona una red para alternar entre <strong>🔢 1→N</strong> (respeta el orden en que dibujaste los puntos), <strong>⚡ Auto</strong> (cercanía) o <strong>✏️ Manual</strong>.
+                  <div style={{ fontSize: '0.78rem', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '14px' }}>
+                    <div style={{ backgroundColor: '#111827', padding: '8px 10px', borderRadius: '8px', border: '1px solid #1f2937' }}>
+                      <strong style={{ color: '#00ffff' }}>1. Modos de Trazado de Pistas:</strong> En 🛠️ Estudio, selecciona una red para alternar entre <strong>🔢 1→N</strong> (respeta el orden en que dibujaste los puntos), <strong>⚡ Auto</strong> (cercanía) o <strong>✏️ Manual</strong>.
+                    </div>
+                    <div style={{ backgroundColor: '#111827', padding: '8px 10px', borderRadius: '8px', border: '1px solid #1f2937' }}>
+                      <strong style={{ color: '#00ffff' }}>2. Conectar, Ramificar y Borrar Tramos:</strong> Usa <strong>🔗 Unir Pistas</strong> y haz clic en cadena (1 → 2 → 3…; clic en el mismo pad abre otra rama en &quot;T&quot;). Pasa el mouse por un tramo y pulsa <strong>✕</strong> (o <strong>clic derecho</strong>) para borrar solo esa línea sin perder pads ni mediciones. <strong>🧹 Limpiar Pistas</strong> borra solo las líneas para rehacerlas desde cero.
+                    </div>
+                    <div style={{ backgroundColor: '#111827', padding: '8px 10px', borderRadius: '8px', border: '1px solid #1f2937' }}>
+                      <strong style={{ color: '#00ffff' }}>3. Deslizar Pistas y Puentes:</strong> Arrastra cualquier tramo recto para moverlo en paralelo. Usa <strong>Alt + Arrastrar</strong> o <strong>doble clic</strong> sobre un tramo largo para crear un puente ortogonal y esquivar otros pads.
+                    </div>
                   </div>
-                  <div style={{ backgroundColor: '#111827', padding: '8px 10px', borderRadius: '8px', border: '1px solid #1f2937' }}>
-                    <strong style={{ color: '#00ffff' }}>2. Conectar, Ramificar y Borrar Tramos:</strong> Usa <strong>🔗 Unir Pistas</strong> y haz clic en cadena (1 → 2 → 3…; clic en el mismo pad abre otra rama en &quot;T&quot;). Pasa el mouse por un tramo y pulsa <strong>✕</strong> (o <strong>clic derecho</strong>) para borrar solo esa línea sin perder pads ni mediciones. <strong>🧹 Limpiar Pistas</strong> borra solo las líneas para rehacerlas desde cero.
-                  </div>
-                  <div style={{ backgroundColor: '#111827', padding: '8px 10px', borderRadius: '8px', border: '1px solid #1f2937' }}>
-                    <strong style={{ color: '#00ffff' }}>3. Deslizar Pistas y Puentes:</strong> Arrastra cualquier tramo recto para moverlo en paralelo. Usa <strong>Alt + Arrastrar</strong> o <strong>doble clic</strong> sobre un tramo largo para crear un puente ortogonal y esquivar otros pads.
-                  </div>
-                </div>
 
-                <div style={{ backgroundColor: '#090d16', padding: '12px 14px', borderRadius: '8px', border: '1px solid #1e293b' }}>
-                  <div style={{ fontSize: '0.72rem', fontWeight: 'bold', color: '#fbbf24', marginBottom: '8px', textTransform: 'uppercase' }}>⌨️ Combinaciones y Atajos de Teclado</div>
-                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.76rem', color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                    <li><strong>Ctrl + D (Solo en 🛠️ Estudio):</strong> Duplica el componente seleccionado como <strong>molde limpio</strong> (mismo tamaño/forma, red nueva) en la posición del cursor.</li>
-                    <li><strong>Ctrl + Shift + D (Solo en 🛠️ Estudio):</strong> Duplica el componente heredando la <strong>misma red y valores sanos</strong> (ideal para seguir continuidad) en la posición del cursor.</li>
-                    <li><strong>Ctrl + Alt + D / Ctrl + Alt + Shift + D (Solo en 🛠️ Estudio):</strong> Duplica bloqueando estrictamente el eje <strong>Horizontal o Vertical</strong> respecto al original.</li>
-                    <li><strong>R:</strong> Rota el componente seleccionado 90° (Estudio).</li>
-                    <li><strong>Clic derecho / ✕ en tramo:</strong> Elimina solo esa línea de la red activa.</li>
-                    <li><strong>⇄ Flujo / ▶ Animar:</strong> Invierte el sentido de las rayitas o anima el recorrido paso a paso.</li>
-                    <li><strong>🎬 Secuencias / 🎥 Video:</strong> Crea recorridos multi-red (entrada/salida de ICs) y exporta video WebM desde 🛠️ Estudio; reprodúcelos en 🔍 Consulta.</li>
-                    <li><strong>Alt + Arrastrar / Doble clic en tramo:</strong> Crea un puente ortogonal local.</li>
-                    <li><strong>Ctrl + Z / Ctrl + Y:</strong> Deshacer / Rehacer (componentes, pistas y duplicados).</li>
-                    <li><strong>Ctrl + S:</strong> Guardar Boardview manualmente.</li>
-                    <li><strong>← / →:</strong> Navegar pads en Medir en Orden.</li>
-                    <li><strong>Shift (al dibujar):</strong> Alinea pines rectos.</li>
-                    <li><strong>Esc:</strong> Sale de Unir Pistas, estampado, medición guiada, ayuda o deselecciona en Consulta.</li>
-                  </ul>
+                  <div style={{ backgroundColor: '#090d16', padding: '12px 14px', borderRadius: '8px', border: '1px solid #1e293b' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 'bold', color: '#fbbf24', marginBottom: '8px', textTransform: 'uppercase' }}>⌨️ Combinaciones y Atajos de Teclado</div>
+                    <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.76rem', color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                      <li><strong>Ctrl + D (Solo en 🛠️ Estudio):</strong> Duplica el componente seleccionado como <strong>molde limpio</strong> (mismo tamaño/forma, red nueva) en la posición del cursor.</li>
+                      <li><strong>Ctrl + Shift + D (Solo en 🛠️ Estudio):</strong> Duplica el componente heredando la <strong>misma red y valores sanos</strong> (ideal para seguir continuidad) en la posición del cursor.</li>
+                      <li><strong>Ctrl + Alt + D / Ctrl + Alt + Shift + D (Solo en 🛠️ Estudio):</strong> Duplica bloqueando estrictamente el eje <strong>Horizontal o Vertical</strong> respecto al original.</li>
+                      <li><strong>R:</strong> Rota el componente seleccionado 90° (Estudio).</li>
+                      <li><strong>Clic derecho / ✕ en tramo:</strong> Elimina solo esa línea de la red activa.</li>
+                      <li><strong>⇄ Flujo / ▶ Animar:</strong> Invierte el sentido de las rayitas o anima el recorrido paso a paso.</li>
+                      <li><strong>🎬 Secuencias / 🎥 Video:</strong> Crea recorridos multi-red (entrada/salida de ICs) y exporta video WebM desde 🛠️ Estudio; reprodúcelos en 🔍 Consulta.</li>
+                      <li><strong>Alt + Arrastrar / Doble clic en tramo:</strong> Crea un puente ortogonal local.</li>
+                      <li><strong>Ctrl + Z / Ctrl + Y:</strong> Deshacer / Rehacer (componentes, pistas y duplicados).</li>
+                      <li><strong>Ctrl + S:</strong> Guardar Boardview manualmente.</li>
+                      <li><strong>← / →:</strong> Navegar pads en Medir en Orden.</li>
+                      <li><strong>Shift (al dibujar):</strong> Alinea pines rectos.</li>
+                      <li><strong>Esc:</strong> Sale de Unir Pistas, estampado, medición guiada, ayuda o deselecciona en Consulta.</li>
+                    </ul>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* BARRA FLOTANTE DE REPRODUCCIÓN SECUENCIAL (Estudio, Consulta y Diagnóstico) */}
-          {reproduccionActiva && (
-            <div
-              className="interactive-handle"
-              onMouseDown={(e) => e.stopPropagation()}
-              style={{
+            {/* BARRA FLOTANTE DE REPRODUCCIÓN SECUENCIAL (Estudio, Consulta y Diagnóstico) */}
+            {reproduccionActiva && (
+              <div
+                className="interactive-handle"
+                onMouseDown={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute',
+                  bottom: '18px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 65,
+                  backgroundColor: 'rgba(9, 13, 22, 0.94)',
+                  border: '1.5px solid #38bdf8',
+                  borderRadius: '999px',
+                  padding: '6px 14px',
+                  boxShadow: '0 10px 28px rgba(0,0,0,0.7)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  fontSize: '0.73rem',
+                  color: '#f8fafc',
+                  flexWrap: 'wrap',
+                  maxWidth: '92%'
+                }}
+              >
+                <strong style={{ color: '#38bdf8' }}>
+                  {reproduccionActiva.enPuente && reproduccionActiva.compPuenteNombre
+                    ? `⚡ Cruza ${reproduccionActiva.compPuenteNombre}`
+                    : `Paso ${reproduccionActiva.pasoIdx + 1}/${reproduccionActiva.pasos.length}: ${reproduccionActiva.pasos[reproduccionActiva.pasoIdx]?.netName || ''}`}
+                </strong>
+                {reproduccionActiva.pasos[reproduccionActiva.pasoIdx]?.etiqueta && !reproduccionActiva.enPuente && (
+                  <span style={{ color: '#cbd5e1', fontSize: '0.7rem' }}>
+                    — {reproduccionActiva.pasos[reproduccionActiva.pasoIdx].etiqueta}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setReproduccionActiva(prev => prev ? { ...prev, pausado: !prev.pausado } : null)}
+                  style={{ background: '#0284c7', color: '#fff', border: 'none', borderRadius: '6px', padding: '3px 8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.68rem' }}
+                >
+                  {reproduccionActiva.pausado ? '▶ Reanudar' : '⏸ Pausa'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReproduccionActiva(prev => {
+                    if (!prev) return null;
+                    const nextVel = prev.velocidad === 1 ? 1.5 : (prev.velocidad === 1.5 ? 0.5 : 1);
+                    return { ...prev, velocidad: nextVel };
+                  })}
+                  style={{ background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '6px', padding: '3px 7px', cursor: 'pointer', fontSize: '0.68rem' }}
+                  title="Cambiar velocidad de animación"
+                >
+                  {reproduccionActiva.velocidad}x
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReproduccionActiva(prev => prev ? { ...prev, loop: !prev.loop } : null)}
+                  style={{
+                    background: reproduccionActiva.loop ? 'rgba(16, 185, 129, 0.2)' : '#1e293b',
+                    color: reproduccionActiva.loop ? '#34d399' : '#94a3b8',
+                    border: '1px solid #334155',
+                    borderRadius: '6px',
+                    padding: '3px 7px',
+                    cursor: 'pointer',
+                    fontSize: '0.68rem'
+                  }}
+                  title="Alternar bucle infinito"
+                >
+                  🔁
+                </button>
+                {puedeEditarMapa && (
+                  <button
+                    type="button"
+                    disabled={exportandoVideoProgreso !== null}
+                    onClick={() => lanzarExportacionVideo(reproduccionActiva.nombreTitulo, reproduccionActiva.pasos)}
+                    style={{
+                      background: exportandoVideoProgreso !== null ? '#92400e' : '#7c3aed',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: '6px',
+                      padding: '3px 8px',
+                      cursor: exportandoVideoProgreso !== null ? 'wait' : 'pointer',
+                      fontWeight: 'bold',
+                      fontSize: '0.68rem'
+                    }}
+                    title="Exportar esta secuencia animada como video .webm (100% en tu navegador)"
+                  >
+                    {exportandoVideoProgreso !== null ? `⏳ ${exportandoVideoProgreso}%` : '🎥 Video'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setReproduccionActiva(null)}
+                  style={{ background: '#dc2626', color: '#fff', border: 'none', borderRadius: '6px', padding: '3px 7px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.68rem' }}
+                  title="Detener animación"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {/* PANEL DE SECUENCIAS MULTI-RED (Edición + Video solo en Estudio; Solo Lectura en Consulta y Diagnóstico) */}
+            {panelSecuenciasAbierto && (
+              <div
+                className="interactive-handle"
+                onMouseDown={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute',
+                  top: '14px',
+                  right: '14px',
+                  zIndex: 70,
+                  width: '340px',
+                  maxHeight: '80vh',
+                  overflowY: 'auto',
+                  backgroundColor: '#0f172a',
+                  border: '1.5px solid #f59e0b',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  color: '#e5e7eb',
+                  boxShadow: '0 16px 40px rgba(0,0,0,0.8)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '8px' }}>
+                  <strong style={{ color: '#fbbf24', fontSize: '0.82rem' }}>🎬 Secuencias de Funcionamiento ({sectorPlaca})</strong>
+                  <button type="button" onClick={() => setPanelSecuenciasAbierto(false)} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', fontWeight: 'bold' }}>✕</button>
+                </div>
+
+                {secuencias.length === 0 ? (
+                  <div style={{ fontSize: '0.74rem', color: '#94a3b8', background: '#111827', padding: '10px', borderRadius: '8px' }}>
+                    No hay secuencias guardadas en este sector todavía.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {secuencias.map(seq => (
+                      <div key={seq.id} style={{ background: '#111827', border: '1px solid #1f2937', borderRadius: '8px', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                          <strong style={{ fontSize: '0.76rem', color: '#38bdf8' }}>{seq.nombre}</strong>
+                          <span style={{ fontSize: '0.66rem', color: '#94a3b8' }}>{(seq.pasos || []).length} pasos</span>
+                        </div>
+                        <div style={{ fontSize: '0.66rem', color: '#cbd5e1' }}>
+                          {(seq.pasos || []).map(p => p.netName).join(' → ')}
+                        </div>
+                        <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '2px' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              iniciarReproduccionPasos({
+                                modo: 'secuencia',
+                                secuenciaId: seq.id,
+                                nombreTitulo: seq.nombre,
+                                pasos: seq.pasos || []
+                              });
+                              setPanelSecuenciasAbierto(false);
+                            }}
+                            style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '5px', padding: '3px 8px', fontSize: '0.68rem', fontWeight: 'bold', cursor: 'pointer' }}
+                          >
+                            ▶ Reproducir
+                          </button>
+                          {puedeEditarMapa && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={exportandoVideoProgreso !== null}
+                                onClick={() => lanzarExportacionVideo(seq.nombre, seq.pasos || [])}
+                                style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '5px', padding: '3px 8px', fontSize: '0.68rem', fontWeight: 'bold', cursor: 'pointer' }}
+                                title="Exportar video .webm (exclusivo de Estudio)"
+                              >
+                                {exportandoVideoProgreso !== null ? `⏳ ${exportandoVideoProgreso}%` : '🎥 Video'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSecuenciaEditandoId(seq.id);
+                                  setSecuenciaDraftNombre(seq.nombre || '');
+                                  setSecuenciaDraftPasos(Array.isArray(seq.pasos) ? seq.pasos : []);
+                                }}
+                                style={{ background: '#1e293b', color: '#cbd5e1', border: '1px solid #334155', borderRadius: '5px', padding: '3px 7px', fontSize: '0.66rem', cursor: 'pointer' }}
+                              >
+                                ✏️
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  guardarSnapshotHistorial();
+                                  setSecuencias(prev => prev.filter(s => s.id !== seq.id));
+                                }}
+                                style={{ background: 'rgba(220,38,38,0.2)', color: '#f87171', border: '1px solid rgba(220,38,38,0.4)', borderRadius: '5px', padding: '3px 7px', fontSize: '0.66rem', cursor: 'pointer' }}
+                              >
+                                🗑️
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Creador / Editor de Secuencias (EXCLUSIVO DE MODO ESTUDIO) */}
+                {puedeEditarMapa && (
+                  <div style={{ borderTop: '1px solid #1e293b', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                    <strong style={{ fontSize: '0.74rem', color: '#34d399' }}>
+                      {secuenciaEditandoId ? '✏️ Editando Secuencia' : '➕ Nueva Secuencia Multi-Red'}
+                    </strong>
+                    <input
+                      type="text"
+                      placeholder="Ej: Ruta de Carga VBUS → OVP → VSYS"
+                      value={secuenciaDraftNombre}
+                      onChange={(e) => setSecuenciaDraftNombre(e.target.value)}
+                      style={{ background: '#090d16', color: '#f8fafc', border: '1px solid #334155', borderRadius: '6px', padding: '5px 8px', fontSize: '0.73rem' }}
+                    />
+                    <div style={{ display: 'flex', gap: '5px' }}>
+                      <select
+                        defaultValue=""
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (!val) return;
+                          setSecuenciaDraftPasos(prev => [...prev, { netName: val, sentido: 1, etiqueta: '' }]);
+                          e.target.value = '';
+                        }}
+                        style={{ flex: 1, background: '#090d16', color: '#f8fafc', border: '1px solid #334155', borderRadius: '6px', padding: '4px 6px', fontSize: '0.71rem' }}
+                      >
+                        <option value="">+ Agregar red del sector...</option>
+                        {redesDisponiblesSector.map(r => (
+                          <option key={r.netNorm} value={r.netName}>{r.netName} ({r.count} pads)</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {secuenciaDraftPasos.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '150px', overflowY: 'auto' }}>
+                        {secuenciaDraftPasos.map((paso, idx) => (
+                          <div key={`${paso.netName}_${idx}`} style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#1e293b', padding: '4px 6px', borderRadius: '6px', fontSize: '0.68rem' }}>
+                            <span style={{ color: '#38bdf8', fontWeight: 'bold' }}>{idx + 1}.</span>
+                            <span style={{ color: '#f8fafc', fontWeight: 'bold', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{paso.netName}</span>
+                            <input
+                              type="text"
+                              placeholder="Nota (opcional)"
+                              value={paso.etiqueta || ''}
+                              onChange={(e) => {
+                                const txt = e.target.value;
+                                setSecuenciaDraftPasos(prev => prev.map((p, i) => i === idx ? { ...p, etiqueta: txt } : p));
+                              }}
+                              style={{ width: '90px', background: '#090d16', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '4px', padding: '2px 4px', fontSize: '0.65rem' }}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setSecuenciaDraftPasos(prev => prev.map((p, i) => i === idx ? { ...p, sentido: p.sentido === -1 ? 1 : -1 } : p))}
+                              style={{ background: '#0f172a', color: '#38bdf8', border: '1px solid #334155', borderRadius: '4px', padding: '2px 5px', cursor: 'pointer', fontSize: '0.65rem' }}
+                              title="Cambiar sentido"
+                            >
+                              {paso.sentido === -1 ? '←' : '→'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSecuenciaDraftPasos(prev => prev.filter((_, i) => i !== idx))}
+                              style={{ background: 'none', color: '#f87171', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        type="button"
+                        disabled={!secuenciaDraftNombre.trim() || secuenciaDraftPasos.length === 0}
+                        onClick={() => {
+                          const nombreLimpio = secuenciaDraftNombre.trim();
+                          if (!nombreLimpio || secuenciaDraftPasos.length === 0) return;
+                          if (secuenciaEditandoId) {
+                            setSecuencias(prev => prev.map(s => s.id === secuenciaEditandoId ? { ...s, nombre: nombreLimpio, pasos: secuenciaDraftPasos } : s));
+                          } else {
+                            setSecuencias(prev => [...prev, { id: `seq_${Date.now()}`, nombre: nombreLimpio, pasos: secuenciaDraftPasos }]);
+                          }
+                          setSecuenciaEditandoId(null);
+                          setSecuenciaDraftNombre('');
+                          setSecuenciaDraftPasos([]);
+                          setAvisoHudInline({ tipo: 'exito', texto: `🎬 Secuencia "${nombreLimpio}" guardada en el sector. Pulsa Guardar Boardview para subir a la nube.` });
+                        }}
+                        style={{
+                          flex: 1,
+                          background: (!secuenciaDraftNombre.trim() || secuenciaDraftPasos.length === 0) ? '#1f2937' : '#10b981',
+                          color: (!secuenciaDraftNombre.trim() || secuenciaDraftPasos.length === 0) ? '#6b7280' : '#fff',
+                          border: 'none',
+                          borderRadius: '6px',
+                          padding: '6px',
+                          fontWeight: 'bold',
+                          fontSize: '0.72rem',
+                          cursor: (!secuenciaDraftNombre.trim() || secuenciaDraftPasos.length === 0) ? 'not-allowed' : 'pointer'
+                        }}
+                      >
+                        {secuenciaEditandoId ? '💾 Actualizar Secuencia' : '💾 Guardar Secuencia'}
+                      </button>
+                      {secuenciaEditandoId && (
+                        <button
+                          type="button"
+                          onClick={() => { setSecuenciaEditandoId(null); setSecuenciaDraftNombre(''); setSecuenciaDraftPasos([]); }}
+                          style={{ background: '#334155', color: '#e2e8f0', border: 'none', borderRadius: '6px', padding: '6px 10px', fontSize: '0.72rem', cursor: 'pointer' }}
+                        >
+                          Cancelar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* BANNER FLOTANTE: MODO UNIR PISTAS */}
+            {modoConectarPistas && activeNetName && (
+              <div style={{
                 position: 'absolute',
-                bottom: '18px',
+                top: '12px',
                 left: '50%',
                 transform: 'translateX(-50%)',
-                zIndex: 65,
-                backgroundColor: 'rgba(9, 13, 22, 0.94)',
-                border: '1.5px solid #38bdf8',
-                borderRadius: '999px',
+                zIndex: 60,
+                background: 'rgba(6, 78, 59, 0.94)',
+                border: '1.5px solid #34d399',
+                color: '#ecfdf5',
                 padding: '6px 14px',
-                boxShadow: '0 10px 28px rgba(0,0,0,0.7)',
+                borderRadius: '999px',
+                fontSize: '0.74rem',
+                fontWeight: 'bold',
+                boxShadow: '0 8px 24px rgba(0,0,0,0.55)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '10px',
-                fontSize: '0.73rem',
-                color: '#f8fafc',
-                flexWrap: 'wrap',
-                maxWidth: '92%'
-              }}
-            >
-              <strong style={{ color: '#38bdf8' }}>
-                {reproduccionActiva.enPuente && reproduccionActiva.compPuenteNombre
-                  ? `⚡ Cruza ${reproduccionActiva.compPuenteNombre}`
-                  : `Paso ${reproduccionActiva.pasoIdx + 1}/${reproduccionActiva.pasos.length}: ${reproduccionActiva.pasos[reproduccionActiva.pasoIdx]?.netName || ''}`}
-              </strong>
-              {reproduccionActiva.pasos[reproduccionActiva.pasoIdx]?.etiqueta && !reproduccionActiva.enPuente && (
-                <span style={{ color: '#cbd5e1', fontSize: '0.7rem' }}>
-                  — {reproduccionActiva.pasos[reproduccionActiva.pasoIdx].etiqueta}
+                pointerEvents: 'auto'
+              }}>
+                <span>
+                  🔗 Unir Pistas ({activeNetName}): Clic en Pad 1 → Pad 2 → Pad 3… (Clic en el mismo pad abre rama en &quot;T&quot;)
                 </span>
-              )}
-              <button
-                type="button"
-                onClick={() => setReproduccionActiva(prev => prev ? { ...prev, pausado: !prev.pausado } : null)}
-                style={{ background: '#0284c7', color: '#fff', border: 'none', borderRadius: '6px', padding: '3px 8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.68rem' }}
-              >
-                {reproduccionActiva.pausado ? '▶ Reanudar' : '⏸ Pausa'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setReproduccionActiva(prev => {
-                  if (!prev) return null;
-                  const nextVel = prev.velocidad === 1 ? 1.5 : (prev.velocidad === 1.5 ? 0.5 : 1);
-                  return { ...prev, velocidad: nextVel };
-                })}
-                style={{ background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '6px', padding: '3px 7px', cursor: 'pointer', fontSize: '0.68rem' }}
-                title="Cambiar velocidad de animación"
-              >
-                {reproduccionActiva.velocidad}x
-              </button>
-              <button
-                type="button"
-                onClick={() => setReproduccionActiva(prev => prev ? { ...prev, loop: !prev.loop } : null)}
-                style={{
-                  background: reproduccionActiva.loop ? 'rgba(16, 185, 129, 0.2)' : '#1e293b',
-                  color: reproduccionActiva.loop ? '#34d399' : '#94a3b8',
-                  border: '1px solid #334155',
-                  borderRadius: '6px',
-                  padding: '3px 7px',
-                  cursor: 'pointer',
-                  fontSize: '0.68rem'
-                }}
-                title="Alternar bucle infinito"
-              >
-                🔁
-              </button>
-              {puedeEditarMapa && (
                 <button
                   type="button"
-                  disabled={exportandoVideoProgreso !== null}
-                  onClick={() => lanzarExportacionVideo(reproduccionActiva.nombreTitulo, reproduccionActiva.pasos)}
-                  style={{
-                    background: exportandoVideoProgreso !== null ? '#92400e' : '#7c3aed',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: '6px',
-                    padding: '3px 8px',
-                    cursor: exportandoVideoProgreso !== null ? 'wait' : 'pointer',
-                    fontWeight: 'bold',
-                    fontSize: '0.68rem'
-                  }}
-                  title="Exportar esta secuencia animada como video .webm (100% en tu navegador)"
+                  onClick={() => { setModoConectarPistas(false); setPadOrigenConexion(null); }}
+                  style={{ background: '#047857', color: '#ffffff', border: '1px solid #6ee7b7', borderRadius: '6px', padding: '2px 8px', cursor: 'pointer', fontSize: '0.68rem', fontWeight: 'bold' }}
                 >
-                  {exportandoVideoProgreso !== null ? `⏳ ${exportandoVideoProgreso}%` : '🎥 Video'}
+                  Listo (Esc)
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setReproduccionActiva(null)}
-                style={{ background: '#dc2626', color: '#fff', border: 'none', borderRadius: '6px', padding: '3px 7px', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.68rem' }}
-                title="Detener animación"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
-          {/* PANEL DE SECUENCIAS MULTI-RED (Edición + Video solo en Estudio; Solo Lectura en Consulta y Diagnóstico) */}
-          {panelSecuenciasAbierto && (
-            <div
-              className="interactive-handle"
-              onMouseDown={(e) => e.stopPropagation()}
-              style={{
-                position: 'absolute',
-                top: '14px',
-                right: '14px',
-                zIndex: 70,
-                width: '340px',
-                maxHeight: '80vh',
-                overflowY: 'auto',
-                backgroundColor: '#0f172a',
-                border: '1.5px solid #f59e0b',
-                borderRadius: '12px',
-                padding: '14px',
-                color: '#e5e7eb',
-                boxShadow: '0 16px 40px rgba(0,0,0,0.8)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '8px' }}>
-                <strong style={{ color: '#fbbf24', fontSize: '0.82rem' }}>🎬 Secuencias de Funcionamiento ({sectorPlaca})</strong>
-                <button type="button" onClick={() => setPanelSecuenciasAbierto(false)} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', fontWeight: 'bold' }}>✕</button>
               </div>
+            )}
+            {/* BANNER FLOTANTE: MODO ESTAMPADO FPC */}
+            {pinFpcActivoParaVincular && (
+              <div style={{
+                position: 'absolute',
+                top: '12px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 110,
+                backgroundColor: '#042f2eed',
+                backdropFilter: 'blur(8px)',
+                border: '1.5px solid #2dd4bf',
+                borderRadius: '8px',
+                padding: '8px 16px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                boxShadow: '0 6px 20px rgba(0,0,0,0.6)',
+                color: '#fff',
+                fontSize: '0.75rem',
+                animation: 'fadeIn 0.2s'
+              }}>
+                <span>
+                  📍 <strong>Modo Estampado:</strong> Haz clic en un pad para asignarle el Pin {pinFpcActivoParaVincular.id} ({pinFpcActivoParaVincular.nombre})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPinFpcActivoParaVincular(null)}
+                  style={{
+                    padding: '3px 8px',
+                    backgroundColor: '#1f2937',
+                    color: '#f87171',
+                    border: '1px solid #374151',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    fontSize: '0.7rem',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  Cancelar (Esc)
+                </button>
+              </div>
+            )}
 
-              {secuencias.length === 0 ? (
-                <div style={{ fontSize: '0.74rem', color: '#94a3b8', background: '#111827', padding: '10px', borderRadius: '8px' }}>
-                  No hay secuencias guardadas en este sector todavía.
+            {/* MINI HUD FLOTANTE: MEDICIÓN GUIADA EN ORDEN */}
+            {modoMedicionGuiada && (
+              <div style={{
+                position: 'absolute',
+                top: pinFpcActivoParaVincular ? '60px' : '12px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 109,
+                backgroundColor: '#0c0f18ee',
+                backdropFilter: 'blur(8px)',
+                border: '1.5px solid #3b82f6',
+                borderRadius: '8px',
+                padding: '6px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                boxShadow: '0 6px 25px rgba(0,0,0,0.7)',
+                color: '#fff',
+                fontSize: '0.75rem'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <button
+                    type="button"
+                    onClick={retrocederPadMedicion}
+                    style={{
+                      padding: '4px 8px',
+                      backgroundColor: '#1f2937',
+                      color: '#e5e7eb',
+                      border: '1px solid #374151',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '2px',
+                      fontSize: '0.72rem',
+                      fontWeight: 'bold'
+                    }}
+                    title="Retroceder al pad anterior (Flecha Izquierda)"
+                  >
+                    <ChevronLeft size={14} /> Anterior
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={avanzarSiguientePadMedicion}
+                    style={{
+                      padding: '4px 8px',
+                      backgroundColor: '#1f2937',
+                      color: '#e5e7eb',
+                      border: '1px solid #374151',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '2px',
+                      fontSize: '0.72rem',
+                      fontWeight: 'bold'
+                    }}
+                    title="Avanzar al siguiente pad (Flecha Derecha)"
+                  >
+                    Siguiente <ChevronRight size={14} />
+                  </button>
                 </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {secuencias.map(seq => (
-                    <div key={seq.id} style={{ background: '#111827', border: '1px solid #1f2937', borderRadius: '8px', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                        <strong style={{ fontSize: '0.76rem', color: '#38bdf8' }}>{seq.nombre}</strong>
-                        <span style={{ fontSize: '0.66rem', color: '#94a3b8' }}>{(seq.pasos || []).length} pasos</span>
+
+                {(() => {
+                  const idxActual = padsMediblesCaraActual.findIndex(
+                    item => item.compId === selectedCompId && item.padId === selectedPadId
+                  );
+                  const total = padsMediblesCaraActual.length;
+                  const medidos = padsMediblesCaraActual.filter(item => item.medido).length;
+
+                  return (
+                    <div style={{ textAlign: 'center', minWidth: '140px' }}>
+                      <div style={{ fontWeight: 'bold', color: '#38bdf8' }}>
+                        Pad {idxActual !== -1 ? idxActual + 1 : '-'} de {total}
+                        <span style={{ fontSize: '0.66rem', color: '#9ca3af', marginLeft: '6px' }}>
+                          ({medidos}/{total} medidos)
+                        </span>
                       </div>
-                      <div style={{ fontSize: '0.66rem', color: '#cbd5e1' }}>
-                        {(seq.pasos || []).map(p => p.netName).join(' → ')}
-                      </div>
-                      <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '2px' }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            iniciarReproduccionPasos({
-                              modo: 'secuencia',
-                              secuenciaId: seq.id,
-                              nombreTitulo: seq.nombre,
-                              pasos: seq.pasos || []
-                            });
-                            setPanelSecuenciasAbierto(false);
-                          }}
-                          style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '5px', padding: '3px 8px', fontSize: '0.68rem', fontWeight: 'bold', cursor: 'pointer' }}
-                        >
-                          ▶ Reproducir
-                        </button>
-                        {puedeEditarMapa && (
-                          <>
-                            <button
-                              type="button"
-                              disabled={exportandoVideoProgreso !== null}
-                              onClick={() => lanzarExportacionVideo(seq.nombre, seq.pasos || [])}
-                              style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '5px', padding: '3px 8px', fontSize: '0.68rem', fontWeight: 'bold', cursor: 'pointer' }}
-                              title="Exportar video .webm (exclusivo de Estudio)"
-                            >
-                              {exportandoVideoProgreso !== null ? `⏳ ${exportandoVideoProgreso}%` : '🎥 Video'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSecuenciaEditandoId(seq.id);
-                                setSecuenciaDraftNombre(seq.nombre || '');
-                                setSecuenciaDraftPasos(Array.isArray(seq.pasos) ? seq.pasos : []);
-                              }}
-                              style={{ background: '#1e293b', color: '#cbd5e1', border: '1px solid #334155', borderRadius: '5px', padding: '3px 7px', fontSize: '0.66rem', cursor: 'pointer' }}
-                            >
-                              ✏️
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                guardarSnapshotHistorial();
-                                setSecuencias(prev => prev.filter(s => s.id !== seq.id));
-                              }}
-                              style={{ background: 'rgba(220,38,38,0.2)', color: '#f87171', border: '1px solid rgba(220,38,38,0.4)', borderRadius: '5px', padding: '3px 7px', fontSize: '0.66rem', cursor: 'pointer' }}
-                            >
-                              🗑️
-                            </button>
-                          </>
-                        )}
+                      <div style={{ fontSize: '0.67rem', color: '#e5e7eb' }}>
+                        {padActivo?.netName || 'Sin Net'} <span style={{ color: '#6b7280' }}>({compActivo?.nombre || '---'})</span>
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
+                  );
+                })()}
 
-              {/* Creador / Editor de Secuencias (EXCLUSIVO DE MODO ESTUDIO) */}
-              {puedeEditarMapa && (
-                <div style={{ borderTop: '1px solid #1e293b', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '7px' }}>
-                  <strong style={{ fontSize: '0.74rem', color: '#34d399' }}>
-                    {secuenciaEditandoId ? '✏️ Editando Secuencia' : '➕ Nueva Secuencia Multi-Red'}
-                  </strong>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.68rem', color: soloPadsPendientes ? '#10b981' : '#9ca3af', cursor: 'pointer' }}>
                   <input
-                    type="text"
-                    placeholder="Ej: Ruta de Carga VBUS → OVP → VSYS"
-                    value={secuenciaDraftNombre}
-                    onChange={(e) => setSecuenciaDraftNombre(e.target.value)}
-                    style={{ background: '#090d16', color: '#f8fafc', border: '1px solid #334155', borderRadius: '6px', padding: '5px 8px', fontSize: '0.73rem' }}
+                    type="checkbox"
+                    checked={soloPadsPendientes}
+                    onChange={(e) => setSoloPadsPendientes(e.target.checked)}
                   />
-                  <div style={{ display: 'flex', gap: '5px' }}>
-                    <select
-                      defaultValue=""
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (!val) return;
-                        setSecuenciaDraftPasos(prev => [...prev, { netName: val, sentido: 1, etiqueta: '' }]);
-                        e.target.value = '';
-                      }}
-                      style={{ flex: 1, background: '#090d16', color: '#f8fafc', border: '1px solid #334155', borderRadius: '6px', padding: '4px 6px', fontSize: '0.71rem' }}
-                    >
-                      <option value="">+ Agregar red del sector...</option>
-                      {redesDisponiblesSector.map(r => (
-                        <option key={r.netNorm} value={r.netName}>{r.netName} ({r.count} pads)</option>
-                      ))}
-                    </select>
+                  Saltar medidos
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => { setModoMedicionGuiada(false); setAvisoHudInline(null); }}
+                  style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', padding: '2px' }}
+                  title="Salir del modo medición guiada (Esc)"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            )}
+
+            {/* AVISOS INLINE NO BLOQUEANTES */}
+            {avisoHudInline && (
+              <div style={{
+                position: 'absolute',
+                top: modoMedicionGuiada ? (pinFpcActivoParaVincular ? '105px' : '60px') : '12px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 112,
+                backgroundColor: avisoHudInline.tipo === 'exito' ? '#064e3bcc' : (avisoHudInline.tipo === 'completado' ? '#1e3a8acc' : '#78350fcc'),
+                backdropFilter: 'blur(6px)',
+                border: `1px solid ${avisoHudInline.tipo === 'exito' ? '#10b981' : (avisoHudInline.tipo === 'completado' ? '#3b82f6' : '#f59e0b')}`,
+                borderRadius: '6px',
+                padding: '6px 12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                color: '#fff',
+                fontSize: '0.72rem',
+                boxShadow: '0 4px 15px rgba(0,0,0,0.5)',
+                animation: 'fadeIn 0.2s'
+              }}>
+                <span>{avisoHudInline.texto}</span>
+                {avisoHudInline.accionLabel && (
+                  <button
+                    type="button"
+                    onClick={avisoHudInline.onAccion}
+                    style={{
+                      padding: '2px 8px',
+                      backgroundColor: '#3b82f6',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: '4px',
+                      fontWeight: 'bold',
+                      cursor: 'pointer',
+                      fontSize: '0.68rem'
+                    }}
+                  >
+                    {avisoHudInline.accionLabel}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setAvisoHudInline(null)}
+                  style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 0 }}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            )}
+
+            {/* HUD de Medición del Multímetro (Esquina Superior Izquierda · Visible en Diagnóstico y Estudio, oculto en Solo Ver) */}
+            {!esModoVista && (
+              <div style={styles.hudContainer}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ fontSize: '0.65rem', color: '#9ca3af', fontWeight: 'bold', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', backgroundColor: ESCALAS_CONFIG.find(e => e.id === activeScale)?.color || '#3b82f6' }} />
+                    {activeScale.toUpperCase()}
                   </div>
-
-                  {secuenciaDraftPasos.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '150px', overflowY: 'auto' }}>
-                      {secuenciaDraftPasos.map((paso, idx) => (
-                        <div key={`${paso.netName}_${idx}`} style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#1e293b', padding: '4px 6px', borderRadius: '6px', fontSize: '0.68rem' }}>
-                          <span style={{ color: '#38bdf8', fontWeight: 'bold' }}>{idx + 1}.</span>
-                          <span style={{ color: '#f8fafc', fontWeight: 'bold', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{paso.netName}</span>
-                          <input
-                            type="text"
-                            placeholder="Nota (opcional)"
-                            value={paso.etiqueta || ''}
-                            onChange={(e) => {
-                              const txt = e.target.value;
-                              setSecuenciaDraftPasos(prev => prev.map((p, i) => i === idx ? { ...p, etiqueta: txt } : p));
-                            }}
-                            style={{ width: '90px', background: '#090d16', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '4px', padding: '2px 4px', fontSize: '0.65rem' }}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setSecuenciaDraftPasos(prev => prev.map((p, i) => i === idx ? { ...p, sentido: p.sentido === -1 ? 1 : -1 } : p))}
-                            style={{ background: '#0f172a', color: '#38bdf8', border: '1px solid #334155', borderRadius: '4px', padding: '2px 5px', cursor: 'pointer', fontSize: '0.65rem' }}
-                            title="Cambiar sentido"
-                          >
-                            {paso.sentido === -1 ? '←' : '→'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSecuenciaDraftPasos(prev => prev.filter((_, i) => i !== idx))}
-                            style={{ background: 'none', color: '#f87171', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    <button
-                      type="button"
-                      disabled={!secuenciaDraftNombre.trim() || secuenciaDraftPasos.length === 0}
-                      onClick={() => {
-                        const nombreLimpio = secuenciaDraftNombre.trim();
-                        if (!nombreLimpio || secuenciaDraftPasos.length === 0) return;
-                        if (secuenciaEditandoId) {
-                          setSecuencias(prev => prev.map(s => s.id === secuenciaEditandoId ? { ...s, nombre: nombreLimpio, pasos: secuenciaDraftPasos } : s));
-                        } else {
-                          setSecuencias(prev => [...prev, { id: `seq_${Date.now()}`, nombre: nombreLimpio, pasos: secuenciaDraftPasos }]);
-                        }
-                        setSecuenciaEditandoId(null);
-                        setSecuenciaDraftNombre('');
-                        setSecuenciaDraftPasos([]);
-                        setAvisoHudInline({ tipo: 'exito', texto: `🎬 Secuencia "${nombreLimpio}" guardada en el sector. Pulsa Guardar Boardview para subir a la nube.` });
-                      }}
-                      style={{
-                        flex: 1,
-                        background: (!secuenciaDraftNombre.trim() || secuenciaDraftPasos.length === 0) ? '#1f2937' : '#10b981',
-                        color: (!secuenciaDraftNombre.trim() || secuenciaDraftPasos.length === 0) ? '#6b7280' : '#fff',
-                        border: 'none',
-                        borderRadius: '6px',
-                        padding: '6px',
-                        fontWeight: 'bold',
-                        fontSize: '0.72rem',
-                        cursor: (!secuenciaDraftNombre.trim() || secuenciaDraftPasos.length === 0) ? 'not-allowed' : 'pointer'
-                      }}
-                    >
-                      {secuenciaEditandoId ? '💾 Actualizar Secuencia' : '💾 Guardar Secuencia'}
-                    </button>
-                    {secuenciaEditandoId && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    {(onConectarUsb || onDesconectarUsb) && (
                       <button
                         type="button"
-                        onClick={() => { setSecuenciaEditandoId(null); setSecuenciaDraftNombre(''); setSecuenciaDraftPasos([]); }}
-                        style={{ background: '#334155', color: '#e2e8f0', border: 'none', borderRadius: '6px', padding: '6px 10px', fontSize: '0.72rem', cursor: 'pointer' }}
+                        onClick={() => {
+                          if (usbConectado) {
+                            onDesconectarUsb && onDesconectarUsb();
+                          } else {
+                            onConectarUsb && onConectarUsb();
+                          }
+                        }}
+                        style={{
+                          pointerEvents: 'auto',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '2px 7px',
+                          borderRadius: '5px',
+                          border: usbConectado ? '1px solid #10b981' : '1px solid #4b5563',
+                          backgroundColor: usbConectado ? 'rgba(16, 185, 129, 0.2)' : 'rgba(31, 41, 55, 0.92)',
+                          color: usbConectado ? '#34d399' : '#e5e7eb',
+                          fontSize: '0.62rem',
+                          fontWeight: 'bold',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s'
+                        }}
+                        title={usbConectado ? 'Multímetro USB conectado (Clic para desconectar)' : 'Conectar Multímetro USB (UT61E+) sin salir del Boardview'}
                       >
-                        Cancelar
+                        <Usb size={11} color={usbConectado ? '#10b981' : '#9ca3af'} />
+                        {usbConectado ? 'USB ON' : 'Conectar'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setAutoHoldActivo(!autoHoldActivo)}
+                      style={{
+                        pointerEvents: 'auto',
+                        background: 'none',
+                        border: 'none',
+                        padding: '1px 3px',
+                        fontSize: '0.63rem',
+                        fontWeight: 'bold',
+                        color: autoHoldActivo ? '#10b981' : '#6b7280',
+                        cursor: 'pointer'
+                      }}
+                      title="Alternar Auto-Hold directamente desde el display"
+                    >
+                      {autoHoldActivo ? '● HOLD' : '○ HOLD'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Lectura en vivo principal */}
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
+                  <span
+                    style={{
+                      fontSize: '2rem',
+                      fontWeight: 'bold',
+                      fontFamily: 'Consolas, monospace',
+                      color: lecturaEnVivo === 'OL' ? '#ef4444' :
+                        parseFloat(lecturaEnVivo) < 0.050 ? '#ef4444' : '#00ffff',
+                      textShadow: '0 0 10px rgba(0,255,255,0.3)'
+                    }}
+                  >
+                    {lecturaEnVivo}
+                  </span>
+                  <span style={{ fontSize: '0.9rem', color: '#9ca3af', fontWeight: 'bold' }}>
+                    {unidadLectura !== '---' ? unidadLectura : (activeScale === 'diodo' || activeScale === 'voltio' ? 'V' : (activeScale === 'ua' ? 'uA' : 'Ω'))}
+                  </span>
+                </div>
+
+                {/* Alerta de Desajuste de Dial vs Escala */}
+                {dialMismatch && (
+                  <div style={styles.dialMismatchAlert}>
+                    <AlertTriangle size={11} color="#f59e0b" />
+                    <span>{dialMismatch}</span>
+                    {escalaDetectadaDial && (
+                      <button
+                        onClick={() => seleccionarEscala(escalaDetectadaDial)}
+                        style={styles.syncDialBtn}
+                        title="Sincronizar escala del visor con el dial del multímetro"
+                      >
+                        Sincronizar
                       </button>
                     )}
                   </div>
-                </div>
-              )}
-            </div>
-          )}
+                )}
 
-          {/* BANNER FLOTANTE: MODO UNIR PISTAS */}
-          {modoConectarPistas && activeNetName && (
-            <div style={{
-              position: 'absolute',
-              top: '12px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              zIndex: 60,
-              background: 'rgba(6, 78, 59, 0.94)',
-              border: '1.5px solid #34d399',
-              color: '#ecfdf5',
-              padding: '6px 14px',
-              borderRadius: '999px',
-              fontSize: '0.74rem',
-              fontWeight: 'bold',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.55)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              pointerEvents: 'auto'
-            }}>
-              <span>
-                🔗 Unir Pistas ({activeNetName}): Clic en Pad 1 → Pad 2 → Pad 3… (Clic en el mismo pad abre rama en &quot;T&quot;)
-              </span>
+                {padActivo && (
+                  <div style={{ fontSize: '0.7rem', color: '#aaa', marginTop: '4px' }}>
+                    Pad: <strong style={{ color: '#00ffff' }}>{compActivo?.nombre} / Pin {padActivo.id}</strong> ({padActivo.netName})
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Zoom Controls Overlay (Oculto en Modo Consulta IDE porque ya está en la sub-barra) */}
+            {!esModoVista && (
+              <div style={styles.zoomControls}>
+                <button onClick={() => zoomCentro(1.25)} style={styles.zoomBtn} title="Acercar"><ZoomIn size={16} /></button>
+                <button onClick={() => zoomCentro(1 / 1.25)} style={styles.zoomBtn} title="Alejar"><ZoomOut size={16} /></button>
+                <button onClick={() => fitToView()} style={styles.zoomBtn} title="Ajustar imagen a la vista"><Maximize2 size={15} /></button>
+              </div>
+            )}
+
+            {/* Botón flotante para reabrir el panel de detalles cuando está oculto (solo en Diagnóstico y Estudio) */}
+            {!sidebarAbierto && !esModoVista && (
               <button
                 type="button"
-                onClick={() => { setModoConectarPistas(false); setPadOrigenConexion(null); }}
-                style={{ background: '#047857', color: '#ffffff', border: '1px solid #6ee7b7', borderRadius: '6px', padding: '2px 8px', cursor: 'pointer', fontSize: '0.68rem', fontWeight: 'bold' }}
-              >
-                Listo (Esc)
-              </button>
-            </div>
-          )}
-          {/* BANNER FLOTANTE: MODO ESTAMPADO FPC */}
-          {pinFpcActivoParaVincular && (
-            <div style={{
-              position: 'absolute',
-              top: '12px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              zIndex: 110,
-              backgroundColor: '#042f2eed',
-              backdropFilter: 'blur(8px)',
-              border: '1.5px solid #2dd4bf',
-              borderRadius: '8px',
-              padding: '8px 16px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              boxShadow: '0 6px 20px rgba(0,0,0,0.6)',
-              color: '#fff',
-              fontSize: '0.75rem',
-              animation: 'fadeIn 0.2s'
-            }}>
-              <span>
-                📍 <strong>Modo Estampado:</strong> Haz clic en un pad para asignarle el Pin {pinFpcActivoParaVincular.id} ({pinFpcActivoParaVincular.nombre})
-              </span>
-              <button
-                type="button"
-                onClick={() => setPinFpcActivoParaVincular(null)}
+                onClick={() => setSidebarAbierto(true)}
                 style={{
-                  padding: '3px 8px',
-                  backgroundColor: '#1f2937',
-                  color: '#f87171',
-                  border: '1px solid #374151',
-                  borderRadius: '4px',
+                  position: 'absolute',
+                  top: '16px',
+                  right: '16px',
+                  zIndex: 35,
+                  backgroundColor: 'rgba(17, 24, 39, 0.95)',
+                  color: '#00ffff',
+                  border: '1.5px solid #374151',
+                  borderRadius: '8px',
+                  padding: '6px 12px',
+                  fontSize: '0.75rem',
+                  fontWeight: 'bold',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
                   cursor: 'pointer',
-                  fontSize: '0.7rem',
-                  fontWeight: 'bold'
+                  boxShadow: '0 4px 15px rgba(0,0,0,0.6)',
+                  backdropFilter: 'blur(6px)'
                 }}
+                title="Mostrar panel de Detalles de Selección"
               >
-                Cancelar (Esc)
+                <ChevronLeft size={16} /> Detalles de Selección
               </button>
-            </div>
-          )}
+            )}
 
-          {/* MINI HUD FLOTANTE: MEDICIÓN GUIADA EN ORDEN */}
-          {modoMedicionGuiada && (
-            <div style={{
-              position: 'absolute',
-              top: pinFpcActivoParaVincular ? '60px' : '12px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              zIndex: 109,
-              backgroundColor: '#0c0f18ee',
-              backdropFilter: 'blur(8px)',
-              border: '1.5px solid #3b82f6',
-              borderRadius: '8px',
-              padding: '6px 14px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              boxShadow: '0 6px 25px rgba(0,0,0,0.7)',
-              color: '#fff',
-              fontSize: '0.75rem'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            {/* Asistente Inteligente de Reasignación si está en Placa Completa con fotos o componentes (solo en Modo Estudio) */}
+            {puedeEditarMapa && sectorPlaca === 'Placa Completa' && sectorActivoInfo.tieneDatos && !bannerReasignarCerrado && (
+              <div style={{
+                position: 'absolute',
+                top: '16px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                backgroundColor: 'rgba(17, 24, 39, 0.95)',
+                border: '1.5px solid #f59e0b',
+                borderRadius: '10px',
+                padding: '7px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                boxShadow: '0 8px 25px rgba(245, 158, 11, 0.3)',
+                backdropFilter: 'blur(8px)',
+                zIndex: 34,
+                maxWidth: '92%'
+              }}>
+                <span style={{ fontSize: '0.76rem', color: '#fef3c7' }}>
+                  💡 ¿Esta foto o área mapeada es de una sección específica (como Backlight)?
+                </span>
                 <button
                   type="button"
-                  onClick={retrocederPadMedicion}
+                  onClick={() => reasignarSector('Placa Completa', 'Backlight / Pantalla LCD')}
                   style={{
-                    padding: '4px 8px',
-                    backgroundColor: '#1f2937',
-                    color: '#e5e7eb',
-                    border: '1px solid #374151',
-                    borderRadius: '4px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '2px',
+                    padding: '4px 10px',
+                    backgroundColor: '#f59e0b',
+                    color: '#000',
+                    border: 'none',
+                    borderRadius: '5px',
                     fontSize: '0.72rem',
-                    fontWeight: 'bold'
+                    fontWeight: 'bold',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap'
                   }}
-                  title="Retroceder al pad anterior (Flecha Izquierda)"
+                  title="Mover foto y componentes inmediatamente a 'Backlight / Pantalla LCD' sin perder nada"
                 >
-                  <ChevronLeft size={14} /> Anterior
+                  💡 Reasignar a Backlight LCD
                 </button>
-
                 <button
                   type="button"
-                  onClick={avanzarSiguientePadMedicion}
+                  onClick={() => {
+                    setSectorModalOrigen(sectorPlaca);
+                    setSectorDestinoInput('');
+                    setModalReasignarSector(true);
+                  }}
                   style={{
                     padding: '4px 8px',
-                    backgroundColor: '#1f2937',
-                    color: '#e5e7eb',
-                    border: '1px solid #374151',
-                    borderRadius: '4px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '2px',
+                    backgroundColor: '#374151',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '5px',
                     fontSize: '0.72rem',
-                    fontWeight: 'bold'
+                    fontWeight: 'bold',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap'
                   }}
-                  title="Avanzar al siguiente pad (Flecha Derecha)"
+                  title="Elegir otra sección"
                 >
-                  Siguiente <ChevronRight size={14} />
+                  <Edit3 size={11} style={{ display: 'inline', marginRight: '3px' }} /> Otro sector...
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBannerReasignarCerrado(true)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#9ca3af',
+                    cursor: 'pointer',
+                    padding: '2px',
+                    display: 'flex',
+                    alignItems: 'center'
+                  }}
+                  title="Cerrar sugerencia"
+                >
+                  <X size={14} />
                 </button>
               </div>
+            )}
 
-              {(() => {
-                const idxActual = padsMediblesCaraActual.findIndex(
-                  item => item.compId === selectedCompId && item.padId === selectedPadId
-                );
-                const total = padsMediblesCaraActual.length;
-                const medidos = padsMediblesCaraActual.filter(item => item.medido).length;
-
-                return (
-                  <div style={{ textAlign: 'center', minWidth: '140px' }}>
-                    <div style={{ fontWeight: 'bold', color: '#38bdf8' }}>
-                      Pad {idxActual !== -1 ? idxActual + 1 : '-'} de {total}
-                      <span style={{ fontSize: '0.66rem', color: '#9ca3af', marginLeft: '6px' }}>
-                        ({medidos}/{total} medidos)
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '0.67rem', color: '#e5e7eb' }}>
-                      {padActivo?.netName || 'Sin Net'} <span style={{ color: '#6b7280' }}>({compActivo?.nombre || '---'})</span>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.68rem', color: soloPadsPendientes ? '#10b981' : '#9ca3af', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={soloPadsPendientes}
-                  onChange={(e) => setSoloPadsPendientes(e.target.checked)}
-                />
-                Saltar medidos
-              </label>
-
-              <button
-                type="button"
-                onClick={() => { setModoMedicionGuiada(false); setAvisoHudInline(null); }}
-                style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', padding: '2px' }}
-                title="Salir del modo medición guiada (Esc)"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          )}
-
-          {/* AVISOS INLINE NO BLOQUEANTES */}
-          {avisoHudInline && (
-            <div style={{
-              position: 'absolute',
-              top: modoMedicionGuiada ? (pinFpcActivoParaVincular ? '105px' : '60px') : '12px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              zIndex: 112,
-              backgroundColor: avisoHudInline.tipo === 'exito' ? '#064e3bcc' : (avisoHudInline.tipo === 'completado' ? '#1e3a8acc' : '#78350fcc'),
-              backdropFilter: 'blur(6px)',
-              border: `1px solid ${avisoHudInline.tipo === 'exito' ? '#10b981' : (avisoHudInline.tipo === 'completado' ? '#3b82f6' : '#f59e0b')}`,
-              borderRadius: '6px',
-              padding: '6px 12px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              color: '#fff',
-              fontSize: '0.72rem',
-              boxShadow: '0 4px 15px rgba(0,0,0,0.5)',
-              animation: 'fadeIn 0.2s'
-            }}>
-              <span>{avisoHudInline.texto}</span>
-              {avisoHudInline.accionLabel && (
+            {/* Banner de Orientación Flotante No Invasivo (Se oculta automáticamente al subir imagen o dibujar, o con la X) */}
+            {!bannerGuiaCerrado && componentesVisibles.length === 0 && activeImgPlacaUrl === IMAGEN_PREDETERMINADA && (
+              <div style={{
+                position: 'absolute',
+                bottom: '22px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                backgroundColor: 'rgba(17, 24, 39, 0.94)',
+                border: '1px solid #374151',
+                borderRadius: '12px',
+                padding: '10px 18px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '14px',
+                boxShadow: '0 12px 30px rgba(0,0,0,0.7)',
+                backdropFilter: 'blur(8px)',
+                zIndex: 30,
+                maxWidth: '90%'
+              }}>
+                <Map size={18} color="#00ffff" style={{ flexShrink: 0 }} />
+                <span style={{ fontSize: '0.78rem', color: '#e5e7eb' }}>
+                  Mapeando <strong>Cara {caraPlaca} · Sector "{sectorPlaca}"</strong>. Sube una foto de esta área usando <strong>"Subir Foto"</strong> o usa <strong style={{ color: '#00ffff' }}>+ Dibujar SMD</strong> para trazar componentes.
+                </span>
                 <button
                   type="button"
-                  onClick={avisoHudInline.onAccion}
+                  onClick={() => { setTool('drawSMD'); setBannerGuiaCerrado(true); }}
                   style={{
-                    padding: '2px 8px',
+                    padding: '4px 10px',
                     backgroundColor: '#3b82f6',
                     color: '#fff',
                     border: 'none',
-                    borderRadius: '4px',
+                    borderRadius: '6px',
+                    fontSize: '0.72rem',
                     fontWeight: 'bold',
                     cursor: 'pointer',
-                    fontSize: '0.68rem'
+                    whiteSpace: 'nowrap'
                   }}
                 >
-                  {avisoHudInline.accionLabel}
+                  + Dibujar SMD
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setAvisoHudInline(null)}
-                style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 0 }}
-              >
-                <X size={13} />
-              </button>
-            </div>
-          )}
-
-          {/* HUD de Medición del Multímetro (Esquina Superior Izquierda · Visible en Diagnóstico y Estudio, oculto en Solo Ver) */}
-          {!esModoVista && (
-          <div style={styles.hudContainer}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <div style={{ fontSize: '0.65rem', color: '#9ca3af', fontWeight: 'bold', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', backgroundColor: ESCALAS_CONFIG.find(e => e.id === activeScale)?.color || '#3b82f6' }} />
-                {activeScale.toUpperCase()}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                {(onConectarUsb || onDesconectarUsb) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (usbConectado) {
-                        onDesconectarUsb && onDesconectarUsb();
-                      } else {
-                        onConectarUsb && onConectarUsb();
-                      }
-                    }}
-                    style={{
-                      pointerEvents: 'auto',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      padding: '2px 7px',
-                      borderRadius: '5px',
-                      border: usbConectado ? '1px solid #10b981' : '1px solid #4b5563',
-                      backgroundColor: usbConectado ? 'rgba(16, 185, 129, 0.2)' : 'rgba(31, 41, 55, 0.92)',
-                      color: usbConectado ? '#34d399' : '#e5e7eb',
-                      fontSize: '0.62rem',
-                      fontWeight: 'bold',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s'
-                    }}
-                    title={usbConectado ? 'Multímetro USB conectado (Clic para desconectar)' : 'Conectar Multímetro USB (UT61E+) sin salir del Boardview'}
-                  >
-                    <Usb size={11} color={usbConectado ? '#10b981' : '#9ca3af'} />
-                    {usbConectado ? 'USB ON' : 'Conectar'}
-                  </button>
-                )}
                 <button
                   type="button"
-                  onClick={() => setAutoHoldActivo(!autoHoldActivo)}
+                  onClick={() => setBannerGuiaCerrado(true)}
                   style={{
-                    pointerEvents: 'auto',
-                    background: 'none',
+                    background: 'transparent',
                     border: 'none',
-                    padding: '1px 3px',
-                    fontSize: '0.63rem',
-                    fontWeight: 'bold',
-                    color: autoHoldActivo ? '#10b981' : '#6b7280',
-                    cursor: 'pointer'
+                    color: '#9ca3af',
+                    cursor: 'pointer',
+                    padding: '3px',
+                    display: 'flex',
+                    alignItems: 'center'
                   }}
-                  title="Alternar Auto-Hold directamente desde el display"
+                  title="Cerrar aviso"
                 >
-                  {autoHoldActivo ? '● HOLD' : '○ HOLD'}
+                  <X size={16} />
                 </button>
               </div>
-            </div>
-
-            {/* Lectura en vivo principal */}
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
-              <span
-                style={{
-                  fontSize: '2rem',
-                  fontWeight: 'bold',
-                  fontFamily: 'Consolas, monospace',
-                  color: lecturaEnVivo === 'OL' ? '#ef4444' :
-                    parseFloat(lecturaEnVivo) < 0.050 ? '#ef4444' : '#00ffff',
-                  textShadow: '0 0 10px rgba(0,255,255,0.3)'
-                }}
-              >
-                {lecturaEnVivo}
-              </span>
-              <span style={{ fontSize: '0.9rem', color: '#9ca3af', fontWeight: 'bold' }}>
-                {unidadLectura !== '---' ? unidadLectura : (activeScale === 'diodo' || activeScale === 'voltio' ? 'V' : (activeScale === 'ua' ? 'uA' : 'Ω'))}
-              </span>
-            </div>
-
-            {/* Alerta de Desajuste de Dial vs Escala */}
-            {dialMismatch && (
-              <div style={styles.dialMismatchAlert}>
-                <AlertTriangle size={11} color="#f59e0b" />
-                <span>{dialMismatch}</span>
-                {escalaDetectadaDial && (
-                  <button
-                    onClick={() => seleccionarEscala(escalaDetectadaDial)}
-                    style={styles.syncDialBtn}
-                    title="Sincronizar escala del visor con el dial del multímetro"
-                  >
-                    Sincronizar
-                  </button>
-                )}
-              </div>
             )}
 
-            {padActivo && (
-              <div style={{ fontSize: '0.7rem', color: '#aaa', marginTop: '4px' }}>
-                Pad: <strong style={{ color: '#00ffff' }}>{compActivo?.nombre} / Pin {padActivo.id}</strong> ({padActivo.netName})
-              </div>
-            )}
-          </div>
-          )}
-
-          {/* Zoom Controls Overlay (Oculto en Modo Consulta IDE porque ya está en la sub-barra) */}
-          {!esModoVista && (
-          <div style={styles.zoomControls}>
-            <button onClick={() => zoomCentro(1.25)} style={styles.zoomBtn} title="Acercar"><ZoomIn size={16} /></button>
-            <button onClick={() => zoomCentro(1 / 1.25)} style={styles.zoomBtn} title="Alejar"><ZoomOut size={16} /></button>
-            <button onClick={() => fitToView()} style={styles.zoomBtn} title="Ajustar imagen a la vista"><Maximize2 size={15} /></button>
-          </div>
-          )}
-
-          {/* Botón flotante para reabrir el panel de detalles cuando está oculto (solo en Diagnóstico y Estudio) */}
-          {!sidebarAbierto && !esModoVista && (
-            <button
-              type="button"
-              onClick={() => setSidebarAbierto(true)}
-              style={{
+            {/* Banner Flotante HUD cuando la herramienta Dibujar SMD está activa */}
+            {tool === 'drawSMD' && (
+              <div style={{
                 position: 'absolute',
                 top: '16px',
-                right: '16px',
-                zIndex: 35,
-                backgroundColor: 'rgba(17, 24, 39, 0.95)',
-                color: '#00ffff',
-                border: '1.5px solid #374151',
-                borderRadius: '8px',
-                padding: '6px 12px',
-                fontSize: '0.75rem',
-                fontWeight: 'bold',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                backgroundColor: 'rgba(15, 23, 42, 0.96)',
+                border: '2px solid #f59e0b',
+                borderRadius: '10px',
+                padding: '8px 18px',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '6px',
-                cursor: 'pointer',
-                boxShadow: '0 4px 15px rgba(0,0,0,0.6)',
-                backdropFilter: 'blur(6px)'
-              }}
-              title="Mostrar panel de Detalles de Selección"
+                gap: '12px',
+                boxShadow: '0 8px 30px rgba(245, 158, 11, 0.45)',
+                backdropFilter: 'blur(8px)',
+                zIndex: 35,
+                animation: 'pulseGlow 2.5s infinite ease-in-out'
+              }}>
+                <span style={{ fontSize: '0.82rem', color: '#fbbf24', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  ✏️ DIBUJAR: {
+                    tipoDrawing === 'Bobina' ? '🌀 Bobina (L) — Serie (Sin GND)' :
+                      tipoDrawing === 'Diodo' ? '🔺 Diodo (D) — Serie (Ánodo/Cátodo)' :
+                        tipoDrawing === 'Resistencia' ? '🟣 Resistencia (R) — Serie' :
+                          tipoDrawing === 'Pin_FPC' ? '📍 Pin FPC (J) — 1 Solo Pin Rectangular' :
+                            tipoDrawing === 'Peine_FPC' ? `🔌 Peine FPC (${peineFpcPines} pines · ${peineFpcFilas} fila${peineFpcFilas > 1 ? 's' : ''})` :
+                              tipoDrawing === 'IC' ? 'IC (U) — Arrastra sobre el integrado' :
+                                tipoDrawing === 'Conector' ? 'Conector (J) — Arrastra sobre el conector' :
+                                  tipoDrawing === 'TestPoint' ? 'Test Point (TP) — 1 Solo Pin Circular' :
+                                    tipoDrawing === 'Transistor' ? 'Transistor (Q) — 3 Pines (SOT-23 / 2E)' :
+                                      'Capacitor (C) — Filtro GND'
+                  }
+                </span>
+                <span style={{ fontSize: '0.78rem', color: '#e2e8f0' }}>
+                  {tipoDrawing === 'Peine_FPC' ? (
+                    drawingStep === 0 ? 'Arrastra un rectángulo cubriendo el conector FPC en la foto' : 'Suelta el mouse para generar todos los pines auto-numerados'
+                  ) : (tipoDrawing === 'IC' || tipoDrawing === 'Conector' || tipoDrawing === 'Pin_FPC' || tipoDrawing === 'TestPoint') ? (
+                    drawingStep === 0 ? `Haz clic o arrastra sobre el ${tipoDrawing === 'IC' ? 'integrado' : (tipoDrawing === 'Conector' ? 'conector' : 'punto')}${dibujoContinuo ? ' (Ráfaga activa)' : ''}` : 'Suelta el mouse para fijar'
+                  ) : (
+                    <>
+                      {drawingStep === 0 && '👉 Paso 1: Arrastra sobre el 1er Pad'}
+                      {drawingStep === 1 && '👉 Paso 1: Suelta para fijar tamaño'}
+                      {drawingStep === 2 && `👉 Paso 2: Clic en el 2do Pad (${isShiftDown ? '🔒 Eje bloqueado' : 'Shift alinea recto'})`}
+                    </>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => { setTool('select'); setDrawingStep(0); setPad1Temp(null); setPad2Temp(null); }}
+                  style={{
+                    padding: '4px 10px',
+                    backgroundColor: '#374151',
+                    border: '1px solid #4b5563',
+                    color: '#f3f4f6',
+                    borderRadius: '6px',
+                    fontSize: '0.73rem',
+                    fontWeight: 'bold',
+                    cursor: 'pointer'
+                  }}
+                  title="Salir del modo dibujo y volver al puntero (o presiona ESC)"
+                >
+                  ✕ Salir a Puntero (ESC)
+                </button>
+              </div>
+            )}
+
+            {/* Notificación flotante de estado de carga y optimización de imágenes */}
+            {estadoCargaImagen && (
+              <div style={{
+                position: 'absolute',
+                top: tool === 'drawSMD' ? '65px' : '16px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                backgroundColor: estadoCargaImagen.tipo === 'error' ? 'rgba(220, 38, 38, 0.95)' : (estadoCargaImagen.tipo === 'aviso' ? 'rgba(217, 119, 6, 0.95)' : 'rgba(16, 185, 129, 0.95)'),
+                color: '#ffffff',
+                border: '1px solid rgba(255, 255, 255, 0.25)',
+                borderRadius: '8px',
+                padding: '7px 16px',
+                fontSize: '0.75rem',
+                fontWeight: 'bold',
+                boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+                zIndex: 36,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px'
+              }}>
+                <span>{estadoCargaImagen.mensaje}</span>
+                <button
+                  onClick={() => setEstadoCargaImagen(null)}
+                  style={{ background: 'transparent', border: 'none', color: '#ffffff', cursor: 'pointer', padding: 0 }}
+                  title="Cerrar notificación"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            <svg
+              id="svg-boardview"
+              ref={svgRef}
+              width="100%"
+              height="100%"
+              style={{ display: 'block', backgroundColor: esModoVista ? '#090a0c' : '#0a0d16' }}
             >
-              <ChevronLeft size={16} /> Detalles de Selección
-            </button>
-          )}
-
-          {/* Asistente Inteligente de Reasignación si está en Placa Completa con fotos o componentes (solo en Modo Estudio) */}
-          {puedeEditarMapa && sectorPlaca === 'Placa Completa' && sectorActivoInfo.tieneDatos && !bannerReasignarCerrado && (
-            <div style={{
-              position: 'absolute',
-              top: '16px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              backgroundColor: 'rgba(17, 24, 39, 0.95)',
-              border: '1.5px solid #f59e0b',
-              borderRadius: '10px',
-              padding: '7px 14px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              boxShadow: '0 8px 25px rgba(245, 158, 11, 0.3)',
-              backdropFilter: 'blur(8px)',
-              zIndex: 34,
-              maxWidth: '92%'
-            }}>
-              <span style={{ fontSize: '0.76rem', color: '#fef3c7' }}>
-                💡 ¿Esta foto o área mapeada es de una sección específica (como Backlight)?
-              </span>
-              <button
-                type="button"
-                onClick={() => reasignarSector('Placa Completa', 'Backlight / Pantalla LCD')}
-                style={{
-                  padding: '4px 10px',
-                  backgroundColor: '#f59e0b',
-                  color: '#000',
-                  border: 'none',
-                  borderRadius: '5px',
-                  fontSize: '0.72rem',
-                  fontWeight: 'bold',
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap'
-                }}
-                title="Mover foto y componentes inmediatamente a 'Backlight / Pantalla LCD' sin perder nada"
-              >
-                💡 Reasignar a Backlight LCD
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSectorModalOrigen(sectorPlaca);
-                  setSectorDestinoInput('');
-                  setModalReasignarSector(true);
-                }}
-                style={{
-                  padding: '4px 8px',
-                  backgroundColor: '#374151',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '5px',
-                  fontSize: '0.72rem',
-                  fontWeight: 'bold',
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap'
-                }}
-                title="Elegir otra sección"
-              >
-                <Edit3 size={11} style={{ display: 'inline', marginRight: '3px' }} /> Otro sector...
-              </button>
-              <button
-                type="button"
-                onClick={() => setBannerReasignarCerrado(true)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#9ca3af',
-                  cursor: 'pointer',
-                  padding: '2px',
-                  display: 'flex',
-                  alignItems: 'center'
-                }}
-                title="Cerrar sugerencia"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          )}
-
-          {/* Banner de Orientación Flotante No Invasivo (Se oculta automáticamente al subir imagen o dibujar, o con la X) */}
-          {!bannerGuiaCerrado && componentesVisibles.length === 0 && activeImgPlacaUrl === IMAGEN_PREDETERMINADA && (
-            <div style={{
-              position: 'absolute',
-              bottom: '22px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              backgroundColor: 'rgba(17, 24, 39, 0.94)',
-              border: '1px solid #374151',
-              borderRadius: '12px',
-              padding: '10px 18px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '14px',
-              boxShadow: '0 12px 30px rgba(0,0,0,0.7)',
-              backdropFilter: 'blur(8px)',
-              zIndex: 30,
-              maxWidth: '90%'
-            }}>
-              <Map size={18} color="#00ffff" style={{ flexShrink: 0 }} />
-              <span style={{ fontSize: '0.78rem', color: '#e5e7eb' }}>
-                Mapeando <strong>Cara {caraPlaca} · Sector "{sectorPlaca}"</strong>. Sube una foto de esta área usando <strong>"Subir Foto"</strong> o usa <strong style={{ color: '#00ffff' }}>+ Dibujar SMD</strong> para trazar componentes.
-              </span>
-              <button
-                type="button"
-                onClick={() => { setTool('drawSMD'); setBannerGuiaCerrado(true); }}
-                style={{
-                  padding: '4px 10px',
-                  backgroundColor: '#3b82f6',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontSize: '0.72rem',
-                  fontWeight: 'bold',
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                + Dibujar SMD
-              </button>
-              <button
-                type="button"
-                onClick={() => setBannerGuiaCerrado(true)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#9ca3af',
-                  cursor: 'pointer',
-                  padding: '3px',
-                  display: 'flex',
-                  alignItems: 'center'
-                }}
-                title="Cerrar aviso"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          )}
-
-          {/* Banner Flotante HUD cuando la herramienta Dibujar SMD está activa */}
-          {tool === 'drawSMD' && (
-            <div style={{
-              position: 'absolute',
-              top: '16px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              backgroundColor: 'rgba(15, 23, 42, 0.96)',
-              border: '2px solid #f59e0b',
-              borderRadius: '10px',
-              padding: '8px 18px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              boxShadow: '0 8px 30px rgba(245, 158, 11, 0.45)',
-              backdropFilter: 'blur(8px)',
-              zIndex: 35,
-              animation: 'pulseGlow 2.5s infinite ease-in-out'
-            }}>
-              <span style={{ fontSize: '0.82rem', color: '#fbbf24', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                ✏️ DIBUJAR: {
-                  tipoDrawing === 'Bobina' ? '🌀 Bobina (L) — Serie (Sin GND)' :
-                    tipoDrawing === 'Diodo' ? '🔺 Diodo (D) — Serie (Ánodo/Cátodo)' :
-                      tipoDrawing === 'Resistencia' ? '🟣 Resistencia (R) — Serie' :
-                        tipoDrawing === 'Pin_FPC' ? '📍 Pin FPC (J) — 1 Solo Pin Rectangular' :
-                          tipoDrawing === 'Peine_FPC' ? `🔌 Peine FPC (${peineFpcPines} pines · ${peineFpcFilas} fila${peineFpcFilas > 1 ? 's' : ''})` :
-                            tipoDrawing === 'IC' ? 'IC (U) — Arrastra sobre el integrado' :
-                              tipoDrawing === 'Conector' ? 'Conector (J) — Arrastra sobre el conector' :
-                                tipoDrawing === 'TestPoint' ? 'Test Point (TP) — 1 Solo Pin Circular' :
-                                  tipoDrawing === 'Transistor' ? 'Transistor (Q) — 3 Pines (SOT-23 / 2E)' :
-                                    'Capacitor (C) — Filtro GND'
-                }
-              </span>
-              <span style={{ fontSize: '0.78rem', color: '#e2e8f0' }}>
-                {tipoDrawing === 'Peine_FPC' ? (
-                  drawingStep === 0 ? 'Arrastra un rectángulo cubriendo el conector FPC en la foto' : 'Suelta el mouse para generar todos los pines auto-numerados'
-                ) : (tipoDrawing === 'IC' || tipoDrawing === 'Conector' || tipoDrawing === 'Pin_FPC' || tipoDrawing === 'TestPoint') ? (
-                  drawingStep === 0 ? `Haz clic o arrastra sobre el ${tipoDrawing === 'IC' ? 'integrado' : (tipoDrawing === 'Conector' ? 'conector' : 'punto')}${dibujoContinuo ? ' (Ráfaga activa)' : ''}` : 'Suelta el mouse para fijar'
-                ) : (
-                  <>
-                    {drawingStep === 0 && '👉 Paso 1: Arrastra sobre el 1er Pad'}
-                    {drawingStep === 1 && '👉 Paso 1: Suelta para fijar tamaño'}
-                    {drawingStep === 2 && `👉 Paso 2: Clic en el 2do Pad (${isShiftDown ? '🔒 Eje bloqueado' : 'Shift alinea recto'})`}
-                  </>
-                )}
-              </span>
-              <button
-                type="button"
-                onClick={() => { setTool('select'); setDrawingStep(0); setPad1Temp(null); setPad2Temp(null); }}
-                style={{
-                  padding: '4px 10px',
-                  backgroundColor: '#374151',
-                  border: '1px solid #4b5563',
-                  color: '#f3f4f6',
-                  borderRadius: '6px',
-                  fontSize: '0.73rem',
-                  fontWeight: 'bold',
-                  cursor: 'pointer'
-                }}
-                title="Salir del modo dibujo y volver al puntero (o presiona ESC)"
-              >
-                ✕ Salir a Puntero (ESC)
-              </button>
-            </div>
-          )}
-
-          {/* Notificación flotante de estado de carga y optimización de imágenes */}
-          {estadoCargaImagen && (
-            <div style={{
-              position: 'absolute',
-              top: tool === 'drawSMD' ? '65px' : '16px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              backgroundColor: estadoCargaImagen.tipo === 'error' ? 'rgba(220, 38, 38, 0.95)' : (estadoCargaImagen.tipo === 'aviso' ? 'rgba(217, 119, 6, 0.95)' : 'rgba(16, 185, 129, 0.95)'),
-              color: '#ffffff',
-              border: '1px solid rgba(255, 255, 255, 0.25)',
-              borderRadius: '8px',
-              padding: '7px 16px',
-              fontSize: '0.75rem',
-              fontWeight: 'bold',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
-              zIndex: 36,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px'
-            }}>
-              <span>{estadoCargaImagen.mensaje}</span>
-              <button
-                onClick={() => setEstadoCargaImagen(null)}
-                style={{ background: 'transparent', border: 'none', color: '#ffffff', cursor: 'pointer', padding: 0 }}
-                title="Cerrar notificación"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
-          <svg
-            id="svg-boardview"
-            ref={svgRef}
-            width="100%"
-            height="100%"
-            style={{ display: 'block', backgroundColor: esModoVista ? '#090a0c' : '#0a0d16' }}
-          >
-            <defs>
-              <pattern id="gridPattern" width="30" height="30" patternUnits="userSpaceOnUse">
-                <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#1f2937" strokeWidth="0.5" />
-              </pattern>
-              <style>{`
+              <defs>
+                <pattern id="gridPattern" width="30" height="30" patternUnits="userSpaceOnUse">
+                  <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#1f2937" strokeWidth="0.5" />
+                </pattern>
+                <style>{`
                 @keyframes pulseDrawBtn {
                   0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
                   70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
@@ -7014,799 +7015,799 @@ export default function VisorMapeoPCB({
                   animation: pinGlowBreathing 1.6s ease-in-out infinite;
                 }
               `}</style>
-            </defs>
-            {(!esModoVista || mostrarGridConsulta) && (
-              <rect width="100%" height="100%" fill="url(#gridPattern)" opacity={esModoVista ? 0.25 : 1} />
-            )}
-
-            <g transform={`translate(${posicion.x}, ${posicion.y}) scale(${zoom})${esModoVista && espejoHorizontal ? ` translate(${placaSize.w}, 0) scale(-1, 1)` : ''}`}>
-
-              {/* CONTORNO VECTORIAL DE PLACA CAD (Cuando se carga .bvr / .brd / .cad / Demo) */}
-              {cadOutline.length > 2 && (
-                <polygon
-                  points={cadOutline.map(pt => `${pt.x},${pt.y}`).join(' ')}
-                  fill="#181b22"
-                  stroke="#a38452"
-                  strokeWidth="1.5"
-                  vectorEffect="non-scaling-stroke"
-                  style={{ pointerEvents: 'none' }}
-                />
+              </defs>
+              {(!esModoVista || mostrarGridConsulta) && (
+                <rect width="100%" height="100%" fill="url(#gridPattern)" opacity={esModoVista ? 0.25 : 1} />
               )}
 
-              {/* CAPA 1: IMAGEN DE PLACA (CARA A / CARA B) */}
-              {showPlaca && activeImgPlacaUrl && (
-                <g>
-                  <rect
-                    x="0"
-                    y="0"
-                    width={placaSize.w}
-                    height={placaSize.h}
-                    fill="none"
-                    stroke={caraPlaca === 'A' ? "#3b82f6" : "#8b5cf6"}
-                    strokeWidth="1"
-                    strokeDasharray="8, 6"
+              <g transform={`translate(${posicion.x}, ${posicion.y}) scale(${zoom})${esModoVista && espejoHorizontal ? ` translate(${placaSize.w}, 0) scale(-1, 1)` : ''}`}>
+
+                {/* CONTORNO VECTORIAL DE PLACA CAD (Cuando se carga .bvr / .brd / .cad / Demo) */}
+                {cadOutline.length > 2 && (
+                  <polygon
+                    points={cadOutline.map(pt => `${pt.x},${pt.y}`).join(' ')}
+                    fill="#181b22"
+                    stroke="#a38452"
+                    strokeWidth="1.5"
                     vectorEffect="non-scaling-stroke"
-                    opacity="0.4"
                     style={{ pointerEvents: 'none' }}
                   />
-                  <image
-                    href={activeImgPlacaUrl}
-                    x="0"
-                    y="0"
-                    width={placaSize.w}
-                    height={placaSize.h}
-                    opacity={placaOpacity}
-                    style={{ pointerEvents: 'none', userSelect: 'none' }}
-                  />
-                </g>
-              )}
+                )}
 
-              {/* CAPA 2: IMAGEN DE ESQUEMÁTICO */}
-              {showEsquema && imgEsquemaUrl && (
-                <g>
-                  <rect
-                    x="0"
-                    y="0"
-                    width={esquemaSize.w}
-                    height={esquemaSize.h}
-                    fill="none"
-                    stroke="#8b5cf6"
-                    strokeWidth="1"
-                    strokeDasharray="8, 6"
-                    vectorEffect="non-scaling-stroke"
-                    opacity="0.4"
-                    style={{ pointerEvents: 'none' }}
-                  />
-                  <image
-                    href={imgEsquemaUrl}
-                    x="0"
-                    y="0"
-                    width={esquemaSize.w}
-                    height={esquemaSize.h}
-                    opacity={esquemaOpacity}
-                    style={{ pointerEvents: 'none', userSelect: 'none' }}
-                  />
-                </g>
-              )}
-
-              {/* CAPA 3: HILOS VISUALES ESTILO BORNEO (PISTAS DEBAJO DE LOS PADS SMD) */}
-              <BoardviewRatsnest
-                componentesVisibles={componentesVisibles}
-                activeNetName={activeNetName}
-                modoHilos={modoHilos}
-                caraPlaca={caraPlaca}
-                rutasRedes={rutasRedes}
-                editable={puedeEditarMapa && tool === 'select' && !pinFpcActivoParaVincular}
-                capaRender="pistas"
-                modoConectarPistas={modoConectarPistas}
-                padOrigenConexion={padOrigenConexion}
-                reproduccionActiva={reproduccionActiva && !reproduccionActiva.enPuente ? reproduccionActiva : null}
-                getCanvasCoords={getCanvasCoords}
-                onActualizarRutaArista={actualizarRutaArista}
-                onEliminarArista={eliminarAristaRed}
-                onResetearNodosArista={resetearNodosAristaRed}
-                obtenerCategoriaInfo={obtenerCategoriaInfo}
-              />
-
-              {/* RENDERIZADO DE COMPONENTES SMD DE LA CARA ACTIVA */}
-              {componentesVisibles.map((comp) => {
-                const isSelected = selectedCompId === comp.id;
-
-                return (
-                  <g
-                    key={comp.id}
-                    onMouseDown={(e) => {
-                      if (modoConectarPistas) {
-                        e.stopPropagation();
-                        return;
-                      }
-                      if (tool === 'select') {
-                        e.stopPropagation();
-                        setSelectedCompId(comp.id);
-                        if (!esModoVista) setSidebarAbierto(true);
-                        if (puedeEditarMapa && !modoMedicionGuiada && !pinFpcActivoParaVincular) {
-                          setIsDraggingComp(true);
-                          setDragCompId(comp.id);
-                          const coords = getCanvasCoords(e);
-                          setDragOffset({ x: coords.x - comp.x, y: coords.y - comp.y });
-                        }
-                      } else if (tool === 'drawSMD' && drawingStep === 0) {
-                        e.stopPropagation();
-                        setTool('select');
-                        setSelectedCompId(comp.id);
-                        if (!esModoVista) setSidebarAbierto(true);
-                      }
-                    }}
-                  >
-                    {/* Encapsulado visual para IC (U) y Conector (J) */}
-                    {(comp.tipo === 'IC' || comp.tipo === 'Conector') && (
-                      <g style={{ pointerEvents: tool === 'select' ? 'move' : 'default' }}>
-                        <rect
-                          x={comp.x}
-                          y={comp.y}
-                          width={comp.w}
-                          height={comp.h}
-                          rx="2"
-                          fill={comp.tipo === 'IC' ? 'rgba(20, 23, 30, 0.72)' : 'rgba(24, 28, 36, 0.65)'}
-                          stroke={isSelected ? '#ef4444' : '#64748b'}
-                          strokeWidth={isSelected ? '1.6' : '1'}
-                          vectorEffect="non-scaling-stroke"
-                        />
-                        <text
-                          x={comp.x + comp.w / 2}
-                          y={comp.y + comp.h / 2 + 3}
-                          textAnchor="middle"
-                          fill="#e5e7eb"
-                          style={{
-                            fontFamily: "Consolas, 'JetBrains Mono', monospace",
-                            fontSize: `${Math.max(6, Math.min(14, Math.min(comp.w, comp.h) * 0.24))}px`,
-                            fontWeight: 'bold',
-                            pointerEvents: 'none',
-                            userSelect: 'none'
-                          }}
-                        >
-                          {comp.nombre}
-                        </text>
-                      </g>
-                    )}
-
-                    {/* Contorno perimetral opcional (Solo activo si el usuario marca "Bordes SMD") */}
-                    {showHitbox && (
-                      <rect
-                        x={comp.x}
-                        y={comp.y}
-                        width={comp.w}
-                        height={comp.h}
-                        fill={isSelected ? 'rgba(59, 130, 246, 0.05)' : 'transparent'}
-                        stroke={isSelected ? 'rgba(96, 165, 250, 0.6)' : 'rgba(255, 255, 255, 0.15)'}
-                        strokeWidth="1"
-                        vectorEffect="non-scaling-stroke"
-                        style={{ cursor: tool === 'select' ? 'move' : 'default' }}
-                      />
-                    )}
-
-                    {/* Destello dorado cuando la animación secuencial cruza este componente puente hacia otra red */}
-                    {reproduccionActiva?.enPuente && reproduccionActiva?.compPuenteId === comp.id && (
-                      <rect
-                        x={comp.x - 4}
-                        y={comp.y - 4}
-                        width={comp.w + 8}
-                        height={comp.h + 8}
-                        rx="4"
-                        fill="rgba(251, 191, 36, 0.3)"
-                        stroke="#fbbf24"
-                        strokeWidth="2.5"
-                        vectorEffect="non-scaling-stroke"
-                        style={{ pointerEvents: 'none' }}
-                      />
-                    )}
-
-                    {/* Indicador visual elegante durante arrastre activo de componente */}
-                    {isDraggingComp && dragCompId === comp.id && (
-                      <rect
-                        x={comp.x - 2}
-                        y={comp.y - 2}
-                        width={comp.w + 4}
-                        height={comp.h + 4}
-                        rx="3"
-                        fill="rgba(59, 130, 246, 0.12)"
-                        stroke="#3b82f6"
-                        strokeWidth="1.5"
-                        vectorEffect="non-scaling-stroke"
-                        style={{ pointerEvents: 'none' }}
-                      />
-                    )}
-
-                    {comp.pads.map((pad) => {
-                      const padX = comp.x + pad.x_rel;
-                      const padY = comp.y + pad.y_rel;
-                      const isPadSelected = selectedCompId === comp.id && selectedPadId === pad.id;
-                      const isNetMatch = activeNetName && pad.netName === activeNetName;
-                      const isHoveredFpcMatch = hoveredPinFpc && (
-                        (pad.fpcRef && String(pad.fpcRef.pinId) === String(hoveredPinFpc.id)) ||
-                        (esRedPropagable(pad.netName) && normalizarNetName(pad.netName) === normalizarNetName(hoveredPinFpc.nombre))
-                      );
-
-                      return (
-                        <g key={pad.id}>
-                          {/* ESTADO 1: MEDICIÓN ACTIVA CON AUTOHOLD (CARRERA LÁSER PERIMETRAL + RADAR) */}
-                          {isPadSelected && autoHoldActivo && (
-                            <g style={{ pointerEvents: 'none' }}>
-                              <rect
-                                className="laser-measuring-rect"
-                                x={padX - 4}
-                                y={padY - 4}
-                                width={pad.w + 8}
-                                height={pad.h + 8}
-                                rx="5"
-                                ry="5"
-                                fill="rgba(16, 185, 129, 0.12)"
-                                stroke={autoHoldValueRef.current ? "#f59e0b" : "#10b981"}
-                                strokeWidth="2.5"
-                                vectorEffect="non-scaling-stroke"
-                              />
-                              <circle
-                                className="laser-radar-pulse"
-                                cx={padX + pad.w / 2}
-                                cy={padY + pad.h / 2}
-                                fill="none"
-                                stroke={autoHoldValueRef.current ? "#f59e0b" : "#10b981"}
-                                vectorEffect="non-scaling-stroke"
-                              />
-                              <circle
-                                cx={padX + pad.w / 2}
-                                cy={padY + pad.h / 2}
-                                r="2.5"
-                                fill="#10b981"
-                                stroke="#ffffff"
-                                strokeWidth="1"
-                                vectorEffect="non-scaling-stroke"
-                              />
-                            </g>
-                          )}
-
-                          {/* ESTADO 2: SELECCIÓN SIMPLE PARA CONSULTA / INSPECCIÓN */}
-                          {isPadSelected && !autoHoldActivo && (
-                            esModoVista ? (
-                              <rect
-                                x={padX - 2.5}
-                                y={padY - 2.5}
-                                width={pad.w + 5}
-                                height={pad.h + 5}
-                                rx="3"
-                                ry="3"
-                                fill="none"
-                                stroke="#ffffff"
-                                strokeWidth="1.8"
-                                vectorEffect="non-scaling-stroke"
-                                style={{ pointerEvents: 'none' }}
-                              />
-                            ) : (
-                              <g style={{ pointerEvents: 'none' }}>
-                                {/* Halo radar dinámico expansivo que irradia desde el exterior del pin */}
-                                <circle
-                                  className="pin-radar-pulse"
-                                  cx={padX + pad.w / 2}
-                                  cy={padY + pad.h / 2}
-                                  fill="none"
-                                  stroke="#00ffff"
-                                  vectorEffect="non-scaling-stroke"
-                                />
-                                {/* Marco con respiración luminosa cian (Neon Glow) EXTERIOR, sin alterar el interior del pin */}
-                                <rect
-                                  className="pin-selected-glow-rect"
-                                  x={padX - 3}
-                                  y={padY - 3}
-                                  width={pad.w + 6}
-                                  height={pad.h + 6}
-                                  rx="4"
-                                  ry="4"
-                                  fill="none"
-                                  stroke="#00ffff"
-                                  strokeWidth="2"
-                                  vectorEffect="non-scaling-stroke"
-                                />
-                              </g>
-                            )
-                          )}
-
-                          {/* ESTADO 3: COINCIDENCIA DE LÍNEA / MISMO NET EN LA PLACA */}
-                          {isNetMatch && !isPadSelected && (
-                            esModoVista ? (
-                              <rect
-                                x={padX - 1.5}
-                                y={padY - 1.5}
-                                width={pad.w + 3}
-                                height={pad.h + 3}
-                                rx="2.5"
-                                ry="2.5"
-                                fill="rgba(239, 68, 68, 0.16)"
-                                stroke="#ef4444"
-                                strokeWidth="1.4"
-                                vectorEffect="non-scaling-stroke"
-                                style={{ pointerEvents: 'none' }}
-                              />
-                            ) : (
-                              <rect
-                                x={padX - 2}
-                                y={padY - 2}
-                                width={pad.w + 4}
-                                height={pad.h + 4}
-                                rx="3"
-                                ry="3"
-                                fill="rgba(0, 255, 255, 0.08)"
-                                stroke="#00e5ff"
-                                strokeWidth="1.5"
-                                vectorEffect="non-scaling-stroke"
-                                style={{ pointerEvents: 'none', filter: 'drop-shadow(0 0 3px rgba(0,255,255,0.4))' }}
-                              />
-                            )
-                          )}
-
-                          {/* RESALTADO TEMPORAL AL PASAR MOUSE SOBRE PIN FPC EN LA BANDEJA */}
-                          {isHoveredFpcMatch && (
-                            <rect
-                              x={padX - 3}
-                              y={padY - 3}
-                              width={pad.w + 6}
-                              height={pad.h + 6}
-                              rx="4"
-                              ry="4"
-                              fill="none"
-                              stroke="#f59e0b"
-                              strokeWidth="2.5"
-                              strokeDasharray="4 2"
-                              vectorEffect="non-scaling-stroke"
-                              style={{ pointerEvents: 'none', filter: 'drop-shadow(0 0 5px #f59e0b)' }}
-                            />
-                          )}
-
-                          {/* Cuerpo metálico del pad con su color base/salud y borde blanco activo */}
-                          <rect
-                            x={padX}
-                            y={padY}
-                            width={pad.w}
-                            height={pad.h}
-                            rx={(pad.forma === 'circle' || comp.tipo === 'TestPoint') ? Math.min(pad.w, pad.h) / 2 : 2}
-                            ry={(pad.forma === 'circle' || comp.tipo === 'TestPoint') ? Math.min(pad.w, pad.h) / 2 : 2}
-                            fill={obtenerColorDePad(pad, comp.id)}
-                            stroke={isPadSelected ? '#ffffff' : (isNetMatch ? (esModoVista ? '#ef4444' : '#00ffff') : (isHoveredFpcMatch ? '#f59e0b' : '#000000'))}
-                            strokeWidth={isPadSelected ? '2' : (isNetMatch ? '1.5' : '1')}
-                            vectorEffect="non-scaling-stroke"
-                            style={{ cursor: (pinFpcActivoParaVincular || modoConectarPistas) ? 'crosshair' : 'pointer', transition: 'fill 0.2s' }}
-                            onMouseDown={(e) => {
-                              e.stopPropagation();
-                            }}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (modoConectarPistas) {
-                                manejarClicPadEnModoConectar(comp, pad);
-                                return;
-                              }
-                              if (pinFpcActivoParaVincular) {
-                                estamparPinFpcEnPad(comp, pad);
-                                return;
-                              }
-                              if (tool === 'select') {
-                                setSelectedCompId(comp.id);
-                                setSelectedPadId(pad.id);
-                                if (!esModoVista) setSidebarAbierto(true);
-                              } else if (tool === 'drawSMD' && drawingStep === 0) {
-                                setTool('select');
-                                setSelectedCompId(comp.id);
-                                setSelectedPadId(pad.id);
-                                if (!esModoVista) setSidebarAbierto(true);
-                              }
-                            }}
-                            onMouseEnter={(e) => actualizarCoordenadasHover(e, comp, pad)}
-                            onMouseMove={(e) => actualizarCoordenadasHover(e, comp, pad)}
-                            onMouseLeave={() => setHoveredComp(null)}
-                          />
-
-                          {/* Número o identificador de pin legible dentro del pad */}
-                          <text
-                            x={padX + pad.w / 2}
-                            y={padY + pad.h / 2 + Math.min(pad.h * 0.35, 3.5)}
-                            textAnchor="middle"
-                            fill={pad.tipo === 'GND' ? '#d1d5db' : (isPadSelected ? '#ffffff' : '#111827')}
-                            style={{
-                              fontFamily: 'Consolas, monospace',
-                              fontSize: `${Math.max(3.5, Math.min(8, Math.min(pad.w, pad.h) * 0.62))}px`,
-                              fontWeight: 'bold',
-                              pointerEvents: 'none',
-                              userSelect: 'none'
-                            }}
-                          >
-                            {pad.id}
-                          </text>
-
-                          {/* Valor de referencia sobre el pad cuando Valores está activo en Consulta */}
-                          {esModoVista && mostrarValoresPads && zoom >= 1.4 && pad.tipo !== 'GND' && pad.netName !== 'GND' && (() => {
-                            const vRef = extraerValorPad(pad, activeScale, 'sano');
-                            if (!vRef || vRef === '---') return null;
-                            return (
-                              <text
-                                x={padX + pad.w / 2}
-                                y={padY + pad.h + 5.5}
-                                textAnchor="middle"
-                                fill="#34d399"
-                                style={{
-                                  fontFamily: "Consolas, 'JetBrains Mono', monospace",
-                                  fontSize: '4.5px',
-                                  fontWeight: 'bold',
-                                  pointerEvents: 'none',
-                                  userSelect: 'none'
-                                }}
-                              >
-                                {vRef}
-                              </text>
-                            );
-                          })()}
-                        </g>
-                      );
-                    })}
-
-                    {renderTextosInteligentes(comp)}
-
-                    {/* Tirador de Clonación en Matriz (cuando Matriz está activa y en Modo Mapeo) */}
-                    {isSelected && matrizActiva && puedeEditarMapa && (
-                      <circle
-                        className="interactive-handle"
-                        cx={comp.x + comp.w}
-                        cy={comp.y + comp.h / 2}
-                        r="6"
-                        fill="#00ffff"
-                        stroke="#ffffff"
-                        strokeWidth="1.5"
-                        vectorEffect="non-scaling-stroke"
-                        style={{ cursor: 'ew-resize' }}
-                        title="Arrastrar para clonar en matriz (Presiona Ctrl para espaciado diagonal uniforme)"
-                        onMouseDown={(e) => {
-                          e.stopPropagation();
-                          setIsMatrixDragging(true);
-                          setMatrixStartPos(getCanvasCoords(e));
-                          setMatrixClonesPreview([]);
-                        }}
-                      />
-                    )}
-
-                    {/* Tirador de Redimensionamiento Interactivo de Componente / Matriz (Esquina inferior derecha) */}
-                    {isSelected && puedeEditarMapa && (
-                      <rect
-                        className="interactive-handle comp-resize-handle"
-                        x={comp.x + comp.w - 5}
-                        y={comp.y + comp.h - 5}
-                        width="10"
-                        height="10"
-                        rx="2"
-                        fill="#38bdf8"
-                        stroke="#ffffff"
-                        strokeWidth="1.5"
-                        vectorEffect="non-scaling-stroke"
-                        style={{ cursor: 'nwse-resize' }}
-                        title="Arrastrar para redimensionar (Mantén presionado Ctrl para escalar de forma proporcional uniforme)"
-                        onMouseDown={(e) => {
-                          e.stopPropagation();
-                          setIsResizingComp(true);
-                          setResizeCompId(comp.id);
-                          setResizeStartCoords(getCanvasCoords(e));
-                          setResizeInitialComp({
-                            x: comp.x,
-                            y: comp.y,
-                            w: comp.w,
-                            h: comp.h,
-                            pads: comp.pads.map(p => ({ ...p }))
-                          });
-                        }}
-                      />
-                    )}
+                {/* CAPA 1: IMAGEN DE PLACA (CARA A / CARA B) */}
+                {showPlaca && activeImgPlacaUrl && (
+                  <g>
+                    <rect
+                      x="0"
+                      y="0"
+                      width={placaSize.w}
+                      height={placaSize.h}
+                      fill="none"
+                      stroke={caraPlaca === 'A' ? "#3b82f6" : "#8b5cf6"}
+                      strokeWidth="1"
+                      strokeDasharray="8, 6"
+                      vectorEffect="non-scaling-stroke"
+                      opacity="0.4"
+                      style={{ pointerEvents: 'none' }}
+                    />
+                    <image
+                      href={activeImgPlacaUrl}
+                      x="0"
+                      y="0"
+                      width={placaSize.w}
+                      height={placaSize.h}
+                      opacity={placaOpacity}
+                      style={{ pointerEvents: 'none', userSelect: 'none' }}
+                    />
                   </g>
-                );
-              })}
+                )}
 
-              {/* CAPA SUPERIOR DE CONTROLES DE DESLIZAMIENTO DE SEGMENTOS (ENCIMA DE LOS SMD PARA NO ARRASTRAR COMPONENTES POR ERROR) */}
-              {puedeEditarMapa && tool === 'select' && !pinFpcActivoParaVincular && activeNetName && (
+                {/* CAPA 2: IMAGEN DE ESQUEMÁTICO */}
+                {showEsquema && imgEsquemaUrl && (
+                  <g>
+                    <rect
+                      x="0"
+                      y="0"
+                      width={esquemaSize.w}
+                      height={esquemaSize.h}
+                      fill="none"
+                      stroke="#8b5cf6"
+                      strokeWidth="1"
+                      strokeDasharray="8, 6"
+                      vectorEffect="non-scaling-stroke"
+                      opacity="0.4"
+                      style={{ pointerEvents: 'none' }}
+                    />
+                    <image
+                      href={imgEsquemaUrl}
+                      x="0"
+                      y="0"
+                      width={esquemaSize.w}
+                      height={esquemaSize.h}
+                      opacity={esquemaOpacity}
+                      style={{ pointerEvents: 'none', userSelect: 'none' }}
+                    />
+                  </g>
+                )}
+
+                {/* CAPA 3: HILOS VISUALES ESTILO BORNEO (PISTAS DEBAJO DE LOS PADS SMD) */}
                 <BoardviewRatsnest
                   componentesVisibles={componentesVisibles}
                   activeNetName={activeNetName}
                   modoHilos={modoHilos}
                   caraPlaca={caraPlaca}
                   rutasRedes={rutasRedes}
-                  editable={true}
-                  capaRender="controles"
+                  editable={puedeEditarMapa && tool === 'select' && !pinFpcActivoParaVincular}
+                  capaRender="pistas"
                   modoConectarPistas={modoConectarPistas}
                   padOrigenConexion={padOrigenConexion}
+                  reproduccionActiva={reproduccionActiva && !reproduccionActiva.enPuente ? reproduccionActiva : null}
                   getCanvasCoords={getCanvasCoords}
                   onActualizarRutaArista={actualizarRutaArista}
                   onEliminarArista={eliminarAristaRed}
                   onResetearNodosArista={resetearNodosAristaRed}
                   obtenerCategoriaInfo={obtenerCategoriaInfo}
                 />
-              )}
 
-              {/* CLONES TEMPORALES DE MATRIZ */}
-              {isMatrixDragging && matrixClonesPreview.map((clone) => (
-                <g key={clone.id} opacity="0.5" style={{ pointerEvents: 'none' }}>
-                  <rect
-                    x={clone.x}
-                    y={clone.y}
-                    width={clone.w}
-                    height={clone.h}
-                    fill="transparent"
-                    stroke="#00ffff"
-                    strokeWidth="1"
-                    strokeDasharray="4, 4"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  {clone.pads.map((pad) => (
-                    <rect
-                      key={pad.id}
-                      x={clone.x + pad.x_rel}
-                      y={clone.y + pad.y_rel}
-                      width={pad.w}
-                      height={pad.h}
-                      rx="2"
-                      ry="2"
-                      fill={pad.tipo === 'GND' ? '#4b5563' : '#d4af37'}
-                      stroke="#000"
-                      strokeWidth="0.5"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  ))}
-                  <text
-                    x={clone.x + clone.w / 2}
-                    y={clone.y + clone.h / 2 + 3}
-                    textAnchor="middle"
-                    style={{ fontFamily: 'Consolas, monospace', fontSize: '9px', fill: '#00ffff' }}
-                  >
-                    {clone.nombre}
-                  </text>
-                </g>
-              ))}
+                {/* RENDERIZADO DE COMPONENTES SMD DE LA CARA ACTIVA */}
+                {componentesVisibles.map((comp) => {
+                  const isSelected = selectedCompId === comp.id;
 
-              {/* DIBUJO TEMPORAL */}
-              {tool === 'drawSMD' && (
-                <g style={{ pointerEvents: 'none' }}>
-                  {pad1Temp && (
-                    <rect
-                      x={pad1Temp.x}
-                      y={pad1Temp.y}
-                      width={pad1Temp.w}
-                      height={pad1Temp.h}
-                      rx={tipoDrawing === 'TestPoint' ? Math.min(pad1Temp.w, pad1Temp.h) / 2 : 2}
-                      ry={tipoDrawing === 'TestPoint' ? Math.min(pad1Temp.w, pad1Temp.h) / 2 : 2}
-                      fill="rgba(212, 175, 55, 0.4)"
-                      stroke="#d4af37"
-                      strokeWidth="1.5"
-                      strokeDasharray="2, 2"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  )}
-
-                  {pad1Temp && pad2Temp && (() => {
-                    const p1x = pad1Temp.x + pad1Temp.w / 2;
-                    const p1y = pad1Temp.y + pad1Temp.h / 2;
-                    const p2x = pad2Temp.x + pad2Temp.w / 2;
-                    const p2y = pad2Temp.y + pad2Temp.h / 2;
-                    const midX = (p1x + p2x) / 2;
-                    const midY = (p1y + p2y) / 2;
-                    const dist = Math.round(Math.hypot(p2x - p1x, p2y - p1y));
-
-                    return (
-                      <g>
-                        {/* Línea guía temporal de medición entre pines (desaparece al confirmar) */}
-                        <line
-                          x1={p1x}
-                          y1={p1y}
-                          x2={p2x}
-                          y2={p2y}
-                          stroke={pad2Temp.lockedAxis ? '#00ffff' : '#f59e0b'}
-                          strokeWidth="1.5"
-                          strokeDasharray="3, 3"
-                          vectorEffect="non-scaling-stroke"
-                        />
-                        {/* Indicador numérico de distancia y eje en tiempo real */}
-                        <g transform={`translate(${midX}, ${midY - 12})`}>
+                  return (
+                    <g
+                      key={comp.id}
+                      onMouseDown={(e) => {
+                        if (modoConectarPistas) {
+                          e.stopPropagation();
+                          return;
+                        }
+                        if (tool === 'select') {
+                          e.stopPropagation();
+                          setSelectedCompId(comp.id);
+                          if (!esModoVista) setSidebarAbierto(true);
+                          if (puedeEditarMapa && !modoMedicionGuiada && !pinFpcActivoParaVincular) {
+                            setIsDraggingComp(true);
+                            setDragCompId(comp.id);
+                            const coords = getCanvasCoords(e);
+                            setDragOffset({ x: coords.x - comp.x, y: coords.y - comp.y });
+                          }
+                        } else if (tool === 'drawSMD' && drawingStep === 0) {
+                          e.stopPropagation();
+                          setTool('select');
+                          setSelectedCompId(comp.id);
+                          if (!esModoVista) setSidebarAbierto(true);
+                        }
+                      }}
+                    >
+                      {/* Encapsulado visual para IC (U) y Conector (J) */}
+                      {(comp.tipo === 'IC' || comp.tipo === 'Conector') && (
+                        <g style={{ pointerEvents: tool === 'select' ? 'move' : 'default' }}>
                           <rect
-                            x="-36"
-                            y="-9"
-                            width="72"
-                            height="16"
-                            rx="4"
-                            fill="#111827"
-                            stroke={pad2Temp.lockedAxis ? '#00ffff' : '#f59e0b'}
-                            strokeWidth="1"
-                            opacity="0.92"
+                            x={comp.x}
+                            y={comp.y}
+                            width={comp.w}
+                            height={comp.h}
+                            rx="2"
+                            fill={comp.tipo === 'IC' ? 'rgba(20, 23, 30, 0.72)' : 'rgba(24, 28, 36, 0.65)'}
+                            stroke={isSelected ? '#ef4444' : '#64748b'}
+                            strokeWidth={isSelected ? '1.6' : '1'}
+                            vectorEffect="non-scaling-stroke"
                           />
                           <text
-                            x="0"
-                            y="2.5"
+                            x={comp.x + comp.w / 2}
+                            y={comp.y + comp.h / 2 + 3}
                             textAnchor="middle"
-                            fill="#ffffff"
-                            style={{ fontSize: '9px', fontFamily: 'Consolas, monospace', fontWeight: 'bold' }}
+                            fill="#e5e7eb"
+                            style={{
+                              fontFamily: "Consolas, 'JetBrains Mono', monospace",
+                              fontSize: `${Math.max(6, Math.min(14, Math.min(comp.w, comp.h) * 0.24))}px`,
+                              fontWeight: 'bold',
+                              pointerEvents: 'none',
+                              userSelect: 'none'
+                            }}
                           >
-                            ↔ {dist}px {pad2Temp.lockedAxis ? `(${pad2Temp.lockedAxis === 'H' ? 'Horiz' : 'Vert'})` : ''}
+                            {comp.nombre}
                           </text>
                         </g>
-                      </g>
-                    );
-                  })()}
+                      )}
 
-                  {pad2Temp && (
-                    <rect
-                      x={pad2Temp.x}
-                      y={pad2Temp.y}
-                      width={pad2Temp.w}
-                      height={pad2Temp.h}
-                      fill="rgba(212, 175, 55, 0.4)"
-                      stroke={pad2Temp.lockedAxis ? '#00ffff' : '#d4af37'}
-                      strokeWidth="1.5"
-                      strokeDasharray="2, 2"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  )}
+                      {/* Contorno perimetral opcional (Solo activo si el usuario marca "Bordes SMD") */}
+                      {showHitbox && (
+                        <rect
+                          x={comp.x}
+                          y={comp.y}
+                          width={comp.w}
+                          height={comp.h}
+                          fill={isSelected ? 'rgba(59, 130, 246, 0.05)' : 'transparent'}
+                          stroke={isSelected ? 'rgba(96, 165, 250, 0.6)' : 'rgba(255, 255, 255, 0.15)'}
+                          strokeWidth="1"
+                          vectorEffect="non-scaling-stroke"
+                          style={{ cursor: tool === 'select' ? 'move' : 'default' }}
+                        />
+                      )}
 
-                  {pad1Temp && pad2Temp && (
+                      {/* Destello dorado cuando la animación secuencial cruza este componente puente hacia otra red */}
+                      {reproduccionActiva?.enPuente && reproduccionActiva?.compPuenteId === comp.id && (
+                        <rect
+                          x={comp.x - 4}
+                          y={comp.y - 4}
+                          width={comp.w + 8}
+                          height={comp.h + 8}
+                          rx="4"
+                          fill="rgba(251, 191, 36, 0.3)"
+                          stroke="#fbbf24"
+                          strokeWidth="2.5"
+                          vectorEffect="non-scaling-stroke"
+                          style={{ pointerEvents: 'none' }}
+                        />
+                      )}
+
+                      {/* Indicador visual elegante durante arrastre activo de componente */}
+                      {isDraggingComp && dragCompId === comp.id && (
+                        <rect
+                          x={comp.x - 2}
+                          y={comp.y - 2}
+                          width={comp.w + 4}
+                          height={comp.h + 4}
+                          rx="3"
+                          fill="rgba(59, 130, 246, 0.12)"
+                          stroke="#3b82f6"
+                          strokeWidth="1.5"
+                          vectorEffect="non-scaling-stroke"
+                          style={{ pointerEvents: 'none' }}
+                        />
+                      )}
+
+                      {comp.pads.map((pad) => {
+                        const padX = comp.x + pad.x_rel;
+                        const padY = comp.y + pad.y_rel;
+                        const isPadSelected = selectedCompId === comp.id && selectedPadId === pad.id;
+                        const isNetMatch = activeNetName && pad.netName === activeNetName;
+                        const isHoveredFpcMatch = hoveredPinFpc && (
+                          (pad.fpcRef && String(pad.fpcRef.pinId) === String(hoveredPinFpc.id)) ||
+                          (esRedPropagable(pad.netName) && normalizarNetName(pad.netName) === normalizarNetName(hoveredPinFpc.nombre))
+                        );
+
+                        return (
+                          <g key={pad.id}>
+                            {/* ESTADO 1: MEDICIÓN ACTIVA CON AUTOHOLD (CARRERA LÁSER PERIMETRAL + RADAR) */}
+                            {isPadSelected && autoHoldActivo && (
+                              <g style={{ pointerEvents: 'none' }}>
+                                <rect
+                                  className="laser-measuring-rect"
+                                  x={padX - 4}
+                                  y={padY - 4}
+                                  width={pad.w + 8}
+                                  height={pad.h + 8}
+                                  rx="5"
+                                  ry="5"
+                                  fill="rgba(16, 185, 129, 0.12)"
+                                  stroke={autoHoldValueRef.current ? "#f59e0b" : "#10b981"}
+                                  strokeWidth="2.5"
+                                  vectorEffect="non-scaling-stroke"
+                                />
+                                <circle
+                                  className="laser-radar-pulse"
+                                  cx={padX + pad.w / 2}
+                                  cy={padY + pad.h / 2}
+                                  fill="none"
+                                  stroke={autoHoldValueRef.current ? "#f59e0b" : "#10b981"}
+                                  vectorEffect="non-scaling-stroke"
+                                />
+                                <circle
+                                  cx={padX + pad.w / 2}
+                                  cy={padY + pad.h / 2}
+                                  r="2.5"
+                                  fill="#10b981"
+                                  stroke="#ffffff"
+                                  strokeWidth="1"
+                                  vectorEffect="non-scaling-stroke"
+                                />
+                              </g>
+                            )}
+
+                            {/* ESTADO 2: SELECCIÓN SIMPLE PARA CONSULTA / INSPECCIÓN */}
+                            {isPadSelected && !autoHoldActivo && (
+                              esModoVista ? (
+                                <rect
+                                  x={padX - 2.5}
+                                  y={padY - 2.5}
+                                  width={pad.w + 5}
+                                  height={pad.h + 5}
+                                  rx="3"
+                                  ry="3"
+                                  fill="none"
+                                  stroke="#ffffff"
+                                  strokeWidth="1.8"
+                                  vectorEffect="non-scaling-stroke"
+                                  style={{ pointerEvents: 'none' }}
+                                />
+                              ) : (
+                                <g style={{ pointerEvents: 'none' }}>
+                                  {/* Halo radar dinámico expansivo que irradia desde el exterior del pin */}
+                                  <circle
+                                    className="pin-radar-pulse"
+                                    cx={padX + pad.w / 2}
+                                    cy={padY + pad.h / 2}
+                                    fill="none"
+                                    stroke="#00ffff"
+                                    vectorEffect="non-scaling-stroke"
+                                  />
+                                  {/* Marco con respiración luminosa cian (Neon Glow) EXTERIOR, sin alterar el interior del pin */}
+                                  <rect
+                                    className="pin-selected-glow-rect"
+                                    x={padX - 3}
+                                    y={padY - 3}
+                                    width={pad.w + 6}
+                                    height={pad.h + 6}
+                                    rx="4"
+                                    ry="4"
+                                    fill="none"
+                                    stroke="#00ffff"
+                                    strokeWidth="2"
+                                    vectorEffect="non-scaling-stroke"
+                                  />
+                                </g>
+                              )
+                            )}
+
+                            {/* ESTADO 3: COINCIDENCIA DE LÍNEA / MISMO NET EN LA PLACA */}
+                            {isNetMatch && !isPadSelected && (
+                              esModoVista ? (
+                                <rect
+                                  x={padX - 1.5}
+                                  y={padY - 1.5}
+                                  width={pad.w + 3}
+                                  height={pad.h + 3}
+                                  rx="2.5"
+                                  ry="2.5"
+                                  fill="rgba(239, 68, 68, 0.16)"
+                                  stroke="#ef4444"
+                                  strokeWidth="1.4"
+                                  vectorEffect="non-scaling-stroke"
+                                  style={{ pointerEvents: 'none' }}
+                                />
+                              ) : (
+                                <rect
+                                  x={padX - 2}
+                                  y={padY - 2}
+                                  width={pad.w + 4}
+                                  height={pad.h + 4}
+                                  rx="3"
+                                  ry="3"
+                                  fill="rgba(0, 255, 255, 0.08)"
+                                  stroke="#00e5ff"
+                                  strokeWidth="1.5"
+                                  vectorEffect="non-scaling-stroke"
+                                  style={{ pointerEvents: 'none', filter: 'drop-shadow(0 0 3px rgba(0,255,255,0.4))' }}
+                                />
+                              )
+                            )}
+
+                            {/* RESALTADO TEMPORAL AL PASAR MOUSE SOBRE PIN FPC EN LA BANDEJA */}
+                            {isHoveredFpcMatch && (
+                              <rect
+                                x={padX - 3}
+                                y={padY - 3}
+                                width={pad.w + 6}
+                                height={pad.h + 6}
+                                rx="4"
+                                ry="4"
+                                fill="none"
+                                stroke="#f59e0b"
+                                strokeWidth="2.5"
+                                strokeDasharray="4 2"
+                                vectorEffect="non-scaling-stroke"
+                                style={{ pointerEvents: 'none', filter: 'drop-shadow(0 0 5px #f59e0b)' }}
+                              />
+                            )}
+
+                            {/* Cuerpo metálico del pad con su color base/salud y borde blanco activo */}
+                            <rect
+                              x={padX}
+                              y={padY}
+                              width={pad.w}
+                              height={pad.h}
+                              rx={(pad.forma === 'circle' || comp.tipo === 'TestPoint') ? Math.min(pad.w, pad.h) / 2 : 2}
+                              ry={(pad.forma === 'circle' || comp.tipo === 'TestPoint') ? Math.min(pad.w, pad.h) / 2 : 2}
+                              fill={obtenerColorDePad(pad, comp.id)}
+                              stroke={isPadSelected ? '#ffffff' : (isNetMatch ? (esModoVista ? '#ef4444' : '#00ffff') : (isHoveredFpcMatch ? '#f59e0b' : '#000000'))}
+                              strokeWidth={isPadSelected ? '2' : (isNetMatch ? '1.5' : '1')}
+                              vectorEffect="non-scaling-stroke"
+                              style={{ cursor: (pinFpcActivoParaVincular || modoConectarPistas) ? 'crosshair' : 'pointer', transition: 'fill 0.2s' }}
+                              onMouseDown={(e) => {
+                                e.stopPropagation();
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (modoConectarPistas) {
+                                  manejarClicPadEnModoConectar(comp, pad);
+                                  return;
+                                }
+                                if (pinFpcActivoParaVincular) {
+                                  estamparPinFpcEnPad(comp, pad);
+                                  return;
+                                }
+                                if (tool === 'select') {
+                                  setSelectedCompId(comp.id);
+                                  setSelectedPadId(pad.id);
+                                  if (!esModoVista) setSidebarAbierto(true);
+                                } else if (tool === 'drawSMD' && drawingStep === 0) {
+                                  setTool('select');
+                                  setSelectedCompId(comp.id);
+                                  setSelectedPadId(pad.id);
+                                  if (!esModoVista) setSidebarAbierto(true);
+                                }
+                              }}
+                              onMouseEnter={(e) => actualizarCoordenadasHover(e, comp, pad)}
+                              onMouseMove={(e) => actualizarCoordenadasHover(e, comp, pad)}
+                              onMouseLeave={() => setHoveredComp(null)}
+                            />
+
+                            {/* Número o identificador de pin legible dentro del pad */}
+                            <text
+                              x={padX + pad.w / 2}
+                              y={padY + pad.h / 2 + Math.min(pad.h * 0.35, 3.5)}
+                              textAnchor="middle"
+                              fill={pad.tipo === 'GND' ? '#d1d5db' : (isPadSelected ? '#ffffff' : '#111827')}
+                              style={{
+                                fontFamily: 'Consolas, monospace',
+                                fontSize: `${Math.max(3.5, Math.min(8, Math.min(pad.w, pad.h) * 0.62))}px`,
+                                fontWeight: 'bold',
+                                pointerEvents: 'none',
+                                userSelect: 'none'
+                              }}
+                            >
+                              {pad.id}
+                            </text>
+
+                            {/* Valor de referencia sobre el pad cuando Valores está activo en Consulta */}
+                            {esModoVista && mostrarValoresPads && zoom >= 1.4 && pad.tipo !== 'GND' && pad.netName !== 'GND' && (() => {
+                              const vRef = extraerValorPad(pad, activeScale, 'sano');
+                              if (!vRef || vRef === '---') return null;
+                              return (
+                                <text
+                                  x={padX + pad.w / 2}
+                                  y={padY + pad.h + 5.5}
+                                  textAnchor="middle"
+                                  fill="#34d399"
+                                  style={{
+                                    fontFamily: "Consolas, 'JetBrains Mono', monospace",
+                                    fontSize: '4.5px',
+                                    fontWeight: 'bold',
+                                    pointerEvents: 'none',
+                                    userSelect: 'none'
+                                  }}
+                                >
+                                  {vRef}
+                                </text>
+                              );
+                            })()}
+                          </g>
+                        );
+                      })}
+
+                      {renderTextosInteligentes(comp)}
+
+                      {/* Tirador de Clonación en Matriz (cuando Matriz está activa y en Modo Mapeo) */}
+                      {isSelected && matrizActiva && puedeEditarMapa && (
+                        <circle
+                          className="interactive-handle"
+                          cx={comp.x + comp.w}
+                          cy={comp.y + comp.h / 2}
+                          r="6"
+                          fill="#00ffff"
+                          stroke="#ffffff"
+                          strokeWidth="1.5"
+                          vectorEffect="non-scaling-stroke"
+                          style={{ cursor: 'ew-resize' }}
+                          title="Arrastrar para clonar en matriz (Presiona Ctrl para espaciado diagonal uniforme)"
+                          onMouseDown={(e) => {
+                            e.stopPropagation();
+                            setIsMatrixDragging(true);
+                            setMatrixStartPos(getCanvasCoords(e));
+                            setMatrixClonesPreview([]);
+                          }}
+                        />
+                      )}
+
+                      {/* Tirador de Redimensionamiento Interactivo de Componente / Matriz (Esquina inferior derecha) */}
+                      {isSelected && puedeEditarMapa && (
+                        <rect
+                          className="interactive-handle comp-resize-handle"
+                          x={comp.x + comp.w - 5}
+                          y={comp.y + comp.h - 5}
+                          width="10"
+                          height="10"
+                          rx="2"
+                          fill="#38bdf8"
+                          stroke="#ffffff"
+                          strokeWidth="1.5"
+                          vectorEffect="non-scaling-stroke"
+                          style={{ cursor: 'nwse-resize' }}
+                          title="Arrastrar para redimensionar (Mantén presionado Ctrl para escalar de forma proporcional uniforme)"
+                          onMouseDown={(e) => {
+                            e.stopPropagation();
+                            setIsResizingComp(true);
+                            setResizeCompId(comp.id);
+                            setResizeStartCoords(getCanvasCoords(e));
+                            setResizeInitialComp({
+                              x: comp.x,
+                              y: comp.y,
+                              w: comp.w,
+                              h: comp.h,
+                              pads: comp.pads.map(p => ({ ...p }))
+                            });
+                          }}
+                        />
+                      )}
+                    </g>
+                  );
+                })}
+
+                {/* CAPA SUPERIOR DE CONTROLES DE DESLIZAMIENTO DE SEGMENTOS (ENCIMA DE LOS SMD PARA NO ARRASTRAR COMPONENTES POR ERROR) */}
+                {puedeEditarMapa && tool === 'select' && !pinFpcActivoParaVincular && activeNetName && (
+                  <BoardviewRatsnest
+                    componentesVisibles={componentesVisibles}
+                    activeNetName={activeNetName}
+                    modoHilos={modoHilos}
+                    caraPlaca={caraPlaca}
+                    rutasRedes={rutasRedes}
+                    editable={true}
+                    capaRender="controles"
+                    modoConectarPistas={modoConectarPistas}
+                    padOrigenConexion={padOrigenConexion}
+                    getCanvasCoords={getCanvasCoords}
+                    onActualizarRutaArista={actualizarRutaArista}
+                    onEliminarArista={eliminarAristaRed}
+                    onResetearNodosArista={resetearNodosAristaRed}
+                    obtenerCategoriaInfo={obtenerCategoriaInfo}
+                  />
+                )}
+
+                {/* CLONES TEMPORALES DE MATRIZ */}
+                {isMatrixDragging && matrixClonesPreview.map((clone) => (
+                  <g key={clone.id} opacity="0.5" style={{ pointerEvents: 'none' }}>
                     <rect
-                      x={Math.min(pad1Temp.x, pad2Temp.x)}
-                      y={Math.min(pad1Temp.y, pad2Temp.y)}
-                      width={Math.max(pad1Temp.x + pad1Temp.w, pad2Temp.x + pad2Temp.w) - Math.min(pad1Temp.x, pad2Temp.x)}
-                      height={Math.max(pad1Temp.y + pad1Temp.h, pad2Temp.y + pad2Temp.h) - Math.min(pad1Temp.y, pad2Temp.y)}
+                      x={clone.x}
+                      y={clone.y}
+                      width={clone.w}
+                      height={clone.h}
                       fill="transparent"
-                      stroke="rgba(255, 255, 255, 0.4)"
+                      stroke="#00ffff"
                       strokeWidth="1"
-                      strokeDasharray="3, 3"
+                      strokeDasharray="4, 4"
                       vectorEffect="non-scaling-stroke"
                     />
-                  )}
-                </g>
-              )}
+                    {clone.pads.map((pad) => (
+                      <rect
+                        key={pad.id}
+                        x={clone.x + pad.x_rel}
+                        y={clone.y + pad.y_rel}
+                        width={pad.w}
+                        height={pad.h}
+                        rx="2"
+                        ry="2"
+                        fill={pad.tipo === 'GND' ? '#4b5563' : '#d4af37'}
+                        stroke="#000"
+                        strokeWidth="0.5"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    ))}
+                    <text
+                      x={clone.x + clone.w / 2}
+                      y={clone.y + clone.h / 2 + 3}
+                      textAnchor="middle"
+                      style={{ fontFamily: 'Consolas, monospace', fontSize: '9px', fill: '#00ffff' }}
+                    >
+                      {clone.nombre}
+                    </text>
+                  </g>
+                ))}
 
-            </g>
-          </svg>
+                {/* DIBUJO TEMPORAL */}
+                {tool === 'drawSMD' && (
+                  <g style={{ pointerEvents: 'none' }}>
+                    {pad1Temp && (
+                      <rect
+                        x={pad1Temp.x}
+                        y={pad1Temp.y}
+                        width={pad1Temp.w}
+                        height={pad1Temp.h}
+                        rx={tipoDrawing === 'TestPoint' ? Math.min(pad1Temp.w, pad1Temp.h) / 2 : 2}
+                        ry={tipoDrawing === 'TestPoint' ? Math.min(pad1Temp.w, pad1Temp.h) / 2 : 2}
+                        fill="rgba(212, 175, 55, 0.4)"
+                        stroke="#d4af37"
+                        strokeWidth="1.5"
+                        strokeDasharray="2, 2"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
 
-          {/* TOOLTIP EN HOVER PRO (solo en Modo Consulta para no estorbar al editar o medir) */}
-          {esModoVista && hoveredComp && (() => {
-            const { comp, pad } = hoveredComp;
+                    {pad1Temp && pad2Temp && (() => {
+                      const p1x = pad1Temp.x + pad1Temp.w / 2;
+                      const p1y = pad1Temp.y + pad1Temp.h / 2;
+                      const p2x = pad2Temp.x + pad2Temp.w / 2;
+                      const p2y = pad2Temp.y + pad2Temp.h / 2;
+                      const midX = (p1x + p2x) / 2;
+                      const midY = (p1y + p2y) / 2;
+                      const dist = Math.round(Math.hypot(p2x - p1x, p2y - p1y));
 
-            // Diagnóstico visual inteligente
-            let badgeInfo = { texto: 'PENDIENTE DE MEDIR', color: '#9ca3af', bg: 'rgba(156,163,175,0.15)', border: '#4b5563' };
-            if (pad.tipo === 'GND') {
-              badgeInfo = { texto: 'GND • TIERRA', color: '#9ca3af', bg: 'rgba(75,85,99,0.3)', border: '#6b7280' };
-            } else if (pad.tipo === 'NC') {
-              badgeInfo = { texto: 'NO CONECTADO (NC)', color: '#60a5fa', bg: 'rgba(37,99,235,0.2)', border: '#3b82f6' };
-            } else {
-              let valAct = '---';
-              let valSano = '---';
-              if (activeScale === 'diodo') { valAct = pad.valorActualDiodo; valSano = pad.valorSanoDiodo; }
-              else if (activeScale === 'voltio') { valAct = pad.valorActualVoltio; valSano = pad.valorSanoVoltio; }
-              else if (activeScale === 'ua') { valAct = pad.valorActualUa; valSano = pad.valorSanoUa; }
-              else if (activeScale === 'ohmio') { valAct = pad.valorActualOhmio; valSano = pad.valorSanoOhmio; }
+                      return (
+                        <g>
+                          {/* Línea guía temporal de medición entre pines (desaparece al confirmar) */}
+                          <line
+                            x1={p1x}
+                            y1={p1y}
+                            x2={p2x}
+                            y2={p2y}
+                            stroke={pad2Temp.lockedAxis ? '#00ffff' : '#f59e0b'}
+                            strokeWidth="1.5"
+                            strokeDasharray="3, 3"
+                            vectorEffect="non-scaling-stroke"
+                          />
+                          {/* Indicador numérico de distancia y eje en tiempo real */}
+                          <g transform={`translate(${midX}, ${midY - 12})`}>
+                            <rect
+                              x="-36"
+                              y="-9"
+                              width="72"
+                              height="16"
+                              rx="4"
+                              fill="#111827"
+                              stroke={pad2Temp.lockedAxis ? '#00ffff' : '#f59e0b'}
+                              strokeWidth="1"
+                              opacity="0.92"
+                            />
+                            <text
+                              x="0"
+                              y="2.5"
+                              textAnchor="middle"
+                              fill="#ffffff"
+                              style={{ fontSize: '9px', fontFamily: 'Consolas, monospace', fontWeight: 'bold' }}
+                            >
+                              ↔ {dist}px {pad2Temp.lockedAxis ? `(${pad2Temp.lockedAxis === 'H' ? 'Horiz' : 'Vert'})` : ''}
+                            </text>
+                          </g>
+                        </g>
+                      );
+                    })()}
 
-              if (valAct === 'OL') {
-                badgeInfo = { texto: 'LÍNEA ABIERTA (O.L.)', color: '#f97316', bg: 'rgba(249,115,22,0.2)', border: '#f97316' };
-              } else if (valAct && valAct !== '---') {
-                const numAct = parseFloat(valAct);
-                const numSano = parseFloat(valSano);
-                if (!isNaN(numAct)) {
-                  if (activeScale === 'diodo') {
-                    if (numAct < 0.050) badgeInfo = { texto: '🔴 CORTO DETECTADO', color: '#ef4444', bg: 'rgba(239,68,68,0.2)', border: '#ef4444' };
-                    else if (!isNaN(numSano) && Math.abs(numAct - numSano) <= 0.040) badgeInfo = { texto: '🟢 VALOR SANO / NORMAL', color: '#10b981', bg: 'rgba(16,185,129,0.2)', border: '#10b981' };
-                    else badgeInfo = { texto: '🟡 VALOR ALTERADO', color: '#eab308', bg: 'rgba(234,179,8,0.2)', border: '#eab308' };
-                  } else if (activeScale === 'ua') {
-                    if (numAct > 2000) badgeInfo = { texto: '🔴 CONSUMO ALTO / FUGA', color: '#ef4444', bg: 'rgba(239,68,68,0.2)', border: '#ef4444' };
-                    else if (!isNaN(numSano) && Math.abs(numAct - numSano) <= 50) badgeInfo = { texto: '🟢 CONSUMO NORMAL', color: '#10b981', bg: 'rgba(16,185,129,0.2)', border: '#10b981' };
-                    else badgeInfo = { texto: '🟡 CONSUMO ALTERADO', color: '#eab308', bg: 'rgba(234,179,8,0.2)', border: '#eab308' };
-                  } else {
-                    badgeInfo = { texto: `MEDIDO: ${valAct}`, color: '#00ffff', bg: 'rgba(0,255,255,0.15)', border: '#00ffff' };
+                    {pad2Temp && (
+                      <rect
+                        x={pad2Temp.x}
+                        y={pad2Temp.y}
+                        width={pad2Temp.w}
+                        height={pad2Temp.h}
+                        fill="rgba(212, 175, 55, 0.4)"
+                        stroke={pad2Temp.lockedAxis ? '#00ffff' : '#d4af37'}
+                        strokeWidth="1.5"
+                        strokeDasharray="2, 2"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
+
+                    {pad1Temp && pad2Temp && (
+                      <rect
+                        x={Math.min(pad1Temp.x, pad2Temp.x)}
+                        y={Math.min(pad1Temp.y, pad2Temp.y)}
+                        width={Math.max(pad1Temp.x + pad1Temp.w, pad2Temp.x + pad2Temp.w) - Math.min(pad1Temp.x, pad2Temp.x)}
+                        height={Math.max(pad1Temp.y + pad1Temp.h, pad2Temp.y + pad2Temp.h) - Math.min(pad1Temp.y, pad2Temp.y)}
+                        fill="transparent"
+                        stroke="rgba(255, 255, 255, 0.4)"
+                        strokeWidth="1"
+                        strokeDasharray="3, 3"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
+                  </g>
+                )}
+
+              </g>
+            </svg>
+
+            {/* TOOLTIP EN HOVER PRO (solo en Modo Consulta para no estorbar al editar o medir) */}
+            {esModoVista && hoveredComp && (() => {
+              const { comp, pad } = hoveredComp;
+
+              // Diagnóstico visual inteligente
+              let badgeInfo = { texto: 'PENDIENTE DE MEDIR', color: '#9ca3af', bg: 'rgba(156,163,175,0.15)', border: '#4b5563' };
+              if (pad.tipo === 'GND') {
+                badgeInfo = { texto: 'GND • TIERRA', color: '#9ca3af', bg: 'rgba(75,85,99,0.3)', border: '#6b7280' };
+              } else if (pad.tipo === 'NC') {
+                badgeInfo = { texto: 'NO CONECTADO (NC)', color: '#60a5fa', bg: 'rgba(37,99,235,0.2)', border: '#3b82f6' };
+              } else {
+                let valAct = '---';
+                let valSano = '---';
+                if (activeScale === 'diodo') { valAct = pad.valorActualDiodo; valSano = pad.valorSanoDiodo; }
+                else if (activeScale === 'voltio') { valAct = pad.valorActualVoltio; valSano = pad.valorSanoVoltio; }
+                else if (activeScale === 'ua') { valAct = pad.valorActualUa; valSano = pad.valorSanoUa; }
+                else if (activeScale === 'ohmio') { valAct = pad.valorActualOhmio; valSano = pad.valorSanoOhmio; }
+
+                if (valAct === 'OL') {
+                  badgeInfo = { texto: 'LÍNEA ABIERTA (O.L.)', color: '#f97316', bg: 'rgba(249,115,22,0.2)', border: '#f97316' };
+                } else if (valAct && valAct !== '---') {
+                  const numAct = parseFloat(valAct);
+                  const numSano = parseFloat(valSano);
+                  if (!isNaN(numAct)) {
+                    if (activeScale === 'diodo') {
+                      if (numAct < 0.050) badgeInfo = { texto: '🔴 CORTO DETECTADO', color: '#ef4444', bg: 'rgba(239,68,68,0.2)', border: '#ef4444' };
+                      else if (!isNaN(numSano) && Math.abs(numAct - numSano) <= 0.040) badgeInfo = { texto: '🟢 VALOR SANO / NORMAL', color: '#10b981', bg: 'rgba(16,185,129,0.2)', border: '#10b981' };
+                      else badgeInfo = { texto: '🟡 VALOR ALTERADO', color: '#eab308', bg: 'rgba(234,179,8,0.2)', border: '#eab308' };
+                    } else if (activeScale === 'ua') {
+                      if (numAct > 2000) badgeInfo = { texto: '🔴 CONSUMO ALTO / FUGA', color: '#ef4444', bg: 'rgba(239,68,68,0.2)', border: '#ef4444' };
+                      else if (!isNaN(numSano) && Math.abs(numAct - numSano) <= 50) badgeInfo = { texto: '🟢 CONSUMO NORMAL', color: '#10b981', bg: 'rgba(16,185,129,0.2)', border: '#10b981' };
+                      else badgeInfo = { texto: '🟡 CONSUMO ALTERADO', color: '#eab308', bg: 'rgba(234,179,8,0.2)', border: '#eab308' };
+                    } else {
+                      badgeInfo = { texto: `MEDIDO: ${valAct}`, color: '#00ffff', bg: 'rgba(0,255,255,0.15)', border: '#00ffff' };
+                    }
                   }
                 }
               }
-            }
 
-            const totalPadsEnLinea = (pad.netName && pad.netName !== 'GND' && pad.netName !== 'NC')
-              ? componentes.flatMap(c => c.pads).filter(p => p.netName === pad.netName).length
-              : 0;
+              const totalPadsEnLinea = (pad.netName && pad.netName !== 'GND' && pad.netName !== 'NC')
+                ? componentes.flatMap(c => c.pads).filter(p => p.netName === pad.netName).length
+                : 0;
 
-            return (
-              <div
-                style={{
-                  ...styles.tooltip,
-                  left: `${hoveredCoords.x}px`,
-                  top: `${hoveredCoords.y}px`
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #374151', paddingBottom: '6px', marginBottom: '8px' }}>
-                  <div>
-                    <span style={{ color: '#00ffff', fontWeight: 'bold', fontSize: '0.9rem' }}>{comp.nombre}</span>
-                    <span style={{ fontSize: '0.7rem', color: '#9ca3af', marginLeft: '6px' }}>({comp.tipo})</span>
-                  </div>
-                  <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: '#1f2937', color: '#e5e7eb', padding: '2px 7px', borderRadius: '5px', border: '1px solid #374151' }}>
-                    Pin {pad.id}
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Pista / Net:</span>
-                    <strong style={{ fontSize: '0.72rem', color: '#00ffff', background: 'rgba(0,255,255,0.1)', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(0,255,255,0.25)' }}>
-                      {pad.netName || 'NC'}
-                    </strong>
+              return (
+                <div
+                  style={{
+                    ...styles.tooltip,
+                    left: `${hoveredCoords.x}px`,
+                    top: `${hoveredCoords.y}px`
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #374151', paddingBottom: '6px', marginBottom: '8px' }}>
+                    <div>
+                      <span style={{ color: '#00ffff', fontWeight: 'bold', fontSize: '0.9rem' }}>{comp.nombre}</span>
+                      <span style={{ fontSize: '0.7rem', color: '#9ca3af', marginLeft: '6px' }}>({comp.tipo})</span>
+                    </div>
+                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: '#1f2937', color: '#e5e7eb', padding: '2px 7px', borderRadius: '5px', border: '1px solid #374151' }}>
+                      Pin {pad.id}
+                    </span>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Tipo Línea:</span>
-                    {(() => {
-                      const catInfo = obtenerCategoriaInfo(pad.netName || pad.tipo, pad);
-                      return (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <span style={{
-                            display: 'inline-block',
-                            width: '8px',
-                            height: '8px',
-                            borderRadius: '50%',
-                            backgroundColor: catInfo.color,
-                            flexShrink: 0
-                          }} />
-                          <span style={{ fontSize: '0.68rem', color: catInfo.color, fontWeight: 'bold' }}>
-                            {catInfo.label}
-                          </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Pista / Net:</span>
+                      <strong style={{ fontSize: '0.72rem', color: '#00ffff', background: 'rgba(0,255,255,0.1)', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(0,255,255,0.25)' }}>
+                        {pad.netName || 'NC'}
+                      </strong>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Tipo Línea:</span>
+                      {(() => {
+                        const catInfo = obtenerCategoriaInfo(pad.netName || pad.tipo, pad);
+                        return (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                            <span style={{
+                              display: 'inline-block',
+                              width: '8px',
+                              height: '8px',
+                              borderRadius: '50%',
+                              backgroundColor: catInfo.color,
+                              flexShrink: 0
+                            }} />
+                            <span style={{ fontSize: '0.68rem', color: catInfo.color, fontWeight: 'bold' }}>
+                              {catInfo.label}
+                            </span>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Badge de Diagnóstico */}
+                    <div style={{
+                      marginTop: '2px',
+                      padding: '4px 8px',
+                      borderRadius: '6px',
+                      backgroundColor: badgeInfo.bg,
+                      border: `1px solid ${badgeInfo.border}`,
+                      color: badgeInfo.color,
+                      fontSize: '0.68rem',
+                      fontWeight: 'bold',
+                      textAlign: 'center',
+                      letterSpacing: '0.03em'
+                    }}>
+                      {badgeInfo.texto}
+                    </div>
+
+                    {/* Conectados a la misma pista */}
+                    {totalPadsEnLinea > 1 && (
+                      <div style={{ fontSize: '0.65rem', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
+                        <span>🔗 Conectado a <strong>{totalPadsEnLinea} pads</strong> en esta línea</span>
+                      </div>
+                    )}
+
+                    {/* Tabla 4 escalas */}
+                    <div style={{ marginTop: '4px', borderTop: '1px dashed #374151', paddingTop: '6px' }}>
+                      <div style={{ fontSize: '0.65rem', color: '#9ca3af', marginBottom: '4px', fontWeight: 'bold' }}>Valores Sano vs Actual:</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px', textAlign: 'center' }}>
+                        <div style={{ background: activeScale === 'diodo' ? 'rgba(59,130,246,0.2)' : '#111827', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'diodo' ? '1px solid #3b82f6' : '1px solid #1f2937' }}>
+                          <div style={{ fontSize: '0.6rem', color: '#60a5fa', fontWeight: 'bold' }}>Diodo</div>
+                          <div style={{ fontSize: '0.68rem', color: '#10b981', fontWeight: 'bold' }}>{pad.valorSanoDiodo || '---'}</div>
+                          <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualDiodo || '---'}</div>
                         </div>
-                      );
-                    })()}
-                  </div>
-
-                  {/* Badge de Diagnóstico */}
-                  <div style={{
-                    marginTop: '2px',
-                    padding: '4px 8px',
-                    borderRadius: '6px',
-                    backgroundColor: badgeInfo.bg,
-                    border: `1px solid ${badgeInfo.border}`,
-                    color: badgeInfo.color,
-                    fontSize: '0.68rem',
-                    fontWeight: 'bold',
-                    textAlign: 'center',
-                    letterSpacing: '0.03em'
-                  }}>
-                    {badgeInfo.texto}
-                  </div>
-
-                  {/* Conectados a la misma pista */}
-                  {totalPadsEnLinea > 1 && (
-                    <div style={{ fontSize: '0.65rem', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-                      <span>🔗 Conectado a <strong>{totalPadsEnLinea} pads</strong> en esta línea</span>
-                    </div>
-                  )}
-
-                  {/* Tabla 4 escalas */}
-                  <div style={{ marginTop: '4px', borderTop: '1px dashed #374151', paddingTop: '6px' }}>
-                    <div style={{ fontSize: '0.65rem', color: '#9ca3af', marginBottom: '4px', fontWeight: 'bold' }}>Valores Sano vs Actual:</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px', textAlign: 'center' }}>
-                      <div style={{ background: activeScale === 'diodo' ? 'rgba(59,130,246,0.2)' : '#111827', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'diodo' ? '1px solid #3b82f6' : '1px solid #1f2937' }}>
-                        <div style={{ fontSize: '0.6rem', color: '#60a5fa', fontWeight: 'bold' }}>Diodo</div>
-                        <div style={{ fontSize: '0.68rem', color: '#10b981', fontWeight: 'bold' }}>{pad.valorSanoDiodo || '---'}</div>
-                        <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualDiodo || '---'}</div>
-                      </div>
-                      <div style={{ background: activeScale === 'voltio' ? 'rgba(239,68,68,0.2)' : '#111827', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'voltio' ? '1px solid #ef4444' : '1px solid #1f2937' }}>
-                        <div style={{ fontSize: '0.6rem', color: '#f87171', fontWeight: 'bold' }}>Voltio</div>
-                        <div style={{ fontSize: '0.68rem', color: '#3b82f6', fontWeight: 'bold' }}>{pad.valorSanoVoltio || '---'}</div>
-                        <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualVoltio || '---'}</div>
-                      </div>
-                      <div style={{ background: activeScale === 'ua' ? 'rgba(16,185,129,0.2)' : '#111827', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'ua' ? '1px solid #10b981' : '1px solid #1f2937' }}>
-                        <div style={{ fontSize: '0.6rem', color: '#34d399', fontWeight: 'bold' }}>uA</div>
-                        <div style={{ fontSize: '0.68rem', color: '#eab308', fontWeight: 'bold' }}>{pad.valorSanoUa || '---'}</div>
-                        <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualUa || '---'}</div>
-                      </div>
-                      <div style={{ background: activeScale === 'ohmio' ? 'rgba(168,85,247,0.2)' : '#111827', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'ohmio' ? '1px solid #a855f7' : '1px solid #1f2937' }}>
-                        <div style={{ fontSize: '0.6rem', color: '#c084fc', fontWeight: 'bold' }}>Ohmios</div>
-                        <div style={{ fontSize: '0.68rem', color: '#a855f7', fontWeight: 'bold' }}>{pad.valorSanoOhmio || '---'}</div>
-                        <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualOhmio || '---'}</div>
+                        <div style={{ background: activeScale === 'voltio' ? 'rgba(239,68,68,0.2)' : '#111827', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'voltio' ? '1px solid #ef4444' : '1px solid #1f2937' }}>
+                          <div style={{ fontSize: '0.6rem', color: '#f87171', fontWeight: 'bold' }}>Voltio</div>
+                          <div style={{ fontSize: '0.68rem', color: '#3b82f6', fontWeight: 'bold' }}>{pad.valorSanoVoltio || '---'}</div>
+                          <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualVoltio || '---'}</div>
+                        </div>
+                        <div style={{ background: activeScale === 'ua' ? 'rgba(16,185,129,0.2)' : '#111827', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'ua' ? '1px solid #10b981' : '1px solid #1f2937' }}>
+                          <div style={{ fontSize: '0.6rem', color: '#34d399', fontWeight: 'bold' }}>uA</div>
+                          <div style={{ fontSize: '0.68rem', color: '#eab308', fontWeight: 'bold' }}>{pad.valorSanoUa || '---'}</div>
+                          <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualUa || '---'}</div>
+                        </div>
+                        <div style={{ background: activeScale === 'ohmio' ? 'rgba(168,85,247,0.2)' : '#111827', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'ohmio' ? '1px solid #a855f7' : '1px solid #1f2937' }}>
+                          <div style={{ fontSize: '0.6rem', color: '#c084fc', fontWeight: 'bold' }}>Ohmios</div>
+                          <div style={{ fontSize: '0.68rem', color: '#a855f7', fontWeight: 'bold' }}>{pad.valorSanoOhmio || '---'}</div>
+                          <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualOhmio || '---'}</div>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
               );
             })()}
 
@@ -8264,147 +8265,147 @@ export default function VisorMapeoPCB({
                     {/* Controles estructurales de componente (Cara, Circuito y Eliminar: solo en Modo Estudio) */}
                     {puedeEditarMapa && (
                       <>
-                    {/* Selector de Cara para el Componente Activo */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #1f2937' }}>
-                      <span style={{ fontSize: '0.7rem', color: '#9ca3af', fontWeight: 'bold' }}>Cara en "{sectorPlaca}":</span>
-                      <div style={{ display: 'flex', gap: '4px' }}>
-                        <button
-                          type="button"
-                          onClick={() => setComponentes(prev => prev.map(c => c.id === compActivo.id ? { ...c, cara: 'A' } : c))}
-                          style={{
-                            padding: '3px 8px',
-                            borderRadius: '4px',
-                            border: 'none',
-                            background: (compActivo.cara || 'A') === 'A' ? '#2563eb' : '#1f2937',
-                            color: (compActivo.cara || 'A') === 'A' ? '#fff' : '#9ca3af',
-                            fontSize: '0.68rem',
-                            fontWeight: 'bold',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          Cara A
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setComponentes(prev => prev.map(c => c.id === compActivo.id ? { ...c, cara: 'B' } : c))}
-                          style={{
-                            padding: '3px 8px',
-                            borderRadius: '4px',
-                            border: 'none',
-                            background: compActivo.cara === 'B' ? '#7c3aed' : '#1f2937',
-                            color: compActivo.cara === 'B' ? '#fff' : '#9ca3af',
-                            fontSize: '0.68rem',
-                            fontWeight: 'bold',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          Cara B
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Selector de Circuito: En Serie vs A Tierra (Multi-pin) o Señal vs GND (1 Pin) */}
-                    {compActivo.pads.length > 1 ? (() => {
-                      const tienePinGnd = compActivo.pads.some(p => p.id === '2' && (p.tipo === 'GND' || p.netName === 'GND'));
-                      return (
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #1f2937' }}>
-                          <span style={{ fontSize: '0.7rem', color: '#9ca3af', fontWeight: 'bold' }}>Circuito:</span>
+                        {/* Selector de Cara para el Componente Activo */}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #1f2937' }}>
+                          <span style={{ fontSize: '0.7rem', color: '#9ca3af', fontWeight: 'bold' }}>Cara en "{sectorPlaca}":</span>
                           <div style={{ display: 'flex', gap: '4px' }}>
                             <button
                               type="button"
-                              onClick={() => cambiarConexionComponente(compActivo.id, 'serie')}
+                              onClick={() => setComponentes(prev => prev.map(c => c.id === compActivo.id ? { ...c, cara: 'A' } : c))}
                               style={{
                                 padding: '3px 8px',
                                 borderRadius: '4px',
-                                border: !tienePinGnd ? '1px solid #10b981' : '1px solid #374151',
-                                background: !tienePinGnd ? 'rgba(16, 185, 129, 0.2)' : '#1f2937',
-                                color: !tienePinGnd ? '#10b981' : '#9ca3af',
+                                border: 'none',
+                                background: (compActivo.cara || 'A') === 'A' ? '#2563eb' : '#1f2937',
+                                color: (compActivo.cara || 'A') === 'A' ? '#fff' : '#9ca3af',
                                 fontSize: '0.68rem',
                                 fontWeight: 'bold',
                                 cursor: 'pointer'
                               }}
-                              title="Ambos pines en serie (paso de línea activa sin masa GND, típico en Bobinas L, Diodos D y Resistencias R)"
                             >
-                              ⚡ En Serie (Paso)
+                              Cara A
                             </button>
                             <button
                               type="button"
-                              onClick={() => cambiarConexionComponente(compActivo.id, 'tierra')}
+                              onClick={() => setComponentes(prev => prev.map(c => c.id === compActivo.id ? { ...c, cara: 'B' } : c))}
                               style={{
                                 padding: '3px 8px',
                                 borderRadius: '4px',
-                                border: tienePinGnd ? '1px solid #6b7280' : '1px solid #374151',
-                                background: tienePinGnd ? 'rgba(107, 114, 128, 0.3)' : '#1f2937',
-                                color: tienePinGnd ? '#f3f4f6' : '#9ca3af',
+                                border: 'none',
+                                background: compActivo.cara === 'B' ? '#7c3aed' : '#1f2937',
+                                color: compActivo.cara === 'B' ? '#fff' : '#9ca3af',
                                 fontSize: '0.68rem',
                                 fontWeight: 'bold',
                                 cursor: 'pointer'
                               }}
-                              title="Pin 2 conectado a tierra GND (típico en Capacitores de filtro o bobinas de voltaje negativo AMOLED)"
                             >
-                              🛡️ A Tierra (GND)
+                              Cara B
                             </button>
                           </div>
                         </div>
-                      );
-                    })() : (
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #1f2937' }}>
-                        <span style={{ fontSize: '0.7rem', color: '#9ca3af', fontWeight: 'bold' }}>Función del Pin:</span>
-                        <div style={{ display: 'flex', gap: '4px' }}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (compActivo.pads[0]) {
-                                actualizarPropiedadPad(compActivo.pads[0].id, 'tipo', 'DATA');
-                                if (compActivo.pads[0].netName === 'GND') {
-                                  actualizarPropiedadPad(compActivo.pads[0].id, 'netName', `${compActivo.nombre}_P1`);
-                                }
-                              }
-                            }}
-                            style={{
-                              padding: '3px 8px',
-                              borderRadius: '4px',
-                              border: compActivo.pads[0]?.tipo !== 'GND' && compActivo.pads[0]?.netName !== 'GND' ? '1px solid #06b6d4' : '1px solid #374151',
-                              background: compActivo.pads[0]?.tipo !== 'GND' && compActivo.pads[0]?.netName !== 'GND' ? 'rgba(6, 182, 212, 0.2)' : '#1f2937',
-                              color: compActivo.pads[0]?.tipo !== 'GND' && compActivo.pads[0]?.netName !== 'GND' ? '#22d3ee' : '#9ca3af',
-                              fontSize: '0.68rem',
-                              fontWeight: 'bold',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            ⚡ Línea / Señal
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (compActivo.pads[0]) {
-                                actualizarPropiedadPad(compActivo.pads[0].id, 'tipo', 'GND');
-                                actualizarPropiedadPad(compActivo.pads[0].id, 'netName', 'GND');
-                              }
-                            }}
-                            style={{
-                              padding: '3px 8px',
-                              borderRadius: '4px',
-                              border: compActivo.pads[0]?.tipo === 'GND' || compActivo.pads[0]?.netName === 'GND' ? '1px solid #6b7280' : '1px solid #374151',
-                              background: compActivo.pads[0]?.tipo === 'GND' || compActivo.pads[0]?.netName === 'GND' ? 'rgba(107, 114, 128, 0.3)' : '#1f2937',
-                              color: compActivo.pads[0]?.tipo === 'GND' || compActivo.pads[0]?.netName === 'GND' ? '#f3f4f6' : '#9ca3af',
-                              fontSize: '0.68rem',
-                              fontWeight: 'bold',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            🛡️ Tierra (GND)
-                          </button>
-                        </div>
-                      </div>
-                    )}
 
-                    <button
-                      onClick={() => borrarComponente(compActivo.id)}
-                      style={{ ...styles.btn, backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#f87171', border: '1px solid rgba(239, 68, 68, 0.3)', marginTop: '8px', width: '100%', justifyContent: 'center' }}
-                    >
-                      <Trash2 size={13} /> Eliminar Componente
-                    </button>
+                        {/* Selector de Circuito: En Serie vs A Tierra (Multi-pin) o Señal vs GND (1 Pin) */}
+                        {compActivo.pads.length > 1 ? (() => {
+                          const tienePinGnd = compActivo.pads.some(p => p.id === '2' && (p.tipo === 'GND' || p.netName === 'GND'));
+                          return (
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #1f2937' }}>
+                              <span style={{ fontSize: '0.7rem', color: '#9ca3af', fontWeight: 'bold' }}>Circuito:</span>
+                              <div style={{ display: 'flex', gap: '4px' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => cambiarConexionComponente(compActivo.id, 'serie')}
+                                  style={{
+                                    padding: '3px 8px',
+                                    borderRadius: '4px',
+                                    border: !tienePinGnd ? '1px solid #10b981' : '1px solid #374151',
+                                    background: !tienePinGnd ? 'rgba(16, 185, 129, 0.2)' : '#1f2937',
+                                    color: !tienePinGnd ? '#10b981' : '#9ca3af',
+                                    fontSize: '0.68rem',
+                                    fontWeight: 'bold',
+                                    cursor: 'pointer'
+                                  }}
+                                  title="Ambos pines en serie (paso de línea activa sin masa GND, típico en Bobinas L, Diodos D y Resistencias R)"
+                                >
+                                  ⚡ En Serie (Paso)
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => cambiarConexionComponente(compActivo.id, 'tierra')}
+                                  style={{
+                                    padding: '3px 8px',
+                                    borderRadius: '4px',
+                                    border: tienePinGnd ? '1px solid #6b7280' : '1px solid #374151',
+                                    background: tienePinGnd ? 'rgba(107, 114, 128, 0.3)' : '#1f2937',
+                                    color: tienePinGnd ? '#f3f4f6' : '#9ca3af',
+                                    fontSize: '0.68rem',
+                                    fontWeight: 'bold',
+                                    cursor: 'pointer'
+                                  }}
+                                  title="Pin 2 conectado a tierra GND (típico en Capacitores de filtro o bobinas de voltaje negativo AMOLED)"
+                                >
+                                  🛡️ A Tierra (GND)
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })() : (
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #1f2937' }}>
+                            <span style={{ fontSize: '0.7rem', color: '#9ca3af', fontWeight: 'bold' }}>Función del Pin:</span>
+                            <div style={{ display: 'flex', gap: '4px' }}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (compActivo.pads[0]) {
+                                    actualizarPropiedadPad(compActivo.pads[0].id, 'tipo', 'DATA');
+                                    if (compActivo.pads[0].netName === 'GND') {
+                                      actualizarPropiedadPad(compActivo.pads[0].id, 'netName', `${compActivo.nombre}_P1`);
+                                    }
+                                  }
+                                }}
+                                style={{
+                                  padding: '3px 8px',
+                                  borderRadius: '4px',
+                                  border: compActivo.pads[0]?.tipo !== 'GND' && compActivo.pads[0]?.netName !== 'GND' ? '1px solid #06b6d4' : '1px solid #374151',
+                                  background: compActivo.pads[0]?.tipo !== 'GND' && compActivo.pads[0]?.netName !== 'GND' ? 'rgba(6, 182, 212, 0.2)' : '#1f2937',
+                                  color: compActivo.pads[0]?.tipo !== 'GND' && compActivo.pads[0]?.netName !== 'GND' ? '#22d3ee' : '#9ca3af',
+                                  fontSize: '0.68rem',
+                                  fontWeight: 'bold',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                ⚡ Línea / Señal
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (compActivo.pads[0]) {
+                                    actualizarPropiedadPad(compActivo.pads[0].id, 'tipo', 'GND');
+                                    actualizarPropiedadPad(compActivo.pads[0].id, 'netName', 'GND');
+                                  }
+                                }}
+                                style={{
+                                  padding: '3px 8px',
+                                  borderRadius: '4px',
+                                  border: compActivo.pads[0]?.tipo === 'GND' || compActivo.pads[0]?.netName === 'GND' ? '1px solid #6b7280' : '1px solid #374151',
+                                  background: compActivo.pads[0]?.tipo === 'GND' || compActivo.pads[0]?.netName === 'GND' ? 'rgba(107, 114, 128, 0.3)' : '#1f2937',
+                                  color: compActivo.pads[0]?.tipo === 'GND' || compActivo.pads[0]?.netName === 'GND' ? '#f3f4f6' : '#9ca3af',
+                                  fontSize: '0.68rem',
+                                  fontWeight: 'bold',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                🛡️ Tierra (GND)
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        <button
+                          onClick={() => borrarComponente(compActivo.id)}
+                          style={{ ...styles.btn, backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#f87171', border: '1px solid rgba(239, 68, 68, 0.3)', marginTop: '8px', width: '100%', justifyContent: 'center' }}
+                        >
+                          <Trash2 size={13} /> Eliminar Componente
+                        </button>
                       </>
                     )}
                   </div>
@@ -8496,202 +8497,202 @@ export default function VisorMapeoPCB({
                     {/* Categoría y Net Name: Editables en Modo Estudio, lectura limpia en Modo Diagnóstico */}
                     {puedeEditarMapa ? (
                       <>
-                    {/* Selector Avanzado de Tipo de Línea */}
-                    <div style={styles.formGroup}>
-                      <label style={styles.label}>Tipo de Línea (Categoría)</label>
-                      <SelectorTipoLinea
-                        valor={padActivo.netName || padActivo.tipo || 'DATA'}
-                        nombreComponente={compActivo?.nombre || ''}
-                        idPad={padActivo?.id || ''}
-                        onChange={(val, cat) => {
-                          actualizarPropiedadPad(padActivo.id, 'netName', val, cat);
-                        }}
-                        tiposCustom={tiposCustom}
-                        onAgregarTipo={(nuevo, cat) => {
-                          if (nuevo && nuevo.trim()) {
-                            agregarNetNamePersonalizado(nuevo, cat || 'custom');
-                          }
-                        }}
-                        onEliminarTipo={(tipoABorrar) => {
-                          if (setTiposCustom) {
-                            setTiposCustom(tiposCustom.filter(t => t !== tipoABorrar));
-                          }
-                        }}
-                      />
-                    </div>
+                        {/* Selector Avanzado de Tipo de Línea */}
+                        <div style={styles.formGroup}>
+                          <label style={styles.label}>Tipo de Línea (Categoría)</label>
+                          <SelectorTipoLinea
+                            valor={padActivo.netName || padActivo.tipo || 'DATA'}
+                            nombreComponente={compActivo?.nombre || ''}
+                            idPad={padActivo?.id || ''}
+                            onChange={(val, cat) => {
+                              actualizarPropiedadPad(padActivo.id, 'netName', val, cat);
+                            }}
+                            tiposCustom={tiposCustom}
+                            onAgregarTipo={(nuevo, cat) => {
+                              if (nuevo && nuevo.trim()) {
+                                agregarNetNamePersonalizado(nuevo, cat || 'custom');
+                              }
+                            }}
+                            onEliminarTipo={(tipoABorrar) => {
+                              if (setTiposCustom) {
+                                setTiposCustom(tiposCustom.filter(t => t !== tipoABorrar));
+                              }
+                            }}
+                          />
+                        </div>
 
-                    {/* Net Name (Línea Específica) + Gestor de Nombres */}
-                    <div style={styles.formGroup}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <label style={styles.label}>Net Name (Nombre de Pista / Señal)</label>
-                        <button
-                          type="button"
-                          onClick={() => setMostrarGestorNets(!mostrarGestorNets)}
-                          style={{ background: 'none', border: 'none', color: '#60a5fa', fontSize: '0.65rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px' }}
-                        >
-                          <Tag size={11} /> {mostrarGestorNets ? 'Cerrar Gestor' : 'Gestionar Nets'}
-                        </button>
-                      </div>
-
-                      <div style={{ display: 'flex', gap: '4px' }}>
-                        <input
-                          type="text"
-                          list="netname-sugerencias-main"
-                          value={padActivo.netName}
-                          disabled={!puedeEditarMapa}
-                          onChange={(e) => {
-                            if (!puedeEditarMapa) return;
-                            actualizarPropiedadPad(padActivo.id, 'netName', e.target.value);
-                          }}
-                          placeholder="Ej: PP_VDD_MAIN"
-                          style={{ ...styles.inputDark, flex: 1, color: '#00ffff', fontWeight: 'bold', opacity: puedeEditarMapa ? 1 : 0.7 }}
-                        />
-                        {puedeEditarMapa && (
-                          <button
-                            type="button"
-                            onClick={() => agregarNetNamePersonalizado(padActivo.netName, padActivo.categoria || deducirCategoriaDeNet(padActivo.netName))}
-                            style={{ ...styles.btn, backgroundColor: '#374151', color: '#00ffff', padding: '4px 8px', fontSize: '0.7rem' }}
-                            title="Guardar este nombre en la lista de sugerencias de Net Names"
-                          >
-                            + Guardar Net
-                          </button>
-                        )}
-                      </div>
-
-                      <datalist id="netname-sugerencias-main">
-                        {netNamesCustom.map(n => <option key={n} value={n} />)}
-                      </datalist>
-
-                      {/* Popover / Desplegable del Gestor de Net Names con Categorías y Lista Vertical */}
-                      {mostrarGestorNets && (
-                        <div style={styles.gestorNetsCard}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                            <span style={{ fontSize: '0.72rem', fontWeight: 'bold', color: '#60a5fa' }}>Catálogo de Net Names</span>
-                            <span style={{ fontSize: '0.65rem', color: '#9ca3af' }}>{netsParaMostrar.length} redes</span>
-                          </div>
-
-                          {/* 1. Selector Combobox de Categoría (Reemplaza botones horizontales) */}
-                          <div style={{ marginBottom: '8px' }}>
-                            <select
-                              value={categoriaNetFiltro}
-                              onChange={(e) => setCategoriaNetFiltro(e.target.value)}
-                              style={{
-                                width: '100%',
-                                background: '#111827',
-                                color: '#38bdf8',
-                                border: '1px solid #3b82f6',
-                                borderRadius: '6px',
-                                padding: '5px 8px',
-                                fontSize: '0.74rem',
-                                fontWeight: 'bold',
-                                outline: 'none',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              {Object.keys(CATEGORIAS_NETS).map(k => (
-                                <option key={k} value={k}>{CATEGORIAS_NETS[k].label}</option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {/* 2. Formulario para guardar nueva red en la categoría activa */}
-                          <div style={{ display: 'flex', gap: '4px', marginBottom: '8px' }}>
-                            <input
-                              type="text"
-                              placeholder={`Nueva red (${CATEGORIAS_NETS[categoriaNetFiltro]?.label.split(' ')[1] || 'red'})...`}
-                              value={nuevoNetInput}
-                              onChange={(e) => setNuevoNetInput(e.target.value)}
-                              style={{ ...styles.inputDark, fontSize: '0.72rem', padding: '4px 6px', flex: 1 }}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  agregarNetNamePersonalizado(nuevoNetInput, categoriaNetFiltro);
-                                }
-                              }}
-                            />
+                        {/* Net Name (Línea Específica) + Gestor de Nombres */}
+                        <div style={styles.formGroup}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <label style={styles.label}>Net Name (Nombre de Pista / Señal)</label>
                             <button
                               type="button"
-                              onClick={() => agregarNetNamePersonalizado(nuevoNetInput, categoriaNetFiltro)}
-                              disabled={!nuevoNetInput.trim()}
-                              style={{
-                                ...styles.btn,
-                                backgroundColor: nuevoNetInput.trim() ? '#0284c7' : '#374151',
-                                color: 'white',
-                                padding: '4px 8px',
-                                fontSize: '0.68rem',
-                                whiteSpace: 'nowrap',
-                                cursor: nuevoNetInput.trim() ? 'pointer' : 'not-allowed'
-                              }}
-                              title="Guardar en esta categoría localmente para reusar siempre"
+                              onClick={() => setMostrarGestorNets(!mostrarGestorNets)}
+                              style={{ background: 'none', border: 'none', color: '#60a5fa', fontSize: '0.65rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px' }}
                             >
-                              💾 Guardar
+                              <Tag size={11} /> {mostrarGestorNets ? 'Cerrar Gestor' : 'Gestionar Nets'}
                             </button>
                           </div>
 
-                          {/* 3. Lista VERTICAL de Net Names (1 columna vertical con scroll sin recortes horizontales) */}
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '150px', overflowY: 'auto', paddingRight: '2px', scrollbarWidth: 'thin' }}>
-                            {netsParaMostrar.length > 0 ? (
-                              netsParaMostrar.map((net) => {
-                                const isSelected = padActivo.netName === net;
-                                const esEstandar = Object.values(CATEGORIAS_NETS).some(c => c.items && c.items.includes(net));
-                                return (
-                                  <div
-                                    key={net}
-                                    style={{
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'space-between',
-                                      background: isSelected ? 'rgba(0,255,255,0.18)' : '#111827',
-                                      border: isSelected ? '1px solid #00ffff' : '1px solid #374151',
-                                      borderRadius: '5px',
-                                      padding: '5px 8px',
-                                      cursor: 'pointer',
-                                      transition: 'all 0.15s'
-                                    }}
-                                    onClick={() => {
-                                      const cat = (categoriaNetFiltro && categoriaNetFiltro !== 'todas') ? categoriaNetFiltro : deducirCategoriaDeNet(net);
-                                      actualizarPropiedadPad(padActivo.id, 'netName', net, cat);
-                                    }}
-                                    onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = '#1f2937'; }}
-                                    onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = '#111827'; }}
-                                  >
-                                    <span
-                                      style={{
-                                        fontWeight: 'bold',
-                                        fontSize: '0.74rem',
-                                        color: isSelected ? '#00ffff' : '#f3f4f6',
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis'
-                                      }}
-                                      title={`Asignar "${net}" a este pin`}
-                                    >
-                                      {net}
-                                    </span>
-                                    {!esEstandar && (
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          eliminarNetNamePersonalizado(net);
-                                        }}
-                                        style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', padding: '0 4px', fontSize: '0.7rem', fontWeight: 'bold' }}
-                                        title="Eliminar este Net Name de la lista personal"
-                                      >
-                                        ✕
-                                      </button>
-                                    )}
-                                  </div>
-                                );
-                              })
-                            ) : (
-                              <div style={{ fontSize: '0.72rem', color: '#64748b', textAlign: 'center', padding: '10px 0' }}>
-                                No hay redes en esta categoría.
-                              </div>
+                          <div style={{ display: 'flex', gap: '4px' }}>
+                            <input
+                              type="text"
+                              list="netname-sugerencias-main"
+                              value={padActivo.netName}
+                              disabled={!puedeEditarMapa}
+                              onChange={(e) => {
+                                if (!puedeEditarMapa) return;
+                                actualizarPropiedadPad(padActivo.id, 'netName', e.target.value);
+                              }}
+                              placeholder="Ej: PP_VDD_MAIN"
+                              style={{ ...styles.inputDark, flex: 1, color: '#00ffff', fontWeight: 'bold', opacity: puedeEditarMapa ? 1 : 0.7 }}
+                            />
+                            {puedeEditarMapa && (
+                              <button
+                                type="button"
+                                onClick={() => agregarNetNamePersonalizado(padActivo.netName, padActivo.categoria || deducirCategoriaDeNet(padActivo.netName))}
+                                style={{ ...styles.btn, backgroundColor: '#374151', color: '#00ffff', padding: '4px 8px', fontSize: '0.7rem' }}
+                                title="Guardar este nombre en la lista de sugerencias de Net Names"
+                              >
+                                + Guardar Net
+                              </button>
                             )}
                           </div>
+
+                          <datalist id="netname-sugerencias-main">
+                            {netNamesCustom.map(n => <option key={n} value={n} />)}
+                          </datalist>
+
+                          {/* Popover / Desplegable del Gestor de Net Names con Categorías y Lista Vertical */}
+                          {mostrarGestorNets && (
+                            <div style={styles.gestorNetsCard}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                                <span style={{ fontSize: '0.72rem', fontWeight: 'bold', color: '#60a5fa' }}>Catálogo de Net Names</span>
+                                <span style={{ fontSize: '0.65rem', color: '#9ca3af' }}>{netsParaMostrar.length} redes</span>
+                              </div>
+
+                              {/* 1. Selector Combobox de Categoría (Reemplaza botones horizontales) */}
+                              <div style={{ marginBottom: '8px' }}>
+                                <select
+                                  value={categoriaNetFiltro}
+                                  onChange={(e) => setCategoriaNetFiltro(e.target.value)}
+                                  style={{
+                                    width: '100%',
+                                    background: '#111827',
+                                    color: '#38bdf8',
+                                    border: '1px solid #3b82f6',
+                                    borderRadius: '6px',
+                                    padding: '5px 8px',
+                                    fontSize: '0.74rem',
+                                    fontWeight: 'bold',
+                                    outline: 'none',
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  {Object.keys(CATEGORIAS_NETS).map(k => (
+                                    <option key={k} value={k}>{CATEGORIAS_NETS[k].label}</option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              {/* 2. Formulario para guardar nueva red en la categoría activa */}
+                              <div style={{ display: 'flex', gap: '4px', marginBottom: '8px' }}>
+                                <input
+                                  type="text"
+                                  placeholder={`Nueva red (${CATEGORIAS_NETS[categoriaNetFiltro]?.label.split(' ')[1] || 'red'})...`}
+                                  value={nuevoNetInput}
+                                  onChange={(e) => setNuevoNetInput(e.target.value)}
+                                  style={{ ...styles.inputDark, fontSize: '0.72rem', padding: '4px 6px', flex: 1 }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      agregarNetNamePersonalizado(nuevoNetInput, categoriaNetFiltro);
+                                    }
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => agregarNetNamePersonalizado(nuevoNetInput, categoriaNetFiltro)}
+                                  disabled={!nuevoNetInput.trim()}
+                                  style={{
+                                    ...styles.btn,
+                                    backgroundColor: nuevoNetInput.trim() ? '#0284c7' : '#374151',
+                                    color: 'white',
+                                    padding: '4px 8px',
+                                    fontSize: '0.68rem',
+                                    whiteSpace: 'nowrap',
+                                    cursor: nuevoNetInput.trim() ? 'pointer' : 'not-allowed'
+                                  }}
+                                  title="Guardar en esta categoría localmente para reusar siempre"
+                                >
+                                  💾 Guardar
+                                </button>
+                              </div>
+
+                              {/* 3. Lista VERTICAL de Net Names (1 columna vertical con scroll sin recortes horizontales) */}
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '150px', overflowY: 'auto', paddingRight: '2px', scrollbarWidth: 'thin' }}>
+                                {netsParaMostrar.length > 0 ? (
+                                  netsParaMostrar.map((net) => {
+                                    const isSelected = padActivo.netName === net;
+                                    const esEstandar = Object.values(CATEGORIAS_NETS).some(c => c.items && c.items.includes(net));
+                                    return (
+                                      <div
+                                        key={net}
+                                        style={{
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'space-between',
+                                          background: isSelected ? 'rgba(0,255,255,0.18)' : '#111827',
+                                          border: isSelected ? '1px solid #00ffff' : '1px solid #374151',
+                                          borderRadius: '5px',
+                                          padding: '5px 8px',
+                                          cursor: 'pointer',
+                                          transition: 'all 0.15s'
+                                        }}
+                                        onClick={() => {
+                                          const cat = (categoriaNetFiltro && categoriaNetFiltro !== 'todas') ? categoriaNetFiltro : deducirCategoriaDeNet(net);
+                                          actualizarPropiedadPad(padActivo.id, 'netName', net, cat);
+                                        }}
+                                        onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = '#1f2937'; }}
+                                        onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = '#111827'; }}
+                                      >
+                                        <span
+                                          style={{
+                                            fontWeight: 'bold',
+                                            fontSize: '0.74rem',
+                                            color: isSelected ? '#00ffff' : '#f3f4f6',
+                                            whiteSpace: 'nowrap',
+                                            overflow: 'hidden',
+                                            textOverflow: 'ellipsis'
+                                          }}
+                                          title={`Asignar "${net}" a este pin`}
+                                        >
+                                          {net}
+                                        </span>
+                                        {!esEstandar && (
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              eliminarNetNamePersonalizado(net);
+                                            }}
+                                            style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', padding: '0 4px', fontSize: '0.7rem', fontWeight: 'bold' }}
+                                            title="Eliminar este Net Name de la lista personal"
+                                          >
+                                            ✕
+                                          </button>
+                                        )}
+                                      </div>
+                                    );
+                                  })
+                                ) : (
+                                  <div style={{ fontSize: '0.72rem', color: '#64748b', textAlign: 'center', padding: '10px 0' }}>
+                                    No hay redes en esta categoría.
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
                       </>
                     ) : (
                       <div style={{
@@ -8840,10 +8841,10 @@ export default function VisorMapeoPCB({
                       const padNetNorm = normalizarNetName(padActivo.netName);
                       const pinFpcCoincidente = (conectorParaSugerencia && padNetNorm && esRedPropagable(padNetNorm))
                         ? conectorParaSugerencia.pines.find(p =>
-                            normalizarNetName(p.nombre) === padNetNorm ||
-                            String(p.id) === padNetNorm ||
-                            `PIN_${p.id}` === padNetNorm
-                          )
+                          normalizarNetName(p.nombre) === padNetNorm ||
+                          String(p.id) === padNetNorm ||
+                          `PIN_${p.id}` === padNetNorm
+                        )
                         : null;
                       const valoresFpcSugeridos = pinFpcCoincidente
                         ? obtenerValoresPinFpc(pinFpcCoincidente, activeScale)
