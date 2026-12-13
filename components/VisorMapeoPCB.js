@@ -34,6 +34,11 @@ import BoardviewRatsnest, {
 import { exportarVideoAnimacionBoardview } from '../utils/boardviewVideoExporter';
 import { parseBoardviewFile, generarPlacaDemoCad } from '../utils/boardviewCadParser';
 import {
+  repararRutasTrasEliminarPads,
+  migrarRutasPorReemplazoPadKeys,
+  autoConectarPadEnRedManual
+} from '../utils/boardviewRouteRepair';
+import {
   normalizarNetName,
   esRedPropagable,
   normalizarValorMedicion,
@@ -726,6 +731,12 @@ export default function VisorMapeoPCB({
   // Modo de conexión manual de pistas entre pads de la misma red (Estudio)
   const [modoConectarPistas, setModoConectarPistas] = useState(false);
   const [padOrigenConexion, setPadOrigenConexion] = useState(null);
+  const [confirmarEliminarCompId, setConfirmarEliminarCompId] = useState(null);
+  const [modoFusionPadOrigen, setModoFusionPadOrigen] = useState(null); // { compId, tipoDestino } | null
+  const [tipoFusionDestino, setTipoFusionDestino] = useState('Resistencia');
+  const modoFusionPadOrigenRef = useRef(null);
+  useEffect(() => { modoFusionPadOrigenRef.current = modoFusionPadOrigen; }, [modoFusionPadOrigen]);
+  useEffect(() => { setConfirmarEliminarCompId(null); }, [selectedCompId]);
   const [modalAyudaAbierto, setModalAyudaAbierto] = useState(false);
   const [panelSecuenciasAbierto, setPanelSecuenciasAbierto] = useState(false);
   const [reproduccionActiva, setReproduccionActiva] = useState(null);
@@ -957,9 +968,18 @@ export default function VisorMapeoPCB({
           }
         }
       }
-      // ESC: Cancela modal ayuda, modo conectar pistas, estampado, medición guiada, bandeja FPC o dibujo
+      // Delete / Supr: Solicitar confirmación inline para eliminar componente seleccionado en Modo Estudio
+      if (e.key === 'Delete' && puedeEditarMapaRef.current && selectedCompId && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'SELECT') {
+        e.preventDefault();
+        setSidebarAbierto(true);
+        setConfirmarEliminarCompId(selectedCompId);
+        return;
+      }
+      // ESC: Cancela modal ayuda, modo fusión, modo conectar pistas, estampado, medición guiada, bandeja FPC o dibujo
       if (e.key === 'Escape') {
-        if (modalAyudaAbiertoRef.current) {
+        if (modoFusionPadOrigenRef.current) {
+          setModoFusionPadOrigen(null);
+        } else if (modalAyudaAbiertoRef.current) {
           setModalAyudaAbierto(false);
         } else if (modoConectarPistasRef.current) {
           setModoConectarPistas(false);
@@ -2557,10 +2577,12 @@ export default function VisorMapeoPCB({
     if (nuevoPadIdCreado) setSelectedPadId(nuevoPadIdCreado);
   };
 
-  // Eliminar un pin de un componente multi-pin
+  // Eliminar un pin de un componente multi-pin (si solo tiene 1 pin, abre confirmación para eliminar el componente)
   const eliminarPinDeComponente = (compId, padId) => {
-    if (!compActivo || compActivo.pads.length <= 1) {
-      alert('Un componente debe tener al menos 1 pin.');
+    const compObj = componentes.find(c => c.id === compId);
+    if (!compObj) return;
+    if (compObj.pads.length <= 1) {
+      setConfirmarEliminarCompId(compId);
       return;
     }
     guardarSnapshotHistorial();
@@ -2569,7 +2591,8 @@ export default function VisorMapeoPCB({
       const nuevosPads = comp.pads.filter(p => p.id !== padId);
       return { ...comp, pads: nuevosPads };
     }));
-    const restante = compActivo.pads.find(p => p.id !== padId);
+    setRutasRedes(prev => repararRutasTrasEliminarPads(prev, new Set([`${compId}__${padId}`])));
+    const restante = compObj.pads.find(p => p.id !== padId);
     if (restante) setSelectedPadId(restante.id);
   };
 
@@ -3208,24 +3231,119 @@ export default function VisorMapeoPCB({
         pads: nuevosPads
       };
     }));
+
+    // Opción A: Si se asignó un netName propagable a un pad y esa red está en modo Manual,
+    // conectarlo automáticamente al pad más cercano de esa misma red.
+    if (prop === 'netName' && esRedPropagable(valor)) {
+      const compObj = componentes.find(c => c.id === cId);
+      const padObj = compObj?.pads.find(p => p.id === padId);
+      if (compObj && padObj) {
+        setRutasRedes(prev => autoConectarPadEnRedManual(prev, componentes, compObj, padObj, valor));
+      }
+    }
   };
 
-  const borrarComponente = (id) => {
+  const ejecutarEliminacionComponente = (id) => {
     if (!puedeEditarMapa) return;
     const compObj = componentes.find(c => c.id === id);
+    if (!compObj) return;
+    guardarSnapshotHistorial();
+    const padKeysEliminados = new Set((compObj.pads || []).map(p => `${compObj.id}__${p.id}`));
+    setComponentes(prev => prev.filter(c => c.id !== id));
+    setRutasRedes(prev => repararRutasTrasEliminarPads(prev, padKeysEliminados));
+    if (selectedCompId === id) {
+      setSelectedCompId(null);
+      setSelectedPadId(null);
+    }
+    setConfirmarEliminarCompId(null);
+    if (modoFusionPadOrigen?.compId === id) setModoFusionPadOrigen(null);
     setAvisoHudInline({
-      tipo: 'alerta',
-      texto: `¿Eliminar componente "${compObj?.nombre || id}" del Boardview?`,
-      accionLabel: 'Sí, eliminar',
-      onAccion: () => {
-        guardarSnapshotHistorial();
-        setComponentes(prev => prev.filter(c => c.id !== id));
-        if (selectedCompId === id) {
-          setSelectedCompId(null);
-          setSelectedPadId(null);
+      tipo: 'exito',
+      texto: `Componente "${compObj.nombre}" eliminado. Pistas adyacentes preservadas (Ctrl+Z para deshacer).`
+    });
+  };
+
+  // Opción 2: Fusionar 2 componentes de 1 pad en un único componente SMD de 2 pines
+  // preservando ambos netName, mediciones de las 4 escalas y migrando las pistas en rutasRedes.
+  const fusionarDosPadsEnSmd = (compOrigenId, compDestinoId, tipoDestino = 'Resistencia') => {
+    if (!puedeEditarMapa || !compOrigenId || !compDestinoId || compOrigenId === compDestinoId) return;
+    const compA = componentes.find(c => c.id === compOrigenId);
+    const compB = componentes.find(c => c.id === compDestinoId);
+    if (!compA || !compB) return;
+
+    if ((compA.cara || 'A') !== (compB.cara || 'A')) {
+      setAvisoHudInline({ tipo: 'alerta', texto: 'Ambos pads deben estar en la misma cara de la placa para fusionarlos.' });
+      return;
+    }
+    if ((compA.pads?.length || 0) !== 1 || (compB.pads?.length || 0) !== 1) {
+      setAvisoHudInline({ tipo: 'alerta', texto: 'Selecciona un segundo componente de 1 solo pad para fusionar.' });
+      return;
+    }
+
+    const padA = compA.pads[0];
+    const padB = compB.pads[0];
+    const ax1 = compA.x + padA.x_rel;
+    const ay1 = compA.y + padA.y_rel;
+    const ax2 = ax1 + padA.w;
+    const ay2 = ay1 + padA.h;
+
+    const bx1 = compB.x + padB.x_rel;
+    const by1 = compB.y + padB.y_rel;
+    const bx2 = bx1 + padB.w;
+    const by2 = by1 + padB.h;
+
+    const minX = Math.min(ax1, bx1);
+    const minY = Math.min(ay1, by1);
+    const maxX = Math.max(ax2, bx2);
+    const maxY = Math.max(ay2, by2);
+
+    const prefix = TIPO_ABREVIATURAS[tipoDestino] || 'R';
+    const existentesMismoTipo = componentes.filter(c => c.tipo === tipoDestino).length;
+    const nombreNuevo = `${prefix}${1401 + existentesMismoTipo}`;
+    const nuevoId = `smd_${Date.now()}`;
+
+    const nuevoComp = {
+      id: nuevoId,
+      nombre: nombreNuevo,
+      tipo: tipoDestino,
+      cara: compA.cara || 'A',
+      x: Math.round(minX),
+      y: Math.round(minY),
+      w: Math.max(10, Math.round(maxX - minX)),
+      h: Math.max(10, Math.round(maxY - minY)),
+      pads: [
+        {
+          ...padA,
+          id: '1',
+          x_rel: Math.round(ax1 - minX),
+          y_rel: Math.round(ay1 - minY)
+        },
+        {
+          ...padB,
+          id: '2',
+          x_rel: Math.round(bx1 - minX),
+          y_rel: Math.round(by1 - minY)
         }
-        setAvisoHudInline(null);
-      }
+      ]
+    };
+
+    const mapaReemplazo = {
+      [`${compA.id}__${padA.id}`]: `${nuevoId}__1`,
+      [`${compB.id}__${padB.id}`]: `${nuevoId}__2`
+    };
+
+    guardarSnapshotHistorial();
+    setComponentes(prev => [
+      ...prev.filter(c => c.id !== compA.id && c.id !== compB.id),
+      nuevoComp
+    ]);
+    setRutasRedes(prev => migrarRutasPorReemplazoPadKeys(prev, mapaReemplazo));
+    setSelectedCompId(nuevoId);
+    setSelectedPadId('1');
+    setModoFusionPadOrigen(null);
+    setAvisoHudInline({
+      tipo: 'exito',
+      texto: `Pads fusionados en ${tipoDestino} "${nombreNuevo}". Redes, mediciones y pistas conservadas (Ctrl+Z para deshacer).`
     });
   };
 
@@ -6524,26 +6642,72 @@ export default function VisorMapeoPCB({
               </div>
             )}
 
+            {/* BANNER FLOTANTE: MODO FUSIÓN DE 2 PADS EN SMD */}
+            {modoFusionPadOrigen && (
+              <div
+                className="interactive-handle"
+                onMouseDown={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute',
+                  top: '12px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 115,
+                  backgroundColor: '#111317',
+                  border: '1px solid #3b82f6',
+                  borderRadius: '6px',
+                  padding: '6px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  color: '#f3f4f6',
+                  fontSize: '0.73rem',
+                  pointerEvents: 'auto'
+                }}
+              >
+                <span>
+                  Haz clic en el segundo pad suelto para fusionarlos en <strong>{modoFusionPadOrigen.tipoDestino}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setModoFusionPadOrigen(null)}
+                  style={{
+                    padding: '2px 8px',
+                    backgroundColor: '#161920',
+                    color: '#9ca3af',
+                    border: '1px solid #1f242d',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    fontSize: '0.68rem',
+                    fontWeight: 600
+                  }}
+                >
+                  Cancelar (Esc)
+                </button>
+              </div>
+            )}
+
             {/* AVISOS INLINE NO BLOQUEANTES */}
             {avisoHudInline && (
-              <div style={{
+              <div
+                className="interactive-handle"
+                onMouseDown={(e) => e.stopPropagation()}
+                style={{
                 position: 'absolute',
                 top: modoMedicionGuiada ? (pinFpcActivoParaVincular ? '105px' : '60px') : '12px',
                 left: '50%',
                 transform: 'translateX(-50%)',
                 zIndex: 112,
-                backgroundColor: avisoHudInline.tipo === 'exito' ? '#064e3bcc' : (avisoHudInline.tipo === 'completado' ? '#1e3a8acc' : '#78350fcc'),
-                backdropFilter: 'blur(6px)',
+                backgroundColor: avisoHudInline.tipo === 'exito' ? '#0d231c' : (avisoHudInline.tipo === 'completado' ? '#131d2e' : '#261c0c'),
                 border: `1px solid ${avisoHudInline.tipo === 'exito' ? '#10b981' : (avisoHudInline.tipo === 'completado' ? '#3b82f6' : '#f59e0b')}`,
                 borderRadius: '6px',
                 padding: '6px 12px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
-                color: '#fff',
+                color: '#f3f4f6',
                 fontSize: '0.72rem',
-                boxShadow: '0 4px 15px rgba(0,0,0,0.5)',
-                animation: 'fadeIn 0.2s'
+                pointerEvents: 'auto'
               }}>
                 <span>{avisoHudInline.texto}</span>
                 {avisoHudInline.accionLabel && (
@@ -7380,6 +7544,10 @@ export default function VisorMapeoPCB({
                               }}
                               onClick={(e) => {
                                 e.stopPropagation();
+                                if (modoFusionPadOrigen) {
+                                  fusionarDosPadsEnSmd(modoFusionPadOrigen.compId, comp.id, modoFusionPadOrigen.tipoDestino);
+                                  return;
+                                }
                                 if (modoConectarPistas) {
                                   manejarClicPadEnModoConectar(comp, pad);
                                   return;
@@ -8400,12 +8568,94 @@ export default function VisorMapeoPCB({
                           </div>
                         )}
 
-                        <button
-                          onClick={() => borrarComponente(compActivo.id)}
-                          style={{ ...styles.btn, backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#f87171', border: '1px solid rgba(239, 68, 68, 0.3)', marginTop: '8px', width: '100%', justifyContent: 'center' }}
-                        >
-                          <Trash2 size={13} /> Eliminar Componente
-                        </button>
+                        {/* Opción 2: Fusionar 2 pads sueltos en 1 componente SMD (Resistencia / Capacitor / Bobina / Diodo) */}
+                        {compActivo.pads.length === 1 && (
+                          <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #1f242d', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <select
+                              value={tipoFusionDestino}
+                              onChange={(e) => setTipoFusionDestino(e.target.value)}
+                              style={{
+                                backgroundColor: '#111317',
+                                color: '#e5e7eb',
+                                border: '1px solid #1f242d',
+                                borderRadius: '5px',
+                                padding: '4px 6px',
+                                fontSize: '0.7rem',
+                                cursor: 'pointer'
+                              }}
+                              title="Tipo de componente SMD al fusionar"
+                            >
+                              <option value="Resistencia">Resistencia (R)</option>
+                              <option value="Capacitor">Capacitor (C)</option>
+                              <option value="Bobina">Bobina (L)</option>
+                              <option value="Diodo">Diodo (D)</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (modoFusionPadOrigen?.compId === compActivo.id) {
+                                  setModoFusionPadOrigen(null);
+                                } else {
+                                  setModoFusionPadOrigen({ compId: compActivo.id, tipoDestino: tipoFusionDestino });
+                                }
+                              }}
+                              style={{
+                                ...styles.btn,
+                                flex: 1,
+                                justifyContent: 'center',
+                                padding: '5px 8px',
+                                fontSize: '0.7rem',
+                                backgroundColor: modoFusionPadOrigen?.compId === compActivo.id ? '#162032' : '#161920',
+                                color: modoFusionPadOrigen?.compId === compActivo.id ? '#93c5fd' : '#cbd5e1',
+                                border: modoFusionPadOrigen?.compId === compActivo.id ? '1px solid #3b82f6' : '1px solid #1f242d'
+                              }}
+                              title="Une este pad suelto con otro pad suelto en un solo componente SMD conservando redes, mediciones y pistas"
+                            >
+                              <Link size={12} /> {modoFusionPadOrigen?.compId === compActivo.id ? 'Selecciona 2do pad...' : 'Fusionar con 2do pad'}
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Opción 1: Eliminación confiable con confirmación inline en el sidebar */}
+                        {confirmarEliminarCompId === compActivo.id ? (
+                          <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
+                            <button
+                              type="button"
+                              onClick={() => ejecutarEliminacionComponente(compActivo.id)}
+                              style={{
+                                ...styles.btn,
+                                flex: 1,
+                                justifyContent: 'center',
+                                backgroundColor: '#ef4444',
+                                color: '#ffffff',
+                                border: '1px solid #ef4444'
+                              }}
+                            >
+                              <Trash2 size={13} /> Confirmar eliminar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmarEliminarCompId(null)}
+                              style={{
+                                ...styles.btn,
+                                backgroundColor: '#161920',
+                                color: '#9ca3af',
+                                border: '1px solid #1f242d'
+                              }}
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmarEliminarCompId(compActivo.id)}
+                            style={{ ...styles.btn, backgroundColor: '#221518', color: '#f87171', border: '1px solid #471d22', marginTop: '8px', width: '100%', justifyContent: 'center' }}
+                            title="Eliminar este componente (Tecla Supr / Delete)"
+                          >
+                            <Trash2 size={13} /> Eliminar Componente
+                          </button>
+                        )}
                       </>
                     )}
                   </div>
