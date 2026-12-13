@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Save, Trash2, Plus, Move, ZoomIn, ZoomOut, Layers, Maximize2,
   Settings, Edit, Edit3, Play, HelpCircle, Activity, Check, AlertTriangle,
@@ -10,6 +11,15 @@ import SelectorTipoLinea from './SelectorTipoLinea';
 import BandejaPinesFPC from './BandejaPinesFPC';
 import ModalColoresLineas from './boardview/ModalColoresLineas';
 import InspectorConsultaPro from './boardview/InspectorConsultaPro';
+
+const Visor3DProceduralPCB = dynamic(() => import('./boardview/Visor3DProceduralPCB'), {
+  ssr: false,
+  loading: () => (
+    <div style={{ flex: 1, height: '100%', backgroundColor: '#090a0c', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8b92a5', fontSize: '0.8rem' }}>
+      Cargando motor 3D...
+    </div>
+  )
+});
 import {
   cargarTemaColoresLineas,
   obtenerColorSemanticoPad,
@@ -402,6 +412,7 @@ export default function VisorMapeoPCB({
       setPopoverCapasAbierto(false);
       setPopoverMatrizAbierto(false);
     } else if (modoSeguro === 'diagnostico') {
+      setModoDimension('2d');
       setSidebarAbierto(true);
       setDrawerFpcAbierto(false);
       setPinFpcActivoParaVincular(null);
@@ -410,6 +421,7 @@ export default function VisorMapeoPCB({
       setMatrizActiva(false);
       setPopoverMatrizAbierto(false);
     } else if (modoSeguro === 'mapeo') {
+      setModoDimension('2d');
       setSidebarAbierto(true);
     }
   }, [puedeEditar, resolverModoSeguro]);
@@ -746,6 +758,7 @@ export default function VisorMapeoPCB({
   const [mostrarValoresPads, setMostrarValoresPads] = useState(false);
   const [espejoHorizontal, setEspejoHorizontal] = useState(false);
   const [layoutConsulta, setLayoutConsulta] = useState('placa'); // 'placa' | 'placa_esquema' | 'esquema'
+  const [modoDimension, setModoDimension] = useState('2d'); // '2d' | '3d'
   const [cadOutline, setCadOutline] = useState([]);
   const cadFileInputRef = useRef(null);
 
@@ -4590,6 +4603,46 @@ export default function VisorMapeoPCB({
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              {/* Conmutador 2D | 3D */}
+              <div style={{ display: 'flex', backgroundColor: '#090a0c', padding: '2px', borderRadius: '5px', border: '1px solid #1f242d' }}>
+                <button
+                  type="button"
+                  onClick={() => setModoDimension('2d')}
+                  style={{
+                    padding: '2px 8px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    backgroundColor: modoDimension === '2d' ? '#1f242d' : 'transparent',
+                    color: modoDimension === '2d' ? '#f3f4f6' : '#8b92a5',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  2D
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModoDimension('3d');
+                    if (layoutConsulta === 'esquema') setLayoutConsulta('placa');
+                  }}
+                  style={{
+                    padding: '2px 8px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    backgroundColor: modoDimension === '3d' ? '#1f242d' : 'transparent',
+                    color: modoDimension === '3d' ? '#f3f4f6' : '#8b92a5',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                  title="Vista 3D procedural generada desde la placa"
+                >
+                  3D
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setEspejoHorizontal(prev => !prev)}
@@ -5892,8 +5945,26 @@ export default function VisorMapeoPCB({
       {/* 3. AREA CENTRAL: LIENZO SVG + PANEL LATERAL */}
       <div style={{ display: 'flex', flex: 1, position: 'relative', minHeight: '500px', overflow: 'hidden' }}>
 
-        {/* LIENZO SVG (Oculto únicamente si Modo Consulta está en vista solo 'esquema') */}
-        {(!esModoVista || layoutConsulta !== 'esquema') && (
+        {/* VISOR 3D PROCEDURAL (Cuando Modo Consulta está en 3D) */}
+        {esModoVista && modoDimension === '3d' && layoutConsulta !== 'esquema' && (
+          <Visor3DProceduralPCB
+            componentes={componentes}
+            placaSize={placaSize}
+            cadOutline={cadOutline}
+            imgCaraA={imgPlacaCaraAUrl !== IMAGEN_PREDETERMINADA ? imgPlacaCaraAUrl : ''}
+            imgCaraB={imgPlacaCaraBUrl || ''}
+            caraPlaca={caraPlaca}
+            selectedCompId={selectedCompId}
+            selectedPadId={selectedPadId}
+            activeNetName={activeNetName}
+            rutasRedes={rutasRedes}
+            onSeleccionarPad={seleccionarPadYNavegar}
+            onCambiarCara={setCaraPlaca}
+          />
+        )}
+
+        {/* LIENZO SVG 2D (Oculto si Modo Consulta está en '3D' o en solo 'esquema') */}
+        {(!esModoVista || (modoDimension === '2d' && layoutConsulta !== 'esquema')) && (
         <div
           ref={svgContainerRef}
           style={{
@@ -9716,7 +9787,9 @@ export default function VisorMapeoPCB({
             flexShrink: 0
           }}>
             <span>
-              {totalPads.toLocaleString()} pads · {netsSet.size.toLocaleString()} líneas · {componentes.length.toLocaleString()} componentes
+              {modoDimension === '3d'
+                ? 'Vista 3D generada desde la placa · arrastra para girar · Shift + arrastrar para mover'
+                : `${totalPads.toLocaleString()} pads · ${netsSet.size.toLocaleString()} líneas · ${componentes.length.toLocaleString()} componentes`}
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
               <span>{imgEsquemaUrl ? 'Esquema disponible' : 'Sin esquema vinculado'}</span>
