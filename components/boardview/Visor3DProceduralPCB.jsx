@@ -118,13 +118,16 @@ export default function Visor3DProceduralPCB({
   const [mostrarTexturaFoto, setMostrarTexturaFoto] = useState(true);
   const [vistaActual, setVistaActual] = useState('isometrica');
   const [corsBloqueado, setCorsBloqueado] = useState(false);
+  const [mostrarNombres3D, setMostrarNombres3D] = useState(() => componentes.length <= 50);
 
   const tieneFoto = Boolean(imgCaraA || imgCaraB);
 
   const esNetActivaValida = Boolean(activeNetName && esRedPropagable(activeNetName));
   const netNormActiva = esNetActivaValida ? normalizarNetName(activeNetName) : '';
 
-  // Etiquetas flotantes: SOLO los componentes de la línea activa (o ICs principales si no hay selección)
+  // Etiquetas flotantes:
+  // - Si hay línea seleccionada: SOLO los componentes que pertenecen a esa línea (máx 16)
+  // - Si no hay línea seleccionada y "Nombres" está activo: muestra los componentes mapeados (máx 40)
   const componentesEtiquetados = useMemo(() => {
     if (esNetActivaValida) {
       return componentes
@@ -135,8 +138,11 @@ export default function Visor3DProceduralPCB({
       const sel = componentes.find(c => c.id === selectedCompId);
       return sel ? [sel] : [];
     }
+    if (mostrarNombres3D) {
+      return componentes.filter(c => c.tipo !== 'Pin_FPC').slice(0, 40);
+    }
     return componentes.filter(c => c.tipo === 'IC' || c.tipo === 'Conector').slice(0, 10);
-  }, [componentes, esNetActivaValida, netNormActiva, selectedCompId]);
+  }, [componentes, esNetActivaValida, netNormActiva, selectedCompId, mostrarNombres3D]);
 
   const etiquetasRef = useRef(componentesEtiquetados);
   useEffect(() => {
@@ -372,19 +378,56 @@ export default function Visor3DProceduralPCB({
       const cw = Math.max(0.45, comp.w * normScale);
       const ch = Math.max(0.45, comp.h * normScale);
       const hVol = cfg.h;
+      const cx3d = to3dX(comp.x + comp.w / 2);
+      const cz3d = to3dZ(comp.y + comp.h / 2);
+      const cy3d = dir * (boardThick / 2 + hVol / 2 + 0.05);
 
-      const geo = new THREE.BoxGeometry(cw, hVol, ch);
-      const mat = getMat(estaActivo ? COLOR_SELECCION_3D : cfg.color);
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(
-        to3dX(comp.x + comp.w / 2),
-        dir * (boardThick / 2 + hVol / 2 + 0.04),
-        to3dZ(comp.y + comp.h / 2)
-      );
-      mesh.userData = { comp, pad: comp.pads?.[0] || null };
-      scene.add(mesh);
-      pickableMeshes.push(mesh);
-      disposables.push(geo);
+      const esPasivo2Pin = (comp.tipo === 'Resistencia' || comp.tipo === 'Capacitor' || comp.tipo === 'Bobina' || comp.tipo === 'Diodo');
+
+      if (esPasivo2Pin) {
+        // Geometría SMD realista: 2 terminales metálicos plateados + cuerpo central
+        const horiz = cw >= ch;
+        const largo = horiz ? cw * 0.92 : ch * 0.92;
+        const ancho = horiz ? ch * 0.84 : cw * 0.84;
+        const capLen = Math.max(0.12, largo * 0.22);
+        const bodyLen = Math.max(0.2, largo - capLen * 2);
+
+        const bodyGeo = new THREE.BoxGeometry(horiz ? bodyLen : ancho, hVol, horiz ? ancho : bodyLen);
+        const capGeo = new THREE.BoxGeometry(horiz ? capLen : ancho * 1.02, hVol * 1.02, horiz ? ancho * 1.02 : capLen);
+
+        const bodyMat = getMat(estaActivo ? COLOR_SELECCION_3D : cfg.color);
+        const capMat = getMat(estaActivo ? 0xfca5a5 : 0xb8c0cc);
+
+        const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+        bodyMesh.position.set(cx3d, cy3d, cz3d);
+        bodyMesh.userData = { comp, pad: comp.pads?.[0] || null };
+        scene.add(bodyMesh);
+        pickableMeshes.push(bodyMesh);
+
+        const offset = bodyLen / 2 + capLen / 2;
+        const cap1 = new THREE.Mesh(capGeo, capMat);
+        cap1.position.set(horiz ? cx3d - offset : cx3d, cy3d, horiz ? cz3d : cz3d - offset);
+        cap1.userData = { comp, pad: comp.pads?.[0] || null };
+        scene.add(cap1);
+        pickableMeshes.push(cap1);
+
+        const cap2 = new THREE.Mesh(capGeo, capMat);
+        cap2.position.set(horiz ? cx3d + offset : cx3d, cy3d, horiz ? cz3d : cz3d + offset);
+        cap2.userData = { comp, pad: comp.pads?.[1] || comp.pads?.[0] || null };
+        scene.add(cap2);
+        pickableMeshes.push(cap2);
+
+        disposables.push(bodyGeo, capGeo);
+      } else {
+        const geo = new THREE.BoxGeometry(cw, hVol, ch);
+        const mat = getMat(estaActivo ? COLOR_SELECCION_3D : cfg.color);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(cx3d, cy3d, cz3d);
+        mesh.userData = { comp, pad: comp.pads?.[0] || null };
+        scene.add(mesh);
+        pickableMeshes.push(mesh);
+        disposables.push(geo);
+      }
     });
 
     // 4. InstancedMesh único para TODOS los pads (60 FPS incluso con miles de pads)
@@ -572,7 +615,7 @@ export default function Visor3DProceduralPCB({
       sceneCtxRef.current = null;
     };
   }, [
-    componentes, cadOutline, imgCaraA, imgCaraB, mostrarTexturaFoto,
+    componentes, cadOutline, imgCaraA, imgCaraB, mostrarTexturaFoto, mostrarNombres3D,
     selectedCompId, selectedPadId, esNetActivaValida, netNormActiva,
     rutasRedes, w3d, h3d, normScale, to3dX, to3dZ, caraPlaca, onSeleccionarPad
   ]);
@@ -660,6 +703,28 @@ export default function Visor3DProceduralPCB({
             {btn.label}
           </button>
         ))}
+
+        <button
+          type="button"
+          onClick={() => setMostrarNombres3D(prev => !prev)}
+          style={{
+            padding: '4px 8px',
+            borderRadius: '4px',
+            borderLeft: '1px solid #1f242d',
+            borderTop: 'none',
+            borderRight: 'none',
+            borderBottom: 'none',
+            backgroundColor: mostrarNombres3D ? '#162032' : 'transparent',
+            color: mostrarNombres3D ? '#93c5fd' : '#8b92a5',
+            fontSize: '0.7rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            marginLeft: '2px'
+          }}
+          title="Mostrar u ocultar etiquetas de nombres sobre los componentes en 3D"
+        >
+          Nombres
+        </button>
 
         {tieneFoto && (
           <button

@@ -3384,18 +3384,14 @@ export default function VisorMapeoPCB({
     if (comp.h > comp.w) {
       return (
         <g opacity={showComponentNames ? 1 : 0} style={{ transition: 'opacity 0.2s' }}>
-          <text x={xCenter} y={comp.y + pad1.y_rel + pad1.h / 2 + fontSizePad / 3} textAnchor="middle" style={{ ...monoStyle, fontSize: `${fontSizePad}px`, fill: '#aaaaaa' }}>1</text>
           <text x={xCenter} y={yCenter + fontSizeComp / 3} textAnchor="middle" style={{ ...monoStyle, fill: '#ffffff', fontSize: `${fontSizeComp}px` }}>{comp.nombre}</text>
-          <text x={xCenter} y={comp.y + pad2.y_rel + pad2.h / 2 + fontSizePad / 3} textAnchor="middle" style={{ ...monoStyle, fontSize: `${fontSizePad}px`, fill: '#aaaaaa' }}>2</text>
         </g>
       );
     }
 
     return (
       <g opacity={showComponentNames ? 1 : 0} style={{ transition: 'opacity 0.2s' }}>
-        <text x={comp.x + pad1.x_rel + pad1.w / 2} y={yCenter + fontSizePad / 3} textAnchor="middle" style={{ ...monoStyle, fontSize: `${fontSizePad}px`, fill: '#aaaaaa' }}>1</text>
         <text x={xCenter} y={yCenter + fontSizeComp / 3} textAnchor="middle" style={{ ...monoStyle, fontSize: `${fontSizeComp}px` }}>{comp.nombre}</text>
-        <text x={comp.x + pad2.x_rel + pad2.w / 2} y={yCenter + fontSizePad / 3} textAnchor="middle" style={{ ...monoStyle, fontSize: `${fontSizePad}px`, fill: '#aaaaaa' }}>2</text>
       </g>
     );
   };
@@ -6693,22 +6689,22 @@ export default function VisorMapeoPCB({
                 className="interactive-handle"
                 onMouseDown={(e) => e.stopPropagation()}
                 style={{
-                position: 'absolute',
-                top: modoMedicionGuiada ? (pinFpcActivoParaVincular ? '105px' : '60px') : '12px',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                zIndex: 112,
-                backgroundColor: avisoHudInline.tipo === 'exito' ? '#0d231c' : (avisoHudInline.tipo === 'completado' ? '#131d2e' : '#261c0c'),
-                border: `1px solid ${avisoHudInline.tipo === 'exito' ? '#10b981' : (avisoHudInline.tipo === 'completado' ? '#3b82f6' : '#f59e0b')}`,
-                borderRadius: '6px',
-                padding: '6px 12px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                color: '#f3f4f6',
-                fontSize: '0.72rem',
-                pointerEvents: 'auto'
-              }}>
+                  position: 'absolute',
+                  top: modoMedicionGuiada ? (pinFpcActivoParaVincular ? '105px' : '60px') : '12px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 112,
+                  backgroundColor: avisoHudInline.tipo === 'exito' ? '#0d231c' : (avisoHudInline.tipo === 'completado' ? '#131d2e' : '#261c0c'),
+                  border: `1px solid ${avisoHudInline.tipo === 'exito' ? '#10b981' : (avisoHudInline.tipo === 'completado' ? '#3b82f6' : '#f59e0b')}`,
+                  borderRadius: '6px',
+                  padding: '6px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  color: '#f3f4f6',
+                  fontSize: '0.72rem',
+                  pointerEvents: 'auto'
+                }}>
                 <span>{avisoHudInline.texto}</span>
                 {avisoHudInline.accionLabel && (
                   <button
