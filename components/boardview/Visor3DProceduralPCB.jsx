@@ -873,33 +873,33 @@ export default function Visor3DProceduralPCB({
         <div
           style={{
             position: 'absolute',
-            top: '12px',
+            top: '14px',
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 35,
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '8px',
+            gap: '10px',
             backgroundColor: '#111317',
-            border: '1px solid #2b3240',
-            borderRadius: '6px',
-            padding: '4px 10px',
+            border: '1px solid #3a4354',
+            borderRadius: '8px',
+            padding: '7px 15px',
             fontFamily: "Consolas, 'JetBrains Mono', monospace",
-            fontSize: '0.74rem',
+            fontSize: '0.92rem',
             color: '#f3f4f6'
           }}
         >
           <span
             style={{
-              width: '7px',
-              height: '7px',
+              width: '9px',
+              height: '9px',
               borderRadius: '50%',
               backgroundColor: '#ef4444',
               flexShrink: 0
             }}
           />
-          <span style={{ fontWeight: 700, letterSpacing: '0.02em' }}>{activeNetName}</span>
-          <span style={{ color: '#8b92a5', fontSize: '0.69rem' }}>
+          <span style={{ fontWeight: 700, letterSpacing: '0.03em' }}>{activeNetName}</span>
+          <span style={{ color: '#9ca3af', fontSize: '0.8rem', borderLeft: '1px solid #2b3240', paddingLeft: '10px' }}>
             {totalPuntosNetActiva} {totalPuntosNetActiva === 1 ? 'punto' : 'puntos'}
           </span>
           {onLimpiarSeleccion && (
@@ -911,15 +911,16 @@ export default function Visor3DProceduralPCB({
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: 'transparent',
-                border: 'none',
-                color: '#8b92a5',
+                backgroundColor: '#161920',
+                border: '1px solid #2b3240',
+                borderRadius: '5px',
+                color: '#cbd5e1',
                 cursor: 'pointer',
-                padding: '1px',
-                marginLeft: '2px'
+                padding: '3px',
+                marginLeft: '4px'
               }}
             >
-              <X size={13} />
+              <X size={15} />
             </button>
           )}
         </div>
