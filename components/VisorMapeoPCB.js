@@ -11,6 +11,13 @@ import SelectorTipoLinea from './SelectorTipoLinea';
 import BandejaPinesFPC from './BandejaPinesFPC';
 import ModalColoresLineas from './boardview/ModalColoresLineas';
 import InspectorConsultaPro from './boardview/InspectorConsultaPro';
+import BarraSelloSMD from './boardview/BarraSelloSMD';
+import {
+  esTipoSelloSmd,
+  extraerDimensionesDesdeComponente,
+  calcularGeometriaSello,
+  construirComponenteSelloSMD
+} from '../utils/smdStampPresets';
 
 const Visor3DProceduralPCB = dynamic(() => import('./boardview/Visor3DProceduralPCB'), {
   ssr: false,
@@ -788,6 +795,50 @@ export default function VisorMapeoPCB({
   const panDownPosRef = useRef(null);
   const cerrarContornoPcbRef = useRef(null);
   cerrarContornoPcbRef.current = cerrarContornoPcb;
+
+  // Estados y refs del Sello SMD en 1 Clic (0% CPU / 60 FPS vía ref SVG)
+  const [modoSelloSmd, setModoSelloSmd] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('boardview_smd_stamp_cfg') || '{}');
+      return Boolean(saved.modoSelloSmd);
+    } catch { return false; }
+  });
+  const [selloPreset, setSelloPreset] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('boardview_smd_stamp_cfg') || '{}');
+      return saved.selloPreset || '0402';
+    } catch { return '0402'; }
+  });
+  const [selloEscala, setSelloEscala] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('boardview_smd_stamp_cfg') || '{}');
+      return Number(saved.selloEscala) || 1.0;
+    } catch { return 1.0; }
+  });
+  const [selloDimsCustom, setSelloDimsCustom] = useState(null);
+  const [selloRotado90, setSelloRotado90] = useState(false);
+  const selloGhostGroupRef = useRef(null);
+  const modoSelloSmdRef = useRef(modoSelloSmd);
+  const tipoDrawingRef = useRef(tipoDrawing);
+  useEffect(() => { modoSelloSmdRef.current = modoSelloSmd; }, [modoSelloSmd]);
+  useEffect(() => { tipoDrawingRef.current = tipoDrawing; }, [tipoDrawing]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('boardview_smd_stamp_cfg', JSON.stringify({
+        modoSelloSmd,
+        selloPreset: selloPreset === 'custom' ? '0402' : selloPreset,
+        selloEscala
+      }));
+    } catch {}
+  }, [modoSelloSmd, selloPreset, selloEscala]);
+
+  const selloGeometria = useMemo(() => calcularGeometriaSello({
+    preset: selloPreset,
+    escala: selloEscala,
+    dimsCustom: selloDimsCustom,
+    rotado90: selloRotado90
+  }), [selloPreset, selloEscala, selloDimsCustom, selloRotado90]);
+
   const esModoVistaRef = useRef(esModoVista);
   const searchInputRef = useRef(null);
   const statusCoordsRef = useRef(null);
@@ -981,8 +1032,15 @@ export default function VisorMapeoPCB({
           rehacer();
         }
       }
-      if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && puedeEditarMapaRef.current && selectedCompId && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'SELECT') {
-        rotarComponente(selectedCompId);
+      if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && puedeEditarMapaRef.current && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'SELECT') {
+        if (toolRef.current === 'drawSMD' && modoSelloSmdRef.current && esTipoSelloSmd(tipoDrawingRef.current)) {
+          e.preventDefault();
+          setSelloRotado90(prev => !prev);
+          return;
+        }
+        if (selectedCompId) {
+          rotarComponente(selectedCompId);
+        }
       }
       // Navegación de pads con flechas izquierda / derecha
       if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'SELECT') {
@@ -2015,6 +2073,31 @@ export default function VisorMapeoPCB({
 
     if (tool === 'drawSMD') {
       e.preventDefault();
+      // Modo Sello SMD en 1 Clic (para Capacitor, Resistencia, Bobina y Diodo)
+      if (modoSelloSmd && esTipoSelloSmd(tipoDrawing) && e.button === 0) {
+        const nuevoComp = construirComponenteSelloSMD({
+          xCentro: coords.x,
+          yCentro: coords.y,
+          tipo: tipoDrawing,
+          cara: caraPlaca,
+          preset: selloPreset,
+          escala: selloEscala,
+          dimsCustom: selloDimsCustom,
+          rotado90: selloRotado90,
+          componentesExistentes: componentes,
+          tipoAbreviaturas: TIPO_ABREVIATURAS
+        });
+        guardarSnapshotHistorial();
+        setComponentes(prev => [...prev, nuevoComp]);
+        setSelectedCompId(nuevoComp.id);
+        setSelectedPadId('1');
+        playBeep();
+        if (!dibujoContinuo) {
+          setTool('select');
+          if (selloGhostGroupRef.current) selloGhostGroupRef.current.style.display = 'none';
+        }
+        return;
+      }
       if (drawingStep === 0) {
         setDrawingStep(1);
         setStartPoint({ x: coords.x, y: coords.y });
@@ -2042,6 +2125,14 @@ export default function VisorMapeoPCB({
     }
     if (tool === 'drawOutline') {
       setOutlineCursor({ x: Math.round(coords.x), y: Math.round(coords.y) });
+    }
+    if (selloGhostGroupRef.current) {
+      if (tool === 'drawSMD' && modoSelloSmd && esTipoSelloSmd(tipoDrawing) && !isPanning) {
+        selloGhostGroupRef.current.setAttribute('transform', `translate(${Math.round(coords.x)}, ${Math.round(coords.y)})`);
+        selloGhostGroupRef.current.style.display = '';
+      } else {
+        selloGhostGroupRef.current.style.display = 'none';
+      }
     }
 
     if (isPanning) {
@@ -6196,7 +6287,13 @@ export default function VisorMapeoPCB({
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
-            onMouseLeave={() => { setIsPanning(false); setIsDraggingComp(false); setHoveredComp(null); lastMouseCanvasPosRef.current = null; }}
+            onMouseLeave={() => {
+              setIsPanning(false);
+              setIsDraggingComp(false);
+              setHoveredComp(null);
+              lastMouseCanvasPosRef.current = null;
+              if (selloGhostGroupRef.current) selloGhostGroupRef.current.style.display = 'none';
+            }}
             onContextMenu={(e) => e.preventDefault()}
           >
             {/* MODAL DE AYUDA RÁPIDA Y ATAJOS DENTRO DEL BOARDVIEW */}
@@ -7216,68 +7313,103 @@ export default function VisorMapeoPCB({
 
             {/* Banner Flotante HUD cuando la herramienta Dibujar SMD está activa */}
             {tool === 'drawSMD' && (
-              <div style={{
-                position: 'absolute',
-                top: '16px',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                backgroundColor: 'rgba(15, 23, 42, 0.96)',
-                border: '2px solid #f59e0b',
-                borderRadius: '10px',
-                padding: '8px 18px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                boxShadow: '0 8px 30px rgba(245, 158, 11, 0.45)',
-                backdropFilter: 'blur(8px)',
-                zIndex: 35,
-                animation: 'pulseGlow 2.5s infinite ease-in-out'
-              }}>
-                <span style={{ fontSize: '0.82rem', color: '#fbbf24', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  ✏️ DIBUJAR: {
-                    tipoDrawing === 'Bobina' ? '🌀 Bobina (L) — Serie (Sin GND)' :
-                      tipoDrawing === 'Diodo' ? '🔺 Diodo (D) — Serie (Ánodo/Cátodo)' :
-                        tipoDrawing === 'Resistencia' ? '🟣 Resistencia (R) — Serie' :
-                          tipoDrawing === 'Pin_FPC' ? '📍 Pin FPC (J) — 1 Solo Pin Rectangular' :
-                            tipoDrawing === 'Peine_FPC' ? `🔌 Peine FPC (${peineFpcPines} pines · ${peineFpcFilas} fila${peineFpcFilas > 1 ? 's' : ''})` :
-                              tipoDrawing === 'IC' ? 'IC (U) — Arrastra sobre el integrado' :
-                                tipoDrawing === 'Conector' ? 'Conector (J) — Arrastra sobre el conector' :
-                                  tipoDrawing === 'TestPoint' ? 'Test Point (TP) — 1 Solo Pin Circular' :
-                                    tipoDrawing === 'Transistor' ? 'Transistor (Q) — 3 Pines (SOT-23 / 2E)' :
-                                      'Capacitor (C) — Filtro GND'
-                  }
-                </span>
-                <span style={{ fontSize: '0.78rem', color: '#e2e8f0' }}>
-                  {tipoDrawing === 'Peine_FPC' ? (
-                    drawingStep === 0 ? 'Arrastra un rectángulo cubriendo el conector FPC en la foto' : 'Suelta el mouse para generar todos los pines auto-numerados'
-                  ) : (tipoDrawing === 'IC' || tipoDrawing === 'Conector' || tipoDrawing === 'Pin_FPC' || tipoDrawing === 'TestPoint') ? (
-                    drawingStep === 0 ? `Haz clic o arrastra sobre el ${tipoDrawing === 'IC' ? 'integrado' : (tipoDrawing === 'Conector' ? 'conector' : 'punto')}${dibujoContinuo ? ' (Ráfaga activa)' : ''}` : 'Suelta el mouse para fijar'
-                  ) : (
-                    <>
-                      {drawingStep === 0 && '👉 Paso 1: Arrastra sobre el 1er Pad'}
-                      {drawingStep === 1 && '👉 Paso 1: Suelta para fijar tamaño'}
-                      {drawingStep === 2 && `👉 Paso 2: Clic en el 2do Pad (${isShiftDown ? '🔒 Eje bloqueado' : 'Shift alinea recto'})`}
-                    </>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => { setTool('select'); setDrawingStep(0); setPad1Temp(null); setPad2Temp(null); }}
-                  style={{
-                    padding: '4px 10px',
-                    backgroundColor: '#374151',
-                    border: '1px solid #4b5563',
-                    color: '#f3f4f6',
-                    borderRadius: '6px',
-                    fontSize: '0.73rem',
-                    fontWeight: 'bold',
-                    cursor: 'pointer'
+              esTipoSelloSmd(tipoDrawing) ? (
+                <BarraSelloSMD
+                  tipoDrawing={tipoDrawing}
+                  modoSelloSmd={modoSelloSmd}
+                  onToggleModoSello={(activar) => {
+                    setModoSelloSmd(activar);
+                    setDrawingStep(0);
+                    setPad1Temp(null);
+                    setPad2Temp(null);
                   }}
-                  title="Salir del modo dibujo y volver al puntero (o presiona ESC)"
-                >
-                  ✕ Salir a Puntero (ESC)
-                </button>
-              </div>
+                  selloPreset={selloPreset}
+                  onSeleccionarPreset={(p) => setSelloPreset(p)}
+                  selloEscala={selloEscala}
+                  onCambiarEscala={(delta) => setSelloEscala(prev => Math.max(0.4, Math.min(2.5, Number((prev + delta).toFixed(1)))))}
+                  selloRotado90={selloRotado90}
+                  onToggleRotar={() => setSelloRotado90(prev => !prev)}
+                  selloDimsCustom={selloDimsCustom}
+                  puedeCalibrarDesdeSeleccion={Boolean(extraerDimensionesDesdeComponente(compActivo))}
+                  onCalibrarDesdeSeleccion={() => {
+                    const dims = extraerDimensionesDesdeComponente(compActivo);
+                    if (!dims) return;
+                    setSelloDimsCustom({ w: dims.w, h: dims.h, padFrac: dims.padFrac });
+                    setSelloPreset('custom');
+                    setSelloRotado90(Boolean(dims.rotadoInicial));
+                  }}
+                  dibujoContinuo={dibujoContinuo}
+                  onToggleContinuo={(v) => setDibujoContinuo(v)}
+                  drawingStep={drawingStep}
+                  isShiftDown={isShiftDown}
+                  onSalir={() => {
+                    setTool('select');
+                    setDrawingStep(0);
+                    setPad1Temp(null);
+                    setPad2Temp(null);
+                    if (selloGhostGroupRef.current) selloGhostGroupRef.current.style.display = 'none';
+                  }}
+                />
+              ) : (
+                <div style={{
+                  position: 'absolute',
+                  top: '16px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  backgroundColor: 'rgba(15, 23, 42, 0.96)',
+                  border: '2px solid #f59e0b',
+                  borderRadius: '10px',
+                  padding: '8px 18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  boxShadow: '0 8px 30px rgba(245, 158, 11, 0.45)',
+                  backdropFilter: 'blur(8px)',
+                  zIndex: 35,
+                  animation: 'pulseGlow 2.5s infinite ease-in-out'
+                }}>
+                  <span style={{ fontSize: '0.82rem', color: '#fbbf24', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    DIBUJAR: {
+                      tipoDrawing === 'Pin_FPC' ? 'Pin FPC (J) — 1 Solo Pin Rectangular' :
+                        tipoDrawing === 'Peine_FPC' ? `Peine FPC (${peineFpcPines} pines · ${peineFpcFilas} fila${peineFpcFilas > 1 ? 's' : ''})` :
+                          tipoDrawing === 'IC' ? 'IC (U) — Arrastra sobre el integrado' :
+                            tipoDrawing === 'Conector' ? 'Conector (J) — Arrastra sobre el conector' :
+                              tipoDrawing === 'TestPoint' ? 'Test Point (TP) — 1 Solo Pin Circular' :
+                                'Transistor (Q) — 3 Pines (SOT-23 / 2E)'
+                    }
+                  </span>
+                  <span style={{ fontSize: '0.78rem', color: '#e2e8f0' }}>
+                    {tipoDrawing === 'Peine_FPC' ? (
+                      drawingStep === 0 ? 'Arrastra un rectángulo cubriendo el conector FPC en la foto' : 'Suelta el mouse para generar todos los pines auto-numerados'
+                    ) : (tipoDrawing === 'IC' || tipoDrawing === 'Conector' || tipoDrawing === 'Pin_FPC' || tipoDrawing === 'TestPoint') ? (
+                      drawingStep === 0 ? `Haz clic o arrastra sobre el ${tipoDrawing === 'IC' ? 'integrado' : (tipoDrawing === 'Conector' ? 'conector' : 'punto')}${dibujoContinuo ? ' (Ráfaga activa)' : ''}` : 'Suelta el mouse para fijar'
+                    ) : (
+                      <>
+                        {drawingStep === 0 && 'Paso 1: Arrastra sobre el 1er Pad'}
+                        {drawingStep === 1 && 'Paso 1: Suelta para fijar tamaño'}
+                        {drawingStep === 2 && `Paso 2: Clic en el 2do Pad (${isShiftDown ? 'Eje bloqueado' : 'Shift alinea recto'})`}
+                      </>
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => { setTool('select'); setDrawingStep(0); setPad1Temp(null); setPad2Temp(null); }}
+                    style={{
+                      padding: '4px 10px',
+                      backgroundColor: '#374151',
+                      border: '1px solid #4b5563',
+                      color: '#f3f4f6',
+                      borderRadius: '6px',
+                      fontSize: '0.73rem',
+                      fontWeight: 'bold',
+                      cursor: 'pointer'
+                    }}
+                    title="Salir del modo dibujo y volver al puntero (o presiona ESC)"
+                  >
+                    Salir a Puntero (ESC)
+                  </button>
+                </div>
+              )
             )}
 
             {/* Notificación flotante de estado de carga y optimización de imágenes */}
@@ -7997,7 +8129,49 @@ export default function VisorMapeoPCB({
                 ))}
 
                 {/* DIBUJO TEMPORAL */}
-                {tool === 'drawSMD' && (
+                {tool === 'drawSMD' && modoSelloSmd && esTipoSelloSmd(tipoDrawing) && puedeEditarMapa && (
+                  <g
+                    ref={selloGhostGroupRef}
+                    style={{ pointerEvents: 'none', display: 'none' }}
+                  >
+                    <rect
+                      x={-selloGeometria.w / 2}
+                      y={-selloGeometria.h / 2}
+                      width={selloGeometria.w}
+                      height={selloGeometria.h}
+                      rx="2"
+                      fill="rgba(59, 130, 246, 0.14)"
+                      stroke="#93c5fd"
+                      strokeWidth="1.2"
+                      strokeDasharray="3, 2"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <rect
+                      x={-selloGeometria.w / 2 + selloGeometria.pad1.x_rel}
+                      y={-selloGeometria.h / 2 + selloGeometria.pad1.y_rel}
+                      width={selloGeometria.pad1.w}
+                      height={selloGeometria.pad1.h}
+                      rx="1.5"
+                      fill="rgba(212, 175, 55, 0.55)"
+                      stroke="#d4af37"
+                      strokeWidth="1"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <rect
+                      x={-selloGeometria.w / 2 + selloGeometria.pad2.x_rel}
+                      y={-selloGeometria.h / 2 + selloGeometria.pad2.y_rel}
+                      width={selloGeometria.pad2.w}
+                      height={selloGeometria.pad2.h}
+                      rx="1.5"
+                      fill={tipoDrawing === 'Capacitor' ? 'rgba(75, 85, 99, 0.7)' : 'rgba(212, 175, 55, 0.55)'}
+                      stroke={tipoDrawing === 'Capacitor' ? '#9ca3af' : '#d4af37'}
+                      strokeWidth="1"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </g>
+                )}
+
+                {tool === 'drawSMD' && (!modoSelloSmd || !esTipoSelloSmd(tipoDrawing)) && (
                   <g style={{ pointerEvents: 'none' }}>
                     {pad1Temp && (
                       <rect
