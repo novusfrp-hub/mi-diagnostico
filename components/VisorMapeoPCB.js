@@ -4134,7 +4134,7 @@ export default function VisorMapeoPCB({
         texto: `⚠️ Sin nube (${res.error}). Respaldado en este navegador.`
       });
     }
-  }, [onGuardar, puedeEditarMapa, guardando, sectores, sectorPlaca, imgPlacaCaraAUrl, imgPlacaCaraBUrl, imgEsquemaUrl, componentes, rutasRedes, secuencias]);
+  }, [onGuardar, puedeEditarMapa, guardando, sectores, sectorPlaca, imgPlacaCaraAUrl, imgPlacaCaraBUrl, imgEsquemaUrl, componentes, rutasRedes, secuencias, contornoPlaca, colorPlacaBitmap]);
 
   useEffect(() => {
     guardarManualRef.current = ejecutarGuardadoManualBoardview;
