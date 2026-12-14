@@ -492,6 +492,15 @@ export default function Visor3DProceduralPCB({
     const rectPadsList = [];
     const circlePadsList = [];
 
+    const esPadActivo3D = (c, p) => {
+      if (!p) return false;
+      const esSel = c.id === selectedCompId && p.id === selectedPadId;
+      const esNet = esNetActivaValida && normalizarNetName(p.netName) === netNormActiva;
+      return esSel || esNet;
+    };
+
+    const esPadGnd3D = (p) => Boolean(p && (p.tipo === 'GND' || normalizarNetName(p.netName) === 'GND'));
+
     componentes.forEach(comp => {
       const cara = comp.cara === 'B' ? 'B' : 'A';
       const dir = cara === 'B' ? -1 : 1;
@@ -518,7 +527,8 @@ export default function Visor3DProceduralPCB({
       const esPasivo2Pin = (comp.tipo === 'Resistencia' || comp.tipo === 'Capacitor' || comp.tipo === 'Bobina' || comp.tipo === 'Diodo');
 
       if (comp.tipo === 'Conector' && (comp.pads?.length || 0) >= 4) {
-        // Conector FPC explícito con marco hueco e isla central para ver sus pines
+        // Conector FPC explícito con marco hueco e isla central: la carcasa plástica siempre permanece oscura
+        // para que únicamente se iluminen en rojo coral los pines activos individuales.
         agregarCarcasaHuecaFpc({
           scene,
           disposables,
@@ -528,62 +538,90 @@ export default function Visor3DProceduralPCB({
           ch,
           dir,
           boardThick,
-          matBase: getMat(estaActivo ? COLOR_SELECCION_3D : 0x14171e),
-          matWall: getMat(estaActivo ? COLOR_SELECCION_3D : 0x222731)
+          matBase: getMat(0x14171e),
+          matWall: getMat(0x222731)
         });
       } else if (esPasivo2Pin) {
-        // Geometría SMD realista: 2 terminales metálicos plateados + cuerpo central
+        // Geometría SMD realista: cada terminal metálico se ilumina DE FORMA INDEPENDIENTE según su pad,
+        // manteniendo el cuerpo central en su color físico real (jamás pinta toda la resistencia en rojo).
         const horiz = cw >= ch;
         const largo = horiz ? cw * 0.92 : ch * 0.92;
         const ancho = horiz ? ch * 0.84 : cw * 0.84;
-        const capLen = Math.max(0.12, largo * 0.22);
-        const bodyLen = Math.max(0.2, largo - capLen * 2);
+        const capLen = Math.max(0.14, largo * 0.28);
+        const bodyLen = Math.max(0.18, largo - capLen * 2);
+
+        // Ordenar pads geométricamente para alinear cap1 (-offset) y cap2 (+offset) con el pad real en esa posición
+        const padsOrdenados = [...(comp.pads || [])].sort((a, b) => {
+          const coordA = horiz ? (a.x_rel + a.w / 2) : (a.y_rel + a.h / 2);
+          const coordB = horiz ? (b.x_rel + b.w / 2) : (b.y_rel + b.h / 2);
+          return coordA - coordB;
+        });
+        const padSide1 = padsOrdenados[0] || null;
+        const padSide2 = padsOrdenados[1] || padsOrdenados[0] || null;
+
+        const activo1 = esPadActivo3D(comp, padSide1);
+        const activo2 = padsOrdenados.length > 1 ? esPadActivo3D(comp, padSide2) : activo1;
+
+        const colorCap1 = activo1 ? COLOR_SELECCION_3D : (esPadGnd3D(padSide1) ? 0x6b7280 : 0xb8c0cc);
+        const colorCap2 = activo2 ? COLOR_SELECCION_3D : (esPadGnd3D(padSide2) ? 0x6b7280 : 0xb8c0cc);
 
         const bodyGeo = new THREE.BoxGeometry(horiz ? bodyLen : ancho, hVol, horiz ? ancho : bodyLen);
         const capGeo = new THREE.BoxGeometry(horiz ? capLen : ancho * 1.02, hVol * 1.02, horiz ? ancho * 1.02 : capLen);
 
-        const bodyMat = getMat(estaActivo ? COLOR_SELECCION_3D : cfg.color);
-        const capMat = getMat(estaActivo ? 0xfca5a5 : 0xb8c0cc);
-
-        const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+        const bodyMesh = new THREE.Mesh(bodyGeo, getMat(cfg.color));
         bodyMesh.position.set(cx3d, cy3d, cz3d);
-        bodyMesh.userData = { comp, pad: comp.pads?.[0] || null };
+        bodyMesh.userData = { comp, pad: padSide1, padSide1, padSide2, horiz, cx3d, cz3d };
         scene.add(bodyMesh);
         pickableMeshes.push(bodyMesh);
 
         const offset = bodyLen / 2 + capLen / 2;
-        const cap1 = new THREE.Mesh(capGeo, capMat);
+        const cap1 = new THREE.Mesh(capGeo, getMat(colorCap1));
         cap1.position.set(horiz ? cx3d - offset : cx3d, cy3d, horiz ? cz3d : cz3d - offset);
-        cap1.userData = { comp, pad: comp.pads?.[0] || null };
+        cap1.userData = { comp, pad: padSide1 };
         scene.add(cap1);
         pickableMeshes.push(cap1);
 
-        const cap2 = new THREE.Mesh(capGeo, capMat);
+        const cap2 = new THREE.Mesh(capGeo, getMat(colorCap2));
         cap2.position.set(horiz ? cx3d + offset : cx3d, cy3d, horiz ? cz3d : cz3d + offset);
-        cap2.userData = { comp, pad: comp.pads?.[1] || comp.pads?.[0] || null };
+        cap2.userData = { comp, pad: padSide2 };
         scene.add(cap2);
         pickableMeshes.push(cap2);
 
         disposables.push(bodyGeo, capGeo);
       } else {
         const geo = new THREE.BoxGeometry(cw, hVol, ch);
-        const mat = getMat(estaActivo ? COLOR_SELECCION_3D : cfg.color);
+        const mat = getMat(cfg.color);
         const mesh = new THREE.Mesh(geo, mat);
         mesh.position.set(cx3d, cy3d, cz3d);
         mesh.userData = { comp, pad: comp.pads?.[0] || null };
         scene.add(mesh);
         pickableMeshes.push(mesh);
         disposables.push(geo);
+
+        // Para IC / encapsulados grandes: solo un borde perimetral rojo sutil si está activo (no tapa pads)
+        if (estaActivo) {
+          const yTop = dir * (boardThick / 2 + hVol + 0.09);
+          const hw = cw / 2;
+          const hh = ch / 2;
+          const borderPts = [
+            new THREE.Vector3(cx3d - hw, yTop, cz3d - hh),
+            new THREE.Vector3(cx3d + hw, yTop, cz3d - hh),
+            new THREE.Vector3(cx3d + hw, yTop, cz3d + hh),
+            new THREE.Vector3(cx3d - hw, yTop, cz3d + hh)
+          ];
+          const bGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+          const bMat = new THREE.LineBasicMaterial({ color: COLOR_SELECCION_3D });
+          scene.add(new THREE.LineLoop(bGeo, bMat));
+          disposables.push(bGeo, bMat);
+        }
       }
     });
 
     // Helper para colorear pads en InstancedMesh
     const aplicarColorPad = (colorOut, comp, pad) => {
-      const esSel = comp.id === selectedCompId && pad.id === selectedPadId;
-      const esNet = esNetActivaValida && normalizarNetName(pad.netName) === netNormActiva;
-      if (esSel || esNet) {
+      if (esPadActivo3D(comp, pad)) {
         colorOut.setHex(COLOR_SELECCION_3D);
-      } else if (pad.tipo === 'GND' || pad.netName === 'GND') {
+      } else if (esPadGnd3D(pad)) {
         colorOut.setHex(COLOR_GND_3D);
       } else {
         colorOut.setHex(COLOR_PAD_GOLD);
@@ -763,8 +801,13 @@ export default function Visor3DProceduralPCB({
           const { comp, pad } = circlePadsList[hit.instanceId];
           if (onSeleccionarPad) onSeleccionarPad(comp, pad);
         } else if (hit.object?.userData?.comp) {
-          const { comp, pad } = hit.object.userData;
-          if (onSeleccionarPad && pad) onSeleccionarPad(comp, pad);
+          const ud = hit.object.userData;
+          let padDestino = ud.pad;
+          if (ud.padSide1 && ud.padSide2 && hit.point) {
+            const lado2 = ud.horiz ? (hit.point.x >= ud.cx3d) : (hit.point.z >= ud.cz3d);
+            padDestino = lado2 ? ud.padSide2 : ud.padSide1;
+          }
+          if (onSeleccionarPad && padDestino) onSeleccionarPad(ud.comp, padDestino);
         }
       }
     };

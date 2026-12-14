@@ -7123,97 +7123,97 @@ export default function VisorMapeoPCB({
             )}
 
             {/* BANNER FLOTANTE HUD cuando la herramienta Contorno PCB está activa */}
-          {tool === 'drawOutline' && puedeEditarMapa && (
-            <div
-              className="interactive-handle"
-              onMouseDown={(e) => e.stopPropagation()}
-              style={{
-                position: 'absolute',
-                top: '14px',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                zIndex: 42,
-                backgroundColor: '#111317',
-                border: '1px solid #3b82f6',
-                borderRadius: '8px',
-                padding: '6px 12px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                color: '#e5e7eb',
-                fontSize: '0.73rem',
-                flexWrap: 'wrap',
-                pointerEvents: 'auto'
-              }}
-            >
-              <span style={{ fontWeight: 600, color: '#93c5fd' }}>
-                Contorno PCB ({outlineTemp.length} pts):
-              </span>
-              <span style={{ color: '#8b92a5' }}>
-                Clic en esquinas de la placa y cierra en el punto verde (o Enter).
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', paddingLeft: '6px', borderLeft: '1px solid #1f242d' }}>
-                {[
-                  { hex: '#1c1f26', label: 'Carbón IDE' },
-                  { hex: '#132a1e', label: 'Verde PCB' },
-                  { hex: '#122136', label: 'Azul PCB' },
-                  { hex: '#121418', label: 'Negro Mate' }
-                ].map(preset => (
-                  <button
-                    key={preset.hex}
-                    type="button"
-                    onClick={() => setColorPlacaBitmap(preset.hex)}
-                    title={preset.label}
-                    style={{
-                      width: '15px',
-                      height: '15px',
-                      borderRadius: '50%',
-                      backgroundColor: preset.hex,
-                      border: colorPlacaBitmap === preset.hex ? '2px solid #f3f4f6' : '1px solid #4b5563',
-                      cursor: 'pointer',
-                      padding: 0
-                    }}
-                  />
-                ))}
-              </div>
-              {outlineTemp.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setOutlineTemp(prev => prev.slice(0, -1))}
-                  style={{ padding: '3px 7px', backgroundColor: '#161920', border: '1px solid #1f242d', color: '#cbd5e1', borderRadius: '4px', fontSize: '0.68rem', cursor: 'pointer' }}
-                >
-                  Deshacer punto
-                </button>
-              )}
-              {outlineTemp.length >= 3 && (
-                <button
-                  type="button"
-                  onClick={cerrarContornoPcb}
-                  style={{ padding: '3px 8px', backgroundColor: '#2563eb', border: 'none', color: '#ffffff', borderRadius: '4px', fontSize: '0.68rem', fontWeight: 600, cursor: 'pointer' }}
-                >
-                  Cerrar Contorno
-                </button>
-              )}
-              {contornoPlaca.length > 2 && (
-                <button
-                  type="button"
-                  onClick={() => { guardarSnapshotHistorial(); setContornoPlaca([]); }}
-                  style={{ padding: '3px 7px', backgroundColor: '#221518', border: '1px solid #471d22', color: '#f87171', borderRadius: '4px', fontSize: '0.68rem', cursor: 'pointer' }}
-                >
-                  Borrar guardado
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => { setOutlineTemp([]); setOutlineCursor(null); setTool('select'); }}
-                style={{ padding: '3px 8px', backgroundColor: '#161920', border: '1px solid #1f242d', color: '#9ca3af', borderRadius: '4px', fontSize: '0.68rem', cursor: 'pointer' }}
+            {tool === 'drawOutline' && puedeEditarMapa && (
+              <div
+                className="interactive-handle"
+                onMouseDown={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute',
+                  top: '14px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 42,
+                  backgroundColor: '#111317',
+                  border: '1px solid #3b82f6',
+                  borderRadius: '8px',
+                  padding: '6px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  color: '#e5e7eb',
+                  fontSize: '0.73rem',
+                  flexWrap: 'wrap',
+                  pointerEvents: 'auto'
+                }}
               >
-                Cancelar (Esc)
-              </button>
-            </div>
-          )}
+                <span style={{ fontWeight: 600, color: '#93c5fd' }}>
+                  Contorno PCB ({outlineTemp.length} pts):
+                </span>
+                <span style={{ color: '#8b92a5' }}>
+                  Clic en esquinas de la placa y cierra en el punto verde (o Enter).
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', paddingLeft: '6px', borderLeft: '1px solid #1f242d' }}>
+                  {[
+                    { hex: '#1c1f26', label: 'Carbón IDE' },
+                    { hex: '#132a1e', label: 'Verde PCB' },
+                    { hex: '#122136', label: 'Azul PCB' },
+                    { hex: '#121418', label: 'Negro Mate' }
+                  ].map(preset => (
+                    <button
+                      key={preset.hex}
+                      type="button"
+                      onClick={() => setColorPlacaBitmap(preset.hex)}
+                      title={preset.label}
+                      style={{
+                        width: '15px',
+                        height: '15px',
+                        borderRadius: '50%',
+                        backgroundColor: preset.hex,
+                        border: colorPlacaBitmap === preset.hex ? '2px solid #f3f4f6' : '1px solid #4b5563',
+                        cursor: 'pointer',
+                        padding: 0
+                      }}
+                    />
+                  ))}
+                </div>
+                {outlineTemp.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setOutlineTemp(prev => prev.slice(0, -1))}
+                    style={{ padding: '3px 7px', backgroundColor: '#161920', border: '1px solid #1f242d', color: '#cbd5e1', borderRadius: '4px', fontSize: '0.68rem', cursor: 'pointer' }}
+                  >
+                    Deshacer punto
+                  </button>
+                )}
+                {outlineTemp.length >= 3 && (
+                  <button
+                    type="button"
+                    onClick={cerrarContornoPcb}
+                    style={{ padding: '3px 8px', backgroundColor: '#2563eb', border: 'none', color: '#ffffff', borderRadius: '4px', fontSize: '0.68rem', fontWeight: 600, cursor: 'pointer' }}
+                  >
+                    Cerrar Contorno
+                  </button>
+                )}
+                {contornoPlaca.length > 2 && (
+                  <button
+                    type="button"
+                    onClick={() => { guardarSnapshotHistorial(); setContornoPlaca([]); }}
+                    style={{ padding: '3px 7px', backgroundColor: '#221518', border: '1px solid #471d22', color: '#f87171', borderRadius: '4px', fontSize: '0.68rem', cursor: 'pointer' }}
+                  >
+                    Borrar guardado
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setOutlineTemp([]); setOutlineCursor(null); setTool('select'); }}
+                  style={{ padding: '3px 8px', backgroundColor: '#161920', border: '1px solid #1f242d', color: '#9ca3af', borderRadius: '4px', fontSize: '0.68rem', cursor: 'pointer' }}
+                >
+                  Cancelar (Esc)
+                </button>
+              </div>
+            )}
 
-          {/* Banner Flotante HUD cuando la herramienta Dibujar SMD está activa */}
+            {/* Banner Flotante HUD cuando la herramienta Dibujar SMD está activa */}
             {tool === 'drawSMD' && (
               <div style={{
                 position: 'absolute',
@@ -7644,7 +7644,11 @@ export default function VisorMapeoPCB({
                         const padX = comp.x + pad.x_rel;
                         const padY = comp.y + pad.y_rel;
                         const isPadSelected = selectedCompId === comp.id && selectedPadId === pad.id;
-                        const isNetMatch = activeNetName && pad.netName === activeNetName;
+                        const isNetMatch = Boolean(
+                          activeNetName &&
+                          esRedPropagable(activeNetName) &&
+                          normalizarNetName(pad.netName) === normalizarNetName(activeNetName)
+                        );
                         const isHoveredFpcMatch = hoveredPinFpc && (
                           (pad.fpcRef && String(pad.fpcRef.pinId) === String(hoveredPinFpc.id)) ||
                           (esRedPropagable(pad.netName) && normalizarNetName(pad.netName) === normalizarNetName(hoveredPinFpc.nombre))
