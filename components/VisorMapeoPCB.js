@@ -5,7 +5,7 @@ import {
   Settings, Edit, Edit3, Play, HelpCircle, Activity, Check, AlertTriangle,
   Map, Eye, EyeOff, Clipboard, RefreshCw, ChevronRight, ChevronLeft, CheckCircle2,
   Image as ImageIcon, Upload, RotateCcw, X, Link, Search, RotateCw, Lock, Zap, ArrowLeftRight, Tag, Gauge, FolderOpen, MousePointer, Usb,
-  Palette, PanelRight, Crosshair, FlipHorizontal, Grid
+  Palette, PanelRight, Crosshair, FlipHorizontal, Grid, Hexagon
 } from 'lucide-react';
 import SelectorTipoLinea from './SelectorTipoLinea';
 import BandejaPinesFPC from './BandejaPinesFPC';
@@ -534,6 +534,16 @@ export default function VisorMapeoPCB({
       ? sectoresIniciales[secInit].secuencias
       : [];
   });
+  const [contornoPlaca, setContornoPlaca] = useState(() => {
+    const secInit = sectorInicial || 'Placa Completa';
+    return (sectoresIniciales && Array.isArray(sectoresIniciales[secInit]?.contornoPlaca))
+      ? sectoresIniciales[secInit].contornoPlaca
+      : [];
+  });
+  const [colorPlacaBitmap, setColorPlacaBitmap] = useState(() => {
+    const secInit = sectorInicial || 'Placa Completa';
+    return (sectoresIniciales && sectoresIniciales[secInit]?.colorPlacaBitmap) || '#1c1f26';
+  });
 
   // --- Capas de Imágenes de Fondo (Placa Cara A, Placa Cara B + Esquemático) ---
   const [capaActiva, setCapaActiva] = useState('placa'); // 'placa' | 'esquema'
@@ -667,6 +677,8 @@ export default function VisorMapeoPCB({
         if (secData.imagenCaraB) setImgPlacaCaraBUrl(secData.imagenCaraB);
         setRutasRedes(secData.rutasRedes || {});
         setSecuencias(Array.isArray(secData.secuencias) ? secData.secuencias : []);
+        setContornoPlaca(Array.isArray(secData.contornoPlaca) ? secData.contornoPlaca : []);
+        setColorPlacaBitmap(secData.colorPlacaBitmap || '#1c1f26');
       }
     }
   }, [sectoresIniciales, modeloId, nombreModelo, sectorInicial]);
@@ -753,7 +765,29 @@ export default function VisorMapeoPCB({
   const duplicarCompRef = useRef(null);
   const modoConectarPistasRef = useRef(false);
   const modalAyudaAbiertoRef = useRef(false);
+  const [outlineTemp, setOutlineTemp] = useState([]);
+  const [outlineCursor, setOutlineCursor] = useState(null);
+  const toolRef = useRef(tool);
+  const outlineTempRef = useRef([]);
+  useEffect(() => { toolRef.current = tool; }, [tool]);
+  useEffect(() => { outlineTempRef.current = outlineTemp; }, [outlineTemp]);
+
+  const cerrarContornoPcb = useCallback(() => {
+    const pts = outlineTempRef.current;
+    if (!pts || pts.length < 3) return;
+    guardarSnapshotHistorial();
+    setContornoPlaca(pts);
+    setOutlineTemp([]);
+    setOutlineCursor(null);
+    setTool('select');
+    setAvisoHudInline({
+      tipo: 'exito',
+      texto: `Contorno de placa guardado (${pts.length} vértices). Cambia a modo Bitmap en 2D o 3D para verlo.`
+    });
+  }, []);
   const panDownPosRef = useRef(null);
+  const cerrarContornoPcbRef = useRef(null);
+  cerrarContornoPcbRef.current = cerrarContornoPcb;
   const esModoVistaRef = useRef(esModoVista);
   const searchInputRef = useRef(null);
   const statusCoordsRef = useRef(null);
@@ -975,9 +1009,19 @@ export default function VisorMapeoPCB({
         setConfirmarEliminarCompId(selectedCompId);
         return;
       }
-      // ESC: Cancela modal ayuda, modo fusión, modo conectar pistas, estampado, medición guiada, bandeja FPC o dibujo
+      // Enter: Cerrar contorno PCB si estamos dibujándolo
+      if (e.key === 'Enter' && toolRef.current === 'drawOutline' && outlineTempRef.current.length >= 3) {
+        e.preventDefault();
+        if (cerrarContornoPcbRef.current) cerrarContornoPcbRef.current();
+        return;
+      }
+      // ESC: Cancela modal ayuda, modo fusión, contorno PCB, modo conectar pistas, estampado, medición guiada, bandeja FPC o dibujo
       if (e.key === 'Escape') {
-        if (modoFusionPadOrigenRef.current) {
+        if (toolRef.current === 'drawOutline') {
+          setOutlineTemp([]);
+          setOutlineCursor(null);
+          setTool('select');
+        } else if (modoFusionPadOrigenRef.current) {
           setModoFusionPadOrigen(null);
         } else if (modalAyudaAbiertoRef.current) {
           setModalAyudaAbierto(false);
@@ -1165,6 +1209,8 @@ export default function VisorMapeoPCB({
       caraB: imgPlacaCaraBUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraBUrl,
       esq: imgEsquemaUrl || '',
       rutas: rutasRedes,
+      contorno: contornoPlaca,
+      colorBitmap: colorPlacaBitmap,
       comps: (componentes || []).map(c => ({
         id: c.id, nombre: c.nombre, tipo: c.tipo, cara: c.cara || 'A', x: c.x, y: c.y, w: c.w, h: c.h,
         pads: (c.pads || []).map(p => ({
@@ -1199,7 +1245,9 @@ export default function VisorMapeoPCB({
           imagenEsquema: imgEsquemaUrl,
           componentes: componentes,
           rutasRedes: rutasRedes,
-          secuencias: secuencias
+          secuencias: secuencias,
+          contornoPlaca: contornoPlaca,
+          colorPlacaBitmap: colorPlacaBitmap
         }
       };
       onCambiosRef.current({
@@ -1212,7 +1260,7 @@ export default function VisorMapeoPCB({
       });
     }, 400);
     return () => clearTimeout(t);
-  }, [componentes, imgPlacaCaraAUrl, imgPlacaCaraBUrl, imgEsquemaUrl, sectorPlaca, sectores, modoOperacion, rutasRedes, secuencias, modeloId, nombreModelo]);
+  }, [componentes, imgPlacaCaraAUrl, imgPlacaCaraBUrl, imgEsquemaUrl, sectorPlaca, sectores, modoOperacion, rutasRedes, secuencias, contornoPlaca, colorPlacaBitmap, modeloId, nombreModelo]);
 
   // Sonido Beep Sintetizado de Confirmación (Web Audio API)
   const playBeep = useCallback(() => {
@@ -1951,6 +1999,20 @@ export default function VisorMapeoPCB({
       return;
     }
 
+    if (tool === 'drawOutline' && e.button === 0) {
+      e.preventDefault();
+      const pt = { x: Math.round(coords.x), y: Math.round(coords.y) };
+      if (outlineTemp.length >= 3) {
+        const p0 = outlineTemp[0];
+        if (Math.hypot(pt.x - p0.x, pt.y - p0.y) <= Math.max(10, 14 / zoomRef.current)) {
+          cerrarContornoPcb();
+          return;
+        }
+      }
+      setOutlineTemp(prev => [...prev, pt]);
+      return;
+    }
+
     if (tool === 'drawSMD') {
       e.preventDefault();
       if (drawingStep === 0) {
@@ -1977,6 +2039,9 @@ export default function VisorMapeoPCB({
     lastMouseCanvasPosRef.current = { x: coords.x, y: coords.y };
     if (statusCoordsRef.current) {
       statusCoordsRef.current.textContent = `x ${coords.x.toFixed(1)} · y ${coords.y.toFixed(1)}`;
+    }
+    if (tool === 'drawOutline') {
+      setOutlineCursor({ x: Math.round(coords.x), y: Math.round(coords.y) });
     }
 
     if (isPanning) {
@@ -4045,7 +4110,9 @@ export default function VisorMapeoPCB({
         imagenEsquema: imgEsquemaUrl,
         componentes: compsSeguros,
         rutasRedes: rutasRedes,
-        secuencias: secuencias
+        secuencias: secuencias,
+        contornoPlaca: contornoPlaca,
+        colorPlacaBitmap: colorPlacaBitmap
       }
     };
     const res = await onGuardar({
@@ -4090,7 +4157,9 @@ export default function VisorMapeoPCB({
       imagenEsquema: imgEsquemaUrl,
       componentes: componentes,
       rutasRedes: rutasRedes,
-      secuencias: secuencias
+      secuencias: secuencias,
+      contornoPlaca: contornoPlaca,
+      colorPlacaBitmap: colorPlacaBitmap
     } : (sectores[origen] || {
       nombre: destino,
       imagenCaraA: '',
@@ -4178,7 +4247,9 @@ export default function VisorMapeoPCB({
         imagenEsquema: imgEsquemaUrl,
         componentes: componentes,
         rutasRedes: rutasRedes,
-        secuencias: secuencias
+        secuencias: secuencias,
+        contornoPlaca: contornoPlaca,
+        colorPlacaBitmap: colorPlacaBitmap
       }
     };
 
@@ -4205,6 +4276,8 @@ export default function VisorMapeoPCB({
     setComponentes(Array.isArray(destino.componentes) ? destino.componentes : []);
     setRutasRedes(destino.rutasRedes || {});
     setSecuencias(Array.isArray(destino.secuencias) ? destino.secuencias : []);
+    setContornoPlaca(Array.isArray(destino.contornoPlaca) ? destino.contornoPlaca : []);
+    setColorPlacaBitmap(destino.colorPlacaBitmap || '#1c1f26');
     setHistorialComps([]);
     setFuturoComps([]);
     if (caraObjetivo) {
@@ -5232,31 +5305,61 @@ export default function VisorMapeoPCB({
                   <MousePointer size={13} /> Puntero
                 </button>
                 {puedeEditarMapa && (
-                  <button
-                    onClick={() => {
-                      if (tool === 'drawSMD') {
-                        setTool('select');
-                        setDrawingStep(0);
-                      } else {
-                        setTool('drawSMD');
-                        setDrawingStep(0);
-                      }
-                    }}
-                    style={{
-                      ...styles.toolBtn,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      background: tool === 'drawSMD' ? 'rgba(245, 158, 11, 0.25)' : 'transparent',
-                      color: tool === 'drawSMD' ? '#fbbf24' : '#9ca3af',
-                      border: tool === 'drawSMD' ? '1px solid #f59e0b' : '1px solid transparent',
-                      boxShadow: tool === 'drawSMD' ? '0 0 10px rgba(245, 158, 11, 0.6)' : 'none',
-                      animation: tool === 'drawSMD' ? 'pulseDrawBtn 1.6s infinite' : 'none'
-                    }}
-                    title="Dibujar Componente SMD (Haz clic para alternar o presiona ESC para salir)"
-                  >
-                    <Edit3 size={13} /> {tool === 'drawSMD' ? '✏️ Dibujando SMD' : '+ Dibujar SMD'}
-                  </button>
+                  <>
+                    <button
+                      onClick={() => {
+                        if (tool === 'drawSMD') {
+                          setTool('select');
+                          setDrawingStep(0);
+                        } else {
+                          setTool('drawSMD');
+                          setDrawingStep(0);
+                          setOutlineTemp([]);
+                        }
+                      }}
+                      style={{
+                        ...styles.toolBtn,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        background: tool === 'drawSMD' ? 'rgba(245, 158, 11, 0.25)' : 'transparent',
+                        color: tool === 'drawSMD' ? '#fbbf24' : '#9ca3af',
+                        border: tool === 'drawSMD' ? '1px solid #f59e0b' : '1px solid transparent',
+                        boxShadow: tool === 'drawSMD' ? '0 0 10px rgba(245, 158, 11, 0.6)' : 'none',
+                        animation: tool === 'drawSMD' ? 'pulseDrawBtn 1.6s infinite' : 'none'
+                      }}
+                      title="Dibujar Componente SMD (Haz clic para alternar o presiona ESC para salir)"
+                    >
+                      <Edit3 size={13} /> {tool === 'drawSMD' ? 'Dibujando SMD' : '+ Dibujar SMD'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (tool === 'drawOutline') {
+                          setTool('select');
+                          setOutlineTemp([]);
+                          setOutlineCursor(null);
+                        } else {
+                          setTool('drawOutline');
+                          setDrawingStep(0);
+                          setOutlineTemp([]);
+                        }
+                      }}
+                      style={{
+                        ...styles.toolBtn,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        background: tool === 'drawOutline' ? '#162032' : 'transparent',
+                        color: tool === 'drawOutline' ? '#93c5fd' : '#9ca3af',
+                        border: tool === 'drawOutline' ? '1px solid #3b82f6' : '1px solid transparent'
+                      }}
+                      title="Trazar contorno real de la placa sobre la foto para modo Bitmap 2D y 3D"
+                    >
+                      <Hexagon size={13} /> Contorno PCB
+                    </button>
+                  </>
                 )}
                 <button
                   onClick={() => { setTool('pan'); setDrawingStep(0); }}
@@ -6066,6 +6169,8 @@ export default function VisorMapeoPCB({
             componentes={componentes}
             placaSize={placaSize}
             cadOutline={cadOutline}
+            contornoPlaca={contornoPlaca}
+            colorPlacaBitmap={colorPlacaBitmap}
             imgCaraA={imgPlacaCaraAUrl || ''}
             imgCaraB={imgPlacaCaraBUrl || ''}
             caraPlaca={caraPlaca}
@@ -7017,6 +7122,97 @@ export default function VisorMapeoPCB({
               </div>
             )}
 
+            {/* BANNER FLOTANTE HUD cuando la herramienta Contorno PCB está activa */}
+            {tool === 'drawOutline' && puedeEditarMapa && (
+              <div
+                className="interactive-handle"
+                onMouseDown={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute',
+                  top: '14px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 42,
+                  backgroundColor: '#111317',
+                  border: '1px solid #3b82f6',
+                  borderRadius: '8px',
+                  padding: '6px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  color: '#e5e7eb',
+                  fontSize: '0.73rem',
+                  flexWrap: 'wrap',
+                  pointerEvents: 'auto'
+                }}
+              >
+                <span style={{ fontWeight: 600, color: '#93c5fd' }}>
+                  Contorno PCB ({outlineTemp.length} pts):
+                </span>
+                <span style={{ color: '#8b92a5' }}>
+                  Clic en esquinas de la placa y cierra en el punto verde (o Enter).
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', paddingLeft: '6px', borderLeft: '1px solid #1f242d' }}>
+                  {[
+                    { hex: '#1c1f26', label: 'Carbón IDE' },
+                    { hex: '#132a1e', label: 'Verde PCB' },
+                    { hex: '#122136', label: 'Azul PCB' },
+                    { hex: '#121418', label: 'Negro Mate' }
+                  ].map(preset => (
+                    <button
+                      key={preset.hex}
+                      type="button"
+                      onClick={() => setColorPlacaBitmap(preset.hex)}
+                      title={preset.label}
+                      style={{
+                        width: '15px',
+                        height: '15px',
+                        borderRadius: '50%',
+                        backgroundColor: preset.hex,
+                        border: colorPlacaBitmap === preset.hex ? '2px solid #f3f4f6' : '1px solid #4b5563',
+                        cursor: 'pointer',
+                        padding: 0
+                      }}
+                    />
+                  ))}
+                </div>
+                {outlineTemp.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setOutlineTemp(prev => prev.slice(0, -1))}
+                    style={{ padding: '3px 7px', backgroundColor: '#161920', border: '1px solid #1f242d', color: '#cbd5e1', borderRadius: '4px', fontSize: '0.68rem', cursor: 'pointer' }}
+                  >
+                    Deshacer punto
+                  </button>
+                )}
+                {outlineTemp.length >= 3 && (
+                  <button
+                    type="button"
+                    onClick={cerrarContornoPcb}
+                    style={{ padding: '3px 8px', backgroundColor: '#2563eb', border: 'none', color: '#ffffff', borderRadius: '4px', fontSize: '0.68rem', fontWeight: 600, cursor: 'pointer' }}
+                  >
+                    Cerrar Contorno
+                  </button>
+                )}
+                {contornoPlaca.length > 2 && (
+                  <button
+                    type="button"
+                    onClick={() => { guardarSnapshotHistorial(); setContornoPlaca([]); }}
+                    style={{ padding: '3px 7px', backgroundColor: '#221518', border: '1px solid #471d22', color: '#f87171', borderRadius: '4px', fontSize: '0.68rem', cursor: 'pointer' }}
+                  >
+                    Borrar guardado
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setOutlineTemp([]); setOutlineCursor(null); setTool('select'); }}
+                  style={{ padding: '3px 8px', backgroundColor: '#161920', border: '1px solid #1f242d', color: '#9ca3af', borderRadius: '4px', fontSize: '0.68rem', cursor: 'pointer' }}
+                >
+                  Cancelar (Esc)
+                </button>
+              </div>
+            )}
+
             {/* Banner Flotante HUD cuando la herramienta Dibujar SMD está activa */}
             {tool === 'drawSMD' && (
               <div style={{
@@ -7182,16 +7378,82 @@ export default function VisorMapeoPCB({
 
               <g transform={`translate(${posicion.x}, ${posicion.y}) scale(${zoom})${esModoVista && espejoHorizontal ? ` translate(${placaSize.w}, 0) scale(-1, 1)` : ''}`}>
 
-                {/* CONTORNO VECTORIAL DE PLACA CAD (Cuando se carga .bvr / .brd / .cad / Demo) */}
-                {cadOutline.length > 2 && (
+                {/* CONTORNO VECTORIAL DE PLACA CAD O MODO BITMAP 2D (Cuando se apaga la foto real) */}
+                {cadOutline.length > 2 ? (
                   <polygon
                     points={cadOutline.map(pt => `${pt.x},${pt.y}`).join(' ')}
-                    fill="#181b22"
+                    fill={colorPlacaBitmap || '#181b22'}
                     stroke="#a38452"
                     strokeWidth="1.5"
                     vectorEffect="non-scaling-stroke"
                     style={{ pointerEvents: 'none' }}
                   />
+                ) : !showPlaca && (
+                  contornoPlaca.length > 2 ? (
+                    <polygon
+                      points={contornoPlaca.map(pt => `${pt.x},${pt.y}`).join(' ')}
+                      fill={colorPlacaBitmap || '#1c1f26'}
+                      stroke="#a38452"
+                      strokeWidth="1.5"
+                      vectorEffect="non-scaling-stroke"
+                      style={{ pointerEvents: 'none' }}
+                    />
+                  ) : (
+                    <rect
+                      x="0"
+                      y="0"
+                      width={placaSize.w}
+                      height={placaSize.h}
+                      rx="6"
+                      fill={colorPlacaBitmap || '#1c1f26'}
+                      stroke="#a38452"
+                      strokeWidth="1.5"
+                      vectorEffect="non-scaling-stroke"
+                      style={{ pointerEvents: 'none' }}
+                    />
+                  )
+                )}
+
+                {/* Guía sutil del contorno trazado encima de la foto en Modo Estudio */}
+                {showPlaca && contornoPlaca.length > 2 && puedeEditarMapa && (
+                  <polygon
+                    points={contornoPlaca.map(pt => `${pt.x},${pt.y}`).join(' ')}
+                    fill="none"
+                    stroke="#a38452"
+                    strokeWidth="1.2"
+                    strokeDasharray="6 4"
+                    vectorEffect="non-scaling-stroke"
+                    opacity="0.75"
+                    style={{ pointerEvents: 'none' }}
+                  />
+                )}
+
+                {/* Vista previa en vivo mientras se traza Contorno PCB */}
+                {tool === 'drawOutline' && outlineTemp.length > 0 && (
+                  <g style={{ pointerEvents: 'none' }}>
+                    <polyline
+                      points={[
+                        ...outlineTemp,
+                        ...(outlineCursor ? [outlineCursor] : [])
+                      ].map(pt => `${pt.x},${pt.y}`).join(' ')}
+                      fill="none"
+                      stroke="#a38452"
+                      strokeWidth="1.8"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    {outlineTemp.map((pt, idx) => (
+                      <circle
+                        key={`out_pt_${idx}`}
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={idx === 0 ? 5.5 : 3.5}
+                        fill={idx === 0 ? '#10b981' : '#f3f4f6'}
+                        stroke="#090a0c"
+                        strokeWidth="1.2"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    ))}
+                  </g>
                 )}
 
                 {/* CAPA 1: IMAGEN DE PLACA (CARA A / CARA B) */}
@@ -8118,8 +8380,64 @@ export default function VisorMapeoPCB({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <div style={{ display: 'flex', backgroundColor: '#090a0c', padding: '1px', borderRadius: '4px', border: '1px solid #1f242d', marginRight: '4px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowPlaca(true)}
+                      style={{
+                        padding: '1px 7px',
+                        borderRadius: '3px',
+                        border: 'none',
+                        backgroundColor: showPlaca ? '#1f242d' : 'transparent',
+                        color: showPlaca ? '#f3f4f6' : '#8b92a5',
+                        fontSize: '0.68rem',
+                        fontWeight: 600,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Foto
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowPlaca(false)}
+                      style={{
+                        padding: '1px 7px',
+                        borderRadius: '3px',
+                        border: 'none',
+                        backgroundColor: !showPlaca ? '#162032' : 'transparent',
+                        color: !showPlaca ? '#93c5fd' : '#8b92a5',
+                        fontSize: '0.68rem',
+                        fontWeight: 600,
+                        cursor: 'pointer'
+                      }}
+                      title="Ocultar fotografía y mostrar contorno Bitmap vectorial"
+                    >
+                      Bitmap
+                    </button>
+                  </div>
+
+                  {!showPlaca && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '3px', marginRight: '4px' }} title="Color de placa en modo Bitmap">
+                      {['#1c1f26', '#132a1e', '#122136', '#121418'].map(hex => (
+                        <button
+                          key={hex}
+                          type="button"
+                          onClick={() => setColorPlacaBitmap(hex)}
+                          style={{
+                            width: '12px',
+                            height: '12px',
+                            borderRadius: '50%',
+                            backgroundColor: hex,
+                            border: colorPlacaBitmap === hex ? '1.5px solid #f3f4f6' : '1px solid #4b5563',
+                            cursor: 'pointer',
+                            padding: 0
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
+
                   {[
-                    { id: 'vista', label: 'Vista', active: showPlaca, toggle: () => setShowPlaca(prev => !prev) },
                     { id: 'grid', label: 'Cuadrícula', active: mostrarGridConsulta, toggle: () => setMostrarGridConsulta(prev => !prev) },
                     { id: 'buses', label: 'Buses', active: mostrarBusesColores, toggle: () => setMostrarBusesColores(prev => !prev) },
                     { id: 'bordes', label: 'Bordes', active: showHitbox, toggle: () => setShowHitbox(prev => !prev) },

@@ -27,3 +27,11 @@ Escribes un mensaje (ej. "Agregué falla de batería"), le das al botón azul de
 
 05-05-26
 QUE SE LE PUEDA AGREGAR EL NOMBRE  alas resistencias R200 en las lineas 
+
+
+
+
+13-12-26
+que la silueta de los tespoint al cambiar a 3d se vean redondos 
+he notado que cuando hay varios pines por ejemplo pines fpc se ven relieve y  como un solo bloque de color negro y 
+despues de calcar los componentes de la placa se puede hacer algo asi como cuando se ve  un bitmap el color de la palca y el contorno ? para la version 2d y 3d ? 

@@ -1,15 +1,16 @@
 // components/boardview/Visor3DProceduralPCB.jsx
 // Visor 3D Procedural WebGL (Three.js puro) bajo demanda:
 // - 0% CPU/GPU en reposo (sin bucle requestAnimationFrame continuo)
-// - Soporta fotos reales de Cara A / Cara B como textura 3D o contorno CAD vectorial
-// - Agrupa automáticamente pines Pin_FPC cercanos dentro de una carcasa 3D de conector
+// - Soporta Modo Foto (textura real Cara A / Cara B) y Modo Bitmap (contorno extruido + color PCB)
+// - TestPoints y pads circulares renderizados con CylinderGeometry (100% redondos)
+// - Conectores FPC con marco hueco realista e isla central dejando visibles todos los pines dorados individuales
 // - Resalta en rojo coral (#ef4444) los componentes y pads de la línea seleccionada
 // - Etiquetas HTML flotantes proyectadas en tiempo real vía ref (0 re-renders al orbitar)
 
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Image as ImageIcon } from 'lucide-react';
+import { Image as ImageIcon, Layers } from 'lucide-react';
 import { normalizarNetName, esRedPropagable } from '../../utils/boardviewNetUtils';
 import { resolverAristasRed } from '../BoardviewRatsnest';
 
@@ -17,32 +18,39 @@ const COLOR_SELECCION_3D = 0xef4444;
 const COLOR_GND_3D = 0x4b5563;
 const COLOR_PAD_GOLD = 0xd4af37;
 
+function parseHexColor(hex, fallback = 0x1c1f26) {
+  if (!hex || typeof hex !== 'string') return fallback;
+  const clean = hex.replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return fallback;
+  return parseInt(clean, 16);
+}
+
 function obtenerConfigAlturaTipo(tipo) {
   switch (tipo) {
     case 'IC':
-      return { h: 1.55, color: 0x1a1d23, margin: 0 };
+      return { h: 1.55, color: 0x1a1d23 };
     case 'Conector':
-      return { h: 2.35, color: 0x1e222a, margin: 0 };
+      return { h: 1.25, color: 0x1e222a };
     case 'Bobina':
-      return { h: 1.5, color: 0x32363f, margin: 0 };
+      return { h: 1.5, color: 0x32363f };
     case 'Capacitor':
-      return { h: 0.95, color: 0x7a5b3a, margin: 0 };
+      return { h: 0.95, color: 0x7a5b3a };
     case 'Resistencia':
-      return { h: 0.55, color: 0x181a20, margin: 0 };
+      return { h: 0.55, color: 0x181a20 };
     case 'Diodo':
-      return { h: 0.65, color: 0x1b1f26, margin: 0 };
+      return { h: 0.65, color: 0x1b1f26 };
     case 'Transistor':
-      return { h: 0.75, color: 0x1b1f26, margin: 0 };
+      return { h: 0.75, color: 0x1b1f26 };
     case 'TestPoint':
-      return { h: 0.14, color: 0xd4af37, margin: 0 };
+      return { h: 0.14, color: 0xd4af37 };
     default:
-      return { h: 0.75, color: 0x262a33, margin: 0 };
+      return { h: 0.75, color: 0x262a33 };
   }
 }
 
 /**
- * Agrupa Pin_FPC sueltos cercanos en carcasas 3D de conector para que los mapas
- * hechos pin-a-pin tengan volumen de conector real en 3D.
+ * Agrupa Pin_FPC sueltos cercanos en clústeres para dibujar un marco hueco de conector FPC
+ * alrededor de los pines sin taparlos.
  */
 function detectarClustersFpc(componentes, cara) {
   const pines = componentes.filter(c => (c.cara || 'A') === cara && c.tipo === 'Pin_FPC');
@@ -87,20 +95,72 @@ function detectarClustersFpc(componentes, cara) {
       clusters.push({
         id: `fpc_cluster_${cara}_${i}`,
         cara,
-        x: minX - 4,
-        y: minY - 4,
-        w: (maxX - minX) + 8,
-        h: (maxY - minY) + 8
+        x: minX - 6,
+        y: minY - 6,
+        w: (maxX - minX) + 12,
+        h: (maxY - minY) + 12
       });
     }
   }
   return clusters;
 }
 
+/**
+ * Construye una carcasa hueca realista de conector FPC (base delgada + 4 paredes + isla central)
+ * para que todos los pines individuales queden visibles alrededor/dentro sin quedar tapados.
+ */
+function agregarCarcasaHuecaFpc({ scene, disposables, cx3d, cz3d, cw, ch, dir, boardThick, matBase, matWall }) {
+  const wallH = 1.15;
+  const wallT = Math.max(0.24, Math.min(cw, ch) * 0.11);
+  const baseH = 0.16;
+
+  // Base fina del canal
+  const baseGeo = new THREE.BoxGeometry(cw * 0.94, baseH, ch * 0.94);
+  const baseMesh = new THREE.Mesh(baseGeo, matBase);
+  baseMesh.position.set(cx3d, dir * (boardThick / 2 + baseH / 2), cz3d);
+  scene.add(baseMesh);
+  disposables.push(baseGeo);
+
+  // Paredes Norte / Sur
+  const nsGeo = new THREE.BoxGeometry(cw, wallH, wallT);
+  const wallN = new THREE.Mesh(nsGeo, matWall);
+  wallN.position.set(cx3d, dir * (boardThick / 2 + wallH / 2), cz3d - (ch / 2 - wallT / 2));
+  const wallS = new THREE.Mesh(nsGeo, matWall);
+  wallS.position.set(cx3d, dir * (boardThick / 2 + wallH / 2), cz3d + (ch / 2 - wallT / 2));
+  scene.add(wallN, wallS);
+  disposables.push(nsGeo);
+
+  // Paredes Este / Oeste
+  const ewGeo = new THREE.BoxGeometry(wallT, wallH, Math.max(0.2, ch - wallT * 2));
+  const wallW = new THREE.Mesh(ewGeo, matWall);
+  wallW.position.set(cx3d - (cw / 2 - wallT / 2), dir * (boardThick / 2 + wallH / 2), cz3d);
+  const wallE = new THREE.Mesh(ewGeo, matWall);
+  wallE.position.set(cx3d + (cw / 2 - wallT / 2), dir * (boardThick / 2 + wallH / 2), cz3d);
+  scene.add(wallW, wallE);
+  disposables.push(ewGeo);
+
+  // Isla central si el conector es suficientemente ancho para 2 filas
+  const horizontal = cw >= ch;
+  const minor = horizontal ? ch : cw;
+  const major = horizontal ? cw : ch;
+  if (minor > wallT * 4.5 && major > minor * 1.3) {
+    const islandT = Math.max(0.26, minor * 0.28);
+    const islandL = Math.max(0.5, major - wallT * 3.2);
+    const islandH = 0.88;
+    const islandGeo = new THREE.BoxGeometry(horizontal ? islandL : islandT, islandH, horizontal ? islandT : islandL);
+    const islandMesh = new THREE.Mesh(islandGeo, matBase);
+    islandMesh.position.set(cx3d, dir * (boardThick / 2 + islandH / 2), cz3d);
+    scene.add(islandMesh);
+    disposables.push(islandGeo);
+  }
+}
+
 export default function Visor3DProceduralPCB({
   componentes = [],
   placaSize = { w: 1000, h: 750 },
   cadOutline = [],
+  contornoPlaca = [],
+  colorPlacaBitmap = '#1c1f26',
   imgCaraA = '',
   imgCaraB = '',
   caraPlaca = 'A',
@@ -115,19 +175,22 @@ export default function Visor3DProceduralPCB({
   const labelRefsMap = useRef(new Map());
   const sceneCtxRef = useRef(null);
 
-  const [mostrarTexturaFoto, setMostrarTexturaFoto] = useState(true);
+  const tieneFoto = Boolean(imgCaraA || imgCaraB);
+  const [mostrarTexturaFoto, setMostrarTexturaFoto] = useState(() => tieneFoto);
   const [vistaActual, setVistaActual] = useState('isometrica');
   const [corsBloqueado, setCorsBloqueado] = useState(false);
   const [mostrarNombres3D, setMostrarNombres3D] = useState(() => componentes.length <= 50);
 
-  const tieneFoto = Boolean(imgCaraA || imgCaraB);
+  const outlineActivo = useMemo(() => {
+    if (Array.isArray(contornoPlaca) && contornoPlaca.length > 2) return contornoPlaca;
+    if (Array.isArray(cadOutline) && cadOutline.length > 2) return cadOutline;
+    return [];
+  }, [contornoPlaca, cadOutline]);
 
   const esNetActivaValida = Boolean(activeNetName && esRedPropagable(activeNetName));
   const netNormActiva = esNetActivaValida ? normalizarNetName(activeNetName) : '';
 
-  // Etiquetas flotantes:
-  // - Si hay línea seleccionada: SOLO los componentes que pertenecen a esa línea (máx 16)
-  // - Si no hay línea seleccionada y "Nombres" está activo: muestra los componentes mapeados (máx 40)
+  // Etiquetas flotantes: SOLO los componentes de la línea activa (o los visibles si Nombres está activo)
   const componentesEtiquetados = useMemo(() => {
     if (esNetActivaValida) {
       return componentes
@@ -213,7 +276,7 @@ export default function Visor3DProceduralPCB({
     ctx.animFrameId = requestAnimationFrame(step);
   }, [w3d, h3d, caraPlaca, onCambiarCara]);
 
-  // Inicialización de escena WebGL (solo al montar o cambiar geometría/selección)
+  // Inicialización de escena WebGL
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
@@ -240,8 +303,7 @@ export default function Visor3DProceduralPCB({
     controls.minDistance = 12;
     controls.maxDistance = 380;
 
-    // Iluminación limpia sin sombras costosas
-    const ambient = new THREE.AmbientLight(0xffffff, 0.82);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.84);
     scene.add(ambient);
     const dirTop = new THREE.DirectionalLight(0xffffff, 0.75);
     dirTop.position.set(45, 90, 55);
@@ -252,11 +314,14 @@ export default function Visor3DProceduralPCB({
 
     const disposables = [];
     const pickableMeshes = [];
+    const bitmapColorHex = parseHexColor(colorPlacaBitmap, 0x1c1f26);
 
-    // 1. Sustrato de la placa PCB
-    if (cadOutline && cadOutline.length > 2) {
+    // 1. Sustrato de la placa PCB (Modo Bitmap con contorno extruido vs Modo Foto)
+    const usarBitmapExtruido = !mostrarTexturaFoto && outlineActivo.length > 2;
+
+    if (usarBitmapExtruido || (outlineActivo.length > 2 && !tieneFoto)) {
       const shape = new THREE.Shape();
-      cadOutline.forEach((pt, idx) => {
+      outlineActivo.forEach((pt, idx) => {
         const sx = to3dX(pt.x);
         const sy = -to3dZ(pt.y);
         if (idx === 0) shape.moveTo(sx, sy);
@@ -267,25 +332,41 @@ export default function Visor3DProceduralPCB({
       const extrudeGeo = new THREE.ExtrudeGeometry(shape, { depth: boardThick, bevelEnabled: false });
       extrudeGeo.rotateX(-Math.PI / 2);
       extrudeGeo.translate(0, -boardThick / 2, 0);
-      const boardMat = new THREE.MeshLambertMaterial({ color: 0x22252c });
+      const boardMat = new THREE.MeshLambertMaterial({ color: bitmapColorHex });
       const boardMesh = new THREE.Mesh(extrudeGeo, boardMat);
       scene.add(boardMesh);
       disposables.push(extrudeGeo, boardMat);
 
-      const ptsOutline = cadOutline.map(pt => new THREE.Vector3(to3dX(pt.x), boardThick / 2 + 0.04, to3dZ(pt.y)));
-      const lineGeo = new THREE.BufferGeometry().setFromPoints(ptsOutline);
       const lineMat = new THREE.LineBasicMaterial({ color: 0xa38452 });
-      scene.add(new THREE.LineLoop(lineGeo, lineMat));
-      disposables.push(lineGeo, lineMat);
+      disposables.push(lineMat);
+
+      const ptsTop = outlineActivo.map(pt => new THREE.Vector3(to3dX(pt.x), boardThick / 2 + 0.04, to3dZ(pt.y)));
+      const gTop = new THREE.BufferGeometry().setFromPoints(ptsTop);
+      scene.add(new THREE.LineLoop(gTop, lineMat));
+      disposables.push(gTop);
+
+      const ptsBot = outlineActivo.map(pt => new THREE.Vector3(to3dX(pt.x), -boardThick / 2 - 0.04, to3dZ(pt.y)));
+      const gBot = new THREE.BufferGeometry().setFromPoints(ptsBot);
+      scene.add(new THREE.LineLoop(gBot, lineMat));
+      disposables.push(gBot);
     } else {
       const boxGeo = new THREE.BoxGeometry(w3d, boardThick, h3d);
-      const sideMat = new THREE.MeshLambertMaterial({ color: 0x161920 });
-      const topMat = new THREE.MeshLambertMaterial({ color: 0x23262e });
-      const botMat = new THREE.MeshLambertMaterial({ color: 0x1b1e25 });
+      const sideMat = new THREE.MeshLambertMaterial({ color: 0x14171d });
+      const topMat = new THREE.MeshLambertMaterial({ color: mostrarTexturaFoto ? 0x23262e : bitmapColorHex });
+      const botMat = new THREE.MeshLambertMaterial({ color: mostrarTexturaFoto ? 0x1b1e25 : bitmapColorHex });
       const materials = [sideMat, sideMat, topMat, botMat, sideMat, sideMat];
       const boardMesh = new THREE.Mesh(boxGeo, materials);
       scene.add(boardMesh);
       disposables.push(boxGeo, sideMat, topMat, botMat);
+
+      // Si hay contorno trazado sobre foto, mostrar la silueta dorada como guía
+      if (outlineActivo.length > 2) {
+        const lineMat = new THREE.LineBasicMaterial({ color: 0xa38452 });
+        const ptsTop = outlineActivo.map(pt => new THREE.Vector3(to3dX(pt.x), boardThick / 2 + 0.05, to3dZ(pt.y)));
+        const gTop = new THREE.BufferGeometry().setFromPoints(ptsTop);
+        scene.add(new THREE.LineLoop(gTop, lineMat));
+        disposables.push(lineMat, gTop);
+      }
 
       if (mostrarTexturaFoto) {
         setCorsBloqueado(false);
@@ -303,9 +384,7 @@ export default function Visor3DProceduralPCB({
               requestRender();
             },
             undefined,
-            () => {
-              setCorsBloqueado(true);
-            }
+            () => setCorsBloqueado(true)
           );
         }
         if (imgCaraB) {
@@ -320,33 +399,35 @@ export default function Visor3DProceduralPCB({
               requestRender();
             },
             undefined,
-            () => {
-              setCorsBloqueado(true);
-            }
+            () => setCorsBloqueado(true)
           );
         }
       }
     }
 
-    // 2. Carcasas automáticas para clusters de Pin_FPC
+    // 2. Carcasas huecas automáticas para clusters de Pin_FPC (pines visibles alrededor)
     const clustersA = detectarClustersFpc(componentes, 'A');
     const clustersB = detectarClustersFpc(componentes, 'B');
-    const matHousing = new THREE.MeshLambertMaterial({ color: 0x1b1e26 });
-    disposables.push(matHousing);
+    const matHousingBase = new THREE.MeshLambertMaterial({ color: 0x12141a });
+    const matHousingWall = new THREE.MeshLambertMaterial({ color: 0x1e222b });
+    disposables.push(matHousingBase, matHousingWall);
 
     [...clustersA, ...clustersB].forEach(cl => {
-      const cw = cl.w * normScale;
-      const ch = cl.h * normScale;
-      const hBox = 1.6;
-      const geo = new THREE.BoxGeometry(cw, hBox, ch);
-      const mesh = new THREE.Mesh(geo, matHousing);
-      const dir = cl.cara === 'B' ? -1 : 1;
-      mesh.position.set(to3dX(cl.x + cl.w / 2), dir * (boardThick / 2 + hBox / 2), to3dZ(cl.y + cl.h / 2));
-      scene.add(mesh);
-      disposables.push(geo);
+      agregarCarcasaHuecaFpc({
+        scene,
+        disposables,
+        cx3d: to3dX(cl.x + cl.w / 2),
+        cz3d: to3dZ(cl.y + cl.h / 2),
+        cw: cl.w * normScale,
+        ch: cl.h * normScale,
+        dir: cl.cara === 'B' ? -1 : 1,
+        boardThick,
+        matBase: matHousingBase,
+        matWall: matHousingWall
+      });
     });
 
-    // 3. Cuerpos 3D de Componentes (IC, Conector, Bobina, Capacitor, Resistencia, Diodo, Transistor)
+    // 3. Cuerpos 3D de Componentes (IC, Conector hueco si multi-pin, Pasivos con terminales metálicos)
     const matCache = new Map();
     const getMat = (hex) => {
       if (!matCache.has(hex)) {
@@ -357,7 +438,8 @@ export default function Visor3DProceduralPCB({
       return matCache.get(hex);
     };
 
-    const allPadsList = [];
+    const rectPadsList = [];
+    const circlePadsList = [];
 
     componentes.forEach(comp => {
       const cara = comp.cara === 'B' ? 'B' : 'A';
@@ -366,12 +448,12 @@ export default function Visor3DProceduralPCB({
       const tocaRedActiva = esNetActivaValida && (comp.pads || []).some(p => normalizarNetName(p.netName) === netNormActiva);
       const estaActivo = esCompSeleccionado || tocaRedActiva;
 
-      // Recolectar pads para InstancedMesh
       (comp.pads || []).forEach(pad => {
-        allPadsList.push({ comp, pad, cara, dir });
+        const esCircular = pad.forma === 'circle' || comp.tipo === 'TestPoint';
+        if (esCircular) circlePadsList.push({ comp, pad, cara, dir });
+        else rectPadsList.push({ comp, pad, cara, dir });
       });
 
-      // Para Pin_FPC sueltos, el volumen lo aporta la carcasa del clúster o el propio pad
       if (comp.tipo === 'Pin_FPC' || comp.tipo === 'TestPoint') return;
 
       const cfg = obtenerConfigAlturaTipo(comp.tipo);
@@ -384,7 +466,21 @@ export default function Visor3DProceduralPCB({
 
       const esPasivo2Pin = (comp.tipo === 'Resistencia' || comp.tipo === 'Capacitor' || comp.tipo === 'Bobina' || comp.tipo === 'Diodo');
 
-      if (esPasivo2Pin) {
+      if (comp.tipo === 'Conector' && (comp.pads?.length || 0) >= 4) {
+        // Conector FPC explícito con marco hueco e isla central para ver sus pines
+        agregarCarcasaHuecaFpc({
+          scene,
+          disposables,
+          cx3d,
+          cz3d,
+          cw,
+          ch,
+          dir,
+          boardThick,
+          matBase: getMat(estaActivo ? COLOR_SELECCION_3D : 0x14171e),
+          matWall: getMat(estaActivo ? COLOR_SELECCION_3D : 0x222731)
+        });
+      } else if (esPasivo2Pin) {
         // Geometría SMD realista: 2 terminales metálicos plateados + cuerpo central
         const horiz = cw >= ch;
         const largo = horiz ? cw * 0.92 : ch * 0.92;
@@ -430,46 +526,85 @@ export default function Visor3DProceduralPCB({
       }
     });
 
-    // 4. InstancedMesh único para TODOS los pads (60 FPS incluso con miles de pads)
-    let padsInstanced = null;
-    if (allPadsList.length > 0) {
+    // Helper para colorear pads en InstancedMesh
+    const aplicarColorPad = (colorOut, comp, pad) => {
+      const esSel = comp.id === selectedCompId && pad.id === selectedPadId;
+      const esNet = esNetActivaValida && normalizarNetName(pad.netName) === netNormActiva;
+      if (esSel || esNet) {
+        colorOut.setHex(COLOR_SELECCION_3D);
+      } else if (pad.tipo === 'GND' || pad.netName === 'GND') {
+        colorOut.setHex(COLOR_GND_3D);
+      } else {
+        colorOut.setHex(COLOR_PAD_GOLD);
+      }
+    };
+
+    // 4A. InstancedMesh para pads rectangulares (incluye pines elevados de Pin_FPC / Conector)
+    let rectPadsInstanced = null;
+    if (rectPadsList.length > 0) {
       const padGeo = new THREE.BoxGeometry(1, 0.16, 1);
       const padMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-      padsInstanced = new THREE.InstancedMesh(padGeo, padMat, allPadsList.length);
+      rectPadsInstanced = new THREE.InstancedMesh(padGeo, padMat, rectPadsList.length);
       const dummy = new THREE.Object3D();
       const color = new THREE.Color();
 
-      allPadsList.forEach(({ comp, pad, dir }, idx) => {
-        const pw = Math.max(0.24, pad.w * normScale);
-        const ph = Math.max(0.24, pad.h * normScale);
+      rectPadsList.forEach(({ comp, pad, dir }, idx) => {
+        const pw = Math.max(0.22, pad.w * normScale);
+        const ph = Math.max(0.22, pad.h * normScale);
         const px = comp.x + pad.x_rel + pad.w / 2;
         const py = comp.y + pad.y_rel + pad.h / 2;
+        const esPinFpc = comp.tipo === 'Pin_FPC' || comp.tipo === 'Conector';
+        const scaleY = esPinFpc ? 2.4 : 1;
+        const yOffset = esPinFpc ? 0.22 : 0.09;
 
-        dummy.position.set(to3dX(px), dir * (boardThick / 2 + 0.09), to3dZ(py));
-        dummy.scale.set(pw, 1, ph);
+        dummy.position.set(to3dX(px), dir * (boardThick / 2 + yOffset), to3dZ(py));
+        dummy.scale.set(pw, scaleY, ph);
         dummy.updateMatrix();
-        padsInstanced.setMatrixAt(idx, dummy.matrix);
+        rectPadsInstanced.setMatrixAt(idx, dummy.matrix);
 
-        const esSel = comp.id === selectedCompId && pad.id === selectedPadId;
-        const esNet = esNetActivaValida && normalizarNetName(pad.netName) === netNormActiva;
-        if (esSel || esNet) {
-          color.setHex(COLOR_SELECCION_3D);
-        } else if (pad.tipo === 'GND' || pad.netName === 'GND') {
-          color.setHex(COLOR_GND_3D);
-        } else {
-          color.setHex(COLOR_PAD_GOLD);
-        }
-        padsInstanced.setColorAt(idx, color);
+        aplicarColorPad(color, comp, pad);
+        rectPadsInstanced.setColorAt(idx, color);
       });
 
-      padsInstanced.instanceMatrix.needsUpdate = true;
-      if (padsInstanced.instanceColor) padsInstanced.instanceColor.needsUpdate = true;
-      scene.add(padsInstanced);
-      pickableMeshes.push(padsInstanced);
+      rectPadsInstanced.instanceMatrix.needsUpdate = true;
+      if (rectPadsInstanced.instanceColor) rectPadsInstanced.instanceColor.needsUpdate = true;
+      scene.add(rectPadsInstanced);
+      pickableMeshes.push(rectPadsInstanced);
       disposables.push(padGeo, padMat);
     }
 
-    // 5. Pistas 3D de la línea activa (si hay aristas resueltas)
+    // 4B. InstancedMesh para TestPoints y pads circulares BGA (100% redondos con CylinderGeometry)
+    let circlePadsInstanced = null;
+    if (circlePadsList.length > 0) {
+      const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.2, 20);
+      const cylMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      circlePadsInstanced = new THREE.InstancedMesh(cylGeo, cylMat, circlePadsList.length);
+      const dummy = new THREE.Object3D();
+      const color = new THREE.Color();
+
+      circlePadsList.forEach(({ comp, pad, dir }, idx) => {
+        const pw = Math.max(0.26, pad.w * normScale);
+        const ph = Math.max(0.26, pad.h * normScale);
+        const px = comp.x + pad.x_rel + pad.w / 2;
+        const py = comp.y + pad.y_rel + pad.h / 2;
+
+        dummy.position.set(to3dX(px), dir * (boardThick / 2 + 0.11), to3dZ(py));
+        dummy.scale.set(pw, 1, ph);
+        dummy.updateMatrix();
+        circlePadsInstanced.setMatrixAt(idx, dummy.matrix);
+
+        aplicarColorPad(color, comp, pad);
+        circlePadsInstanced.setColorAt(idx, color);
+      });
+
+      circlePadsInstanced.instanceMatrix.needsUpdate = true;
+      if (circlePadsInstanced.instanceColor) circlePadsInstanced.instanceColor.needsUpdate = true;
+      scene.add(circlePadsInstanced);
+      pickableMeshes.push(circlePadsInstanced);
+      disposables.push(cylGeo, cylMat);
+    }
+
+    // 5. Pistas 3D de la línea activa
     if (esNetActivaValida) {
       ['A', 'B'].forEach((cara) => {
         const compsCara = componentes.filter(c => (c.cara || 'A') === cara);
@@ -489,7 +624,7 @@ export default function Visor3DProceduralPCB({
           const keyRuta = `${cara}__${netNormActiva}`;
           const { aristas } = resolverAristasRed(padsCara, rutasRedes[keyRuta]);
           const dir = cara === 'B' ? -1 : 1;
-          const yTrace = dir * (boardThick / 2 + 0.2);
+          const yTrace = dir * (boardThick / 2 + 0.22);
           const traceMat = new THREE.LineBasicMaterial({ color: COLOR_SELECCION_3D });
           disposables.push(traceMat);
 
@@ -506,7 +641,7 @@ export default function Visor3DProceduralPCB({
       });
     }
 
-    // Función de render bajo demanda + proyección 3D->2D de etiquetas HTML vía ref
+    // Render bajo demanda + proyección de etiquetas vía ref
     let renderQueued = false;
     const projVec = new THREE.Vector3();
 
@@ -554,7 +689,7 @@ export default function Visor3DProceduralPCB({
     controls.addEventListener('change', requestRender);
     requestRender();
 
-    // Raycasting en clic limpio (sin arrastre)
+    // Raycasting en clic limpio
     const raycaster = new THREE.Raycaster();
     const pointerDownPos = { x: 0, y: 0 };
 
@@ -577,8 +712,11 @@ export default function Visor3DProceduralPCB({
       const hits = raycaster.intersectObjects(pickableMeshes, false);
       if (hits.length > 0) {
         const hit = hits[0];
-        if (hit.object === padsInstanced && hit.instanceId !== undefined && allPadsList[hit.instanceId]) {
-          const { comp, pad } = allPadsList[hit.instanceId];
+        if (hit.object === rectPadsInstanced && hit.instanceId !== undefined && rectPadsList[hit.instanceId]) {
+          const { comp, pad } = rectPadsList[hit.instanceId];
+          if (onSeleccionarPad) onSeleccionarPad(comp, pad);
+        } else if (hit.object === circlePadsInstanced && hit.instanceId !== undefined && circlePadsList[hit.instanceId]) {
+          const { comp, pad } = circlePadsList[hit.instanceId];
           if (onSeleccionarPad) onSeleccionarPad(comp, pad);
         } else if (hit.object?.userData?.comp) {
           const { comp, pad } = hit.object.userData;
@@ -615,7 +753,8 @@ export default function Visor3DProceduralPCB({
       sceneCtxRef.current = null;
     };
   }, [
-    componentes, cadOutline, imgCaraA, imgCaraB, mostrarTexturaFoto, mostrarNombres3D,
+    componentes, outlineActivo, colorPlacaBitmap, imgCaraA, imgCaraB,
+    tieneFoto, mostrarTexturaFoto, mostrarNombres3D,
     selectedCompId, selectedPadId, esNetActivaValida, netNormActiva,
     rutasRedes, w3d, h3d, normScale, to3dX, to3dZ, caraPlaca, onSeleccionarPad
   ]);
@@ -625,7 +764,7 @@ export default function Visor3DProceduralPCB({
       {/* Contenedor WebGL */}
       <div ref={mountRef} style={{ width: '100%', height: '100%', cursor: 'grab' }} />
 
-      {/* Capa de Etiquetas HTML Flotantes (solo sobre componentes de la línea activa) */}
+      {/* Capa de Etiquetas HTML Flotantes */}
       <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 25 }}>
         {componentesEtiquetados.map((comp) => (
           <button
@@ -662,7 +801,7 @@ export default function Visor3DProceduralPCB({
         ))}
       </div>
 
-      {/* Barra inferior izquierda de presets de cámara 3D */}
+      {/* Barra inferior izquierda de presets de cámara 3D + Foto/Bitmap */}
       <div
         style={{
           position: 'absolute',
@@ -727,30 +866,48 @@ export default function Visor3DProceduralPCB({
         </button>
 
         {tieneFoto && (
-          <button
-            type="button"
-            onClick={() => setMostrarTexturaFoto(prev => !prev)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '4px 8px',
-              borderRadius: '4px',
-              borderLeft: '1px solid #1f242d',
-              borderTop: 'none',
-              borderRight: 'none',
-              borderBottom: 'none',
-              backgroundColor: mostrarTexturaFoto ? '#162032' : 'transparent',
-              color: mostrarTexturaFoto ? '#93c5fd' : '#8b92a5',
-              fontSize: '0.7rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              marginLeft: '2px'
-            }}
-            title={corsBloqueado ? 'Tu servidor de imágenes bloqueó CORS para WebGL; usa imagen local o habilita CORS en Firebase Storage' : 'Mostrar u ocultar fotografía real de la placa sobre el modelo 3D'}
-          >
-            <ImageIcon size={12} /> {corsBloqueado ? 'Foto (CORS)' : 'Foto'}
-          </button>
+          <div style={{ display: 'flex', backgroundColor: '#090a0c', padding: '1px', borderRadius: '5px', border: '1px solid #1f242d', marginLeft: '2px' }}>
+            <button
+              type="button"
+              onClick={() => setMostrarTexturaFoto(true)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '3px 7px',
+                borderRadius: '4px',
+                border: 'none',
+                backgroundColor: mostrarTexturaFoto ? '#1f242d' : 'transparent',
+                color: mostrarTexturaFoto ? '#f3f4f6' : '#8b92a5',
+                fontSize: '0.69rem',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+              title={corsBloqueado ? 'CORS bloqueado en Firebase Storage para WebGL' : 'Ver placa con fotografía real'}
+            >
+              <ImageIcon size={11} /> {corsBloqueado ? 'Foto (CORS)' : 'Foto'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMostrarTexturaFoto(false)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '3px 7px',
+                borderRadius: '4px',
+                border: 'none',
+                backgroundColor: !mostrarTexturaFoto ? '#162032' : 'transparent',
+                color: !mostrarTexturaFoto ? '#93c5fd' : '#8b92a5',
+                fontSize: '0.69rem',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+              title="Ver como Bitmap vectorial con el contorno y color de placa"
+            >
+              <Layers size={11} /> Bitmap
+            </button>
+          </div>
         )}
       </div>
 
