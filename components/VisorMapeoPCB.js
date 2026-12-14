@@ -6180,6 +6180,7 @@ export default function VisorMapeoPCB({
             rutasRedes={rutasRedes}
             onSeleccionarPad={seleccionarPadYNavegar}
             onCambiarCara={setCaraPlaca}
+            onLimpiarSeleccion={() => { setSelectedCompId(null); setSelectedPadId('1'); }}
           />
         )}
 

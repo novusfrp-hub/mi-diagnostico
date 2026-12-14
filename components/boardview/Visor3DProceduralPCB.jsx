@@ -10,7 +10,7 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Image as ImageIcon, Layers } from 'lucide-react';
+import { Image as ImageIcon, Layers, X } from 'lucide-react';
 import { normalizarNetName, esRedPropagable } from '../../utils/boardviewNetUtils';
 
 const COLOR_SELECCION_3D = 0xef4444;
@@ -49,9 +49,9 @@ function obtenerConfigAlturaTipo(tipo) {
 
 /**
  * Agrupa Pin_FPC adyacentes de la misma red activa en un solo punto representativo
- * para mostrar una única etiqueta limpia (ej. "VBUS · 5p") en vez de apilar 5-6 etiquetas encima.
+ * para mostrar una única etiqueta compacta (ej. "5 pines") en vez de apilar 5-6 etiquetas encima.
  */
-function agruparEtiquetasPinesActivos(pinesActivos, activeNetName) {
+function agruparEtiquetasPinesActivos(pinesActivos) {
   if (!pinesActivos || pinesActivos.length === 0) return [];
   const visitados = new Set();
   const grupos = [];
@@ -91,7 +91,6 @@ function agruparEtiquetasPinesActivos(pinesActivos, activeNetName) {
     const rep = grupo[0];
     const cx = sumX / grupo.length;
     const cy = sumY / grupo.length;
-    const labelCortoNet = activeNetName && activeNetName.length > 14 ? `${activeNetName.slice(0, 13)}…` : activeNetName;
 
     grupos.push({
       key: `pin_grp_${rep.id}`,
@@ -100,7 +99,7 @@ function agruparEtiquetasPinesActivos(pinesActivos, activeNetName) {
       x: cx,
       y: cy,
       tipo: 'Pin_FPC',
-      texto: grupo.length > 1 ? `${labelCortoNet} · ${grupo.length}p` : rep.nombre,
+      texto: grupo.length > 1 ? `${grupo.length} pines` : rep.nombre,
       esGrupoRed: grupo.length > 1,
       prioridad: grupo.length > 1 ? 2 : 3
     });
@@ -172,7 +171,8 @@ export default function Visor3DProceduralPCB({
   activeNetName = null,
   rutasRedes = {},
   onSeleccionarPad = null,
-  onCambiarCara = null
+  onCambiarCara = null,
+  onLimpiarSeleccion = null
 }) {
   const mountRef = useRef(null);
   const labelRefsMap = useRef(new Map());
@@ -193,9 +193,20 @@ export default function Visor3DProceduralPCB({
   const esNetActivaValida = Boolean(activeNetName && esRedPropagable(activeNetName));
   const netNormActiva = esNetActivaValida ? normalizarNetName(activeNetName) : '';
 
+  const totalPuntosNetActiva = useMemo(() => {
+    if (!esNetActivaValida) return 0;
+    let total = 0;
+    componentes.forEach(c => {
+      (c.pads || []).forEach(p => {
+        if (normalizarNetName(p.netName) === netNormActiva) total += 1;
+      });
+    });
+    return total;
+  }, [componentes, esNetActivaValida, netNormActiva]);
+
   // Etiquetas flotantes optimizadas:
-  // - En línea activa: componentes con su designador + bloques de Pin_FPC agrupados por cercanía ("VBUS · 5p")
-  // - Sin línea activa: componentes reales (no Pin_FPC sueltos) según toggle Nombres
+  // - Arriba se muestra siempre la píldora fija con el nombre de la línea activa
+  // - Sobre la placa: designador físico en componentes/pines sueltos y conteo compacto ("5 pines") en bloques
   const etiquetasVisibles = useMemo(() => {
     if (esNetActivaValida) {
       const tocados = componentes.filter(c => (c.pads || []).some(p => normalizarNetName(p.netName) === netNormActiva));
@@ -213,7 +224,7 @@ export default function Visor3DProceduralPCB({
           prioridad: c.id === selectedCompId ? 0 : 1
         }));
       const pines = tocados.filter(c => c.tipo === 'Pin_FPC');
-      const gruposPines = agruparEtiquetasPinesActivos(pines, activeNetName);
+      const gruposPines = agruparEtiquetasPinesActivos(pines);
       return [...noPines, ...gruposPines].sort((a, b) => a.prioridad - b.prioridad).slice(0, 20);
     }
     if (selectedCompId) {
@@ -734,31 +745,37 @@ export default function Visor3DProceduralPCB({
           return;
         }
 
-        // Anticolisión en pantalla: evita que píldoras adyacentes se apilen unas sobre otras
-        const estW = Math.max(38, (item.texto?.length || 4) * 7 + 16);
-        const estH = 22;
-        const left = sx - estW / 2;
-        const right = sx + estW / 2;
-        const top = sy - estH;
-        const bottom = sy;
+        // Anticolisión en pantalla con reubicación inteligente (arriba -> abajo -> izquierda -> derecha)
+        // para que componentes cercanos (ej. R1401 junto a TP2) se muestren ambos sin pisarse.
+        const estW = Math.max(36, (item.texto?.length || 4) * 6.8 + 14);
+        const estH = 21;
+        const candidatos = [
+          { px: sx, py: sy - 2, anchorY: '-100%', top: sy - 2 - estH, bottom: sy - 2, left: sx - estW / 2, right: sx + estW / 2 },
+          { px: sx, py: sy + 18, anchorY: '0%', top: sy + 18, bottom: sy + 18 + estH, left: sx - estW / 2, right: sx + estW / 2 },
+          { px: sx - estW * 0.65, py: sy + 6, anchorY: '-50%', top: sy + 6 - estH / 2, bottom: sy + 6 + estH / 2, left: sx - estW * 0.65 - estW / 2, right: sx - estW * 0.65 + estW / 2 },
+          { px: sx + estW * 0.65, py: sy + 6, anchorY: '-50%', top: sy + 6 - estH / 2, bottom: sy + 6 + estH / 2, left: sx + estW * 0.65 - estW / 2, right: sx + estW * 0.65 + estW / 2 }
+        ];
 
-        const choca = cajasColocadas.some(box => (
-          left < box.right + 4 &&
-          right > box.left - 4 &&
-          top < box.bottom + 3 &&
-          bottom > box.top - 3
-        ));
+        const elegido = candidatos.find(cand => {
+          if (cand.left < 4 || cand.right > cw - 4 || cand.top < 4 || cand.bottom > ch - 4) return false;
+          return !cajasColocadas.some(box => (
+            cand.left < box.right + 3 &&
+            cand.right > box.left - 3 &&
+            cand.top < box.bottom + 2 &&
+            cand.bottom > box.top - 2
+          ));
+        });
 
-        if (choca) {
+        if (!elegido) {
           el.style.opacity = '0';
           el.style.pointerEvents = 'none';
           return;
         }
 
-        cajasColocadas.push({ left, right, top, bottom });
+        cajasColocadas.push({ left: elegido.left, right: elegido.right, top: elegido.top, bottom: elegido.bottom });
         el.style.opacity = '1';
         el.style.pointerEvents = 'auto';
-        el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
+        el.style.transform = `translate3d(${elegido.px}px, ${elegido.py}px, 0) translate(-50%, ${elegido.anchorY})`;
       });
     };
 
@@ -850,6 +867,63 @@ export default function Visor3DProceduralPCB({
     <div style={{ position: 'relative', flex: 1, height: '100%', backgroundColor: '#090a0c', overflow: 'hidden' }}>
       {/* Contenedor WebGL */}
       <div ref={mountRef} style={{ width: '100%', height: '100%', cursor: 'grab' }} />
+
+      {/* Píldora superior fija con el nombre de la línea activa en 3D */}
+      {esNetActivaValida && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '12px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 35,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            backgroundColor: '#111317',
+            border: '1px solid #2b3240',
+            borderRadius: '6px',
+            padding: '4px 10px',
+            fontFamily: "Consolas, 'JetBrains Mono', monospace",
+            fontSize: '0.74rem',
+            color: '#f3f4f6'
+          }}
+        >
+          <span
+            style={{
+              width: '7px',
+              height: '7px',
+              borderRadius: '50%',
+              backgroundColor: '#ef4444',
+              flexShrink: 0
+            }}
+          />
+          <span style={{ fontWeight: 700, letterSpacing: '0.02em' }}>{activeNetName}</span>
+          <span style={{ color: '#8b92a5', fontSize: '0.69rem' }}>
+            {totalPuntosNetActiva} {totalPuntosNetActiva === 1 ? 'punto' : 'puntos'}
+          </span>
+          {onLimpiarSeleccion && (
+            <button
+              type="button"
+              onClick={onLimpiarSeleccion}
+              title="Limpiar selección de línea"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: 'transparent',
+                border: 'none',
+                color: '#8b92a5',
+                cursor: 'pointer',
+                padding: '1px',
+                marginLeft: '2px'
+              }}
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Capa de Etiquetas HTML Flotantes (agrupadas + anticolisión) */}
       <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 25 }}>
