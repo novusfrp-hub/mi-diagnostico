@@ -1,0 +1,205 @@
+// utils/ayudaBoardviewData.js
+// Fuente única de documentación viva del Boardview (alimenta ModalAyudaDocs en el icono "?").
+// REGLA PERMANENTE (AGENTS.md Pilar 4): Toda nueva función, herramienta o atajo vigente
+// debe agregarse o actualizarse aquí para que el técnico pueda buscarla y consultarla en segundos.
+
+export const CATEGORIAS_AYUDA = [
+  { id: 'todas', label: 'Todas' },
+  { id: 'edicion', label: 'Sello y Edición' },
+  { id: 'pistas', label: 'Pistas y Redes' },
+  { id: 'vista3d', label: '3D y Bitmap' },
+  { id: 'consulta', label: 'Consulta y Búsqueda' },
+  { id: 'documentos', label: 'PDF y CAD' },
+  { id: 'diagnostico', label: 'Diagnóstico' },
+  { id: 'atajos', label: 'Atajos' }
+];
+
+export const ARTICULOS_AYUDA_BOARDVIEW = [
+  {
+    id: 'sello-smd-1clic',
+    titulo: 'Sello SMD en 1 Clic (01005 a 1206)',
+    categoria: 'edicion',
+    modos: ['Estudio'],
+    atajos: ['R', 'Alt + Rueda', 'Esc'],
+    tags: ['sello', 'estampar', 'capacitor', 'resistencia', 'bobina', 'diodo', '0201', '0402', '0603', '0805', '1206', 'tamaño', 'calibrar', 'tomar tamaño', 'rotar', 'rafaga', 'dibujar rapido'],
+    resumen: 'Coloca capacitores, resistencias, bobinas o diodos completos de 2 pines con un solo clic izquierdo sobre la fotografía, sin dibujar pad por pad.',
+    pasos: [
+      'En Modo Estudio, pulsa "+ Dibujar SMD" y selecciona Cap (C), Res (R), Bobina (L) o Diodo (D).',
+      'En la barra superior del lienzo cambia de "2 Pasos" a "Sello 1-Clic".',
+      'Elige un tamaño base (01005, 0201, 0402, 0603, 0805 o 1206) o pulsa "Tomar tamaño" para copiar las medidas exactas del componente seleccionado (o del último SMD de 2 pines en la placa).',
+      'Coloca el cursor sobre el componente real en la foto y gira Alt + Rueda del mouse (o usa los botones - / +) para ajustar la escala de 0.3× hasta 6.0× hasta que calce exacto.',
+      'Pulsa la tecla R para rotar entre 0° (horizontal) y 90° (vertical).',
+      'Haz clic izquierdo para plantar el componente completo. Marca "Ráfaga" si vas a plantar varios seguidos y pulsa Esc para salir.'
+    ]
+  },
+  {
+    id: 'duplicar-clonar',
+    titulo: 'Duplicar / Clonar Componentes',
+    categoria: 'edicion',
+    modos: ['Estudio'],
+    atajos: ['Ctrl + D', 'Ctrl + Shift + D', 'Ctrl + Alt + D'],
+    tags: ['clonar', 'duplicar', 'copiar componente', 'molde', 'matriz', 'repetir', 'alinear'],
+    resumen: 'Crea copias instantáneas del componente seleccionado en la posición del cursor, ya sea como molde limpio o heredando la misma red y mediciones.',
+    pasos: [
+      'Selecciona cualquier componente en Modo Estudio y ubica el cursor donde quieres la copia.',
+      'Ctrl + D: Duplica el componente como molde limpio (mismo tamaño/forma, red nueva).',
+      'Ctrl + Shift + D: Duplica heredando la misma red y valores sanos (ideal para pines paralelos en la misma línea).',
+      'Ctrl + Alt + D (o Ctrl + Alt + Shift + D): Duplica bloqueando estrictamente el eje Horizontal o Vertical respecto al original.'
+    ]
+  },
+  {
+    id: 'contorno-pcb-bitmap',
+    titulo: 'Contorno PCB y Modo Bitmap (2D y 3D)',
+    categoria: 'vista3d',
+    modos: ['Estudio', 'Consulta'],
+    atajos: ['Shift', 'Enter', 'Esc'],
+    tags: ['contorno', 'recortar', 'silueta', 'placa', 'bitmap', 'borneo', 'color placa', 'angulos', '45 grados', '90 grados', 'chaflan'],
+    resumen: 'Calca la silueta real de la tarjeta sobre la foto para apagar la fotografía y ver un Bitmap vectorial limpio con el color de PCB elegido tanto en 2D como extruido en 3D.',
+    pasos: [
+      'En Modo Estudio, pulsa "Contorno PCB" en la barra superior.',
+      'Haz clic en cada esquina de la placa siguiendo su borde. Mantén presionado Shift para bloquear el trazo a ángulos exactos de 0°, 45° o 90°.',
+      'Elige el color de sustrato mate (Carbón IDE, Verde PCB, Azul PCB o Negro Mate) desde los círculos de la barra superior.',
+      'Cierra el contorno haciendo clic en el primer punto verde o pulsando Enter, y luego pulsa Guardar (Ctrl + S).',
+      'En Modo Consulta, alterna entre "Foto" y "Bitmap" en la barra inferior de 2D o 3D.'
+    ]
+  },
+  {
+    id: 'visor-3d-procedural',
+    titulo: 'Visor 3D Procedural (Cara A / Cara B)',
+    categoria: 'vista3d',
+    modos: ['Consulta'],
+    atajos: ['Arrastrar', 'Rueda', 'Clic derecho'],
+    tags: ['3d', 'rotar', 'isometrica', 'cara a', 'cara b', 'dar la vuelta', 'etiquetas', 'nombres', 'pildora', 'testpoint', 'redondos'],
+    resumen: 'Visualiza la placa en 3D con el contorno recortado, TestPoints redondos, terminales independientes en SMD de 2 pines y píldora fija con el nombre de la línea activa.',
+    pasos: [
+      'En Modo Consulta, cambia el conmutador "2D | 3D" a "3D". Inicia automáticamente en Modo Bitmap.',
+      'Usa clic izquierdo y arrastra para rotar 360°, rueda del mouse para zoom y clic derecho para desplazar.',
+      'Haz clic sobre cualquier pad, TestPoint o extremo de resistencia/capacitor para iluminar solo los terminales conectados a esa línea en rojo coral (#ef4444).',
+      'La píldora superior muestra siempre el nombre de la línea activa y el total de puntos; pulsa su botón × para limpiar la selección.',
+      'Usa los botones inferiores (Cara A, Cara B, Dar la vuelta, Isométrica, Ver todo, Nombres, Foto | Bitmap) para orientar la placa.'
+    ]
+  },
+  {
+    id: 'visor-split-pdf',
+    titulo: 'Visor Split PDF Local y Copia Rápida (Ctrl + F)',
+    categoria: 'documentos',
+    modos: ['Consulta'],
+    atajos: ['Ctrl + F'],
+    tags: ['pdf', 'esquema', 'esquematico', 'documento', 'split', 'dividida', 'copiar', 'copia rapida', 'buscar pdf', 'arrastrar', 'local'],
+    resumen: 'Abre archivos .pdf o imágenes de esquemáticos desde tu PC al lado de la placa (100% local, $0 en la nube) y copia la línea o componente activo en 1 clic para buscarlo con Ctrl + F.',
+    pasos: [
+      'En Modo Consulta, pulsa "Placa + Esquema" o "Esquema" en la barra superior.',
+      'Pulsa "Abrir PDF" o arrastra un archivo .pdf (o imagen) desde tu computadora directamente sobre el panel derecho.',
+      'Al seleccionar un pad o línea en la placa, aparecerá un botón de copia rápida con su nombre (ej. VBUS o R1401) en la cabecera del documento.',
+      'Haz clic en ese botón para copiar el nombre, luego haz clic dentro del PDF, presiona Ctrl + F y pega (Ctrl + V) para ubicar la línea al instante.',
+      'En vista dividida puedes arrastrar el borde izquierdo del panel de documento para hacerlo más ancho o angosto.'
+    ]
+  },
+  {
+    id: 'fusionar-y-eliminar-seguro',
+    titulo: 'Fusionar 2 Pads en SMD y Eliminación Segura',
+    categoria: 'pistas',
+    modos: ['Estudio'],
+    atajos: ['Delete', 'Supr', 'Ctrl + Z'],
+    tags: ['fusionar', 'unir pads', 'convertir', 'resistencia', 'eliminar', 'borrar', 'auto puente', 'reparar pista', 'corregir error'],
+    resumen: 'Convierte 2 pads sueltos en un componente SMD real (Resistencia/Capacitor/Bobina/Diodo) o elimina pines sin romper la continuidad del resto de la línea.',
+    pasos: [
+      'Para fusionar: selecciona uno de los 2 pads sueltos en Modo Estudio, abre "Fusionar con otro pad" en el panel derecho, elige el tipo destino y haz clic en el segundo pad. Conserva redes, mediciones y pistas.',
+      'Para eliminar: selecciona el componente o pin y pulsa la tecla Supr (Delete) o el botón "Eliminar" en el panel derecho, y confirma inline.',
+      'Al eliminar un pin intermedio de una red, el sistema crea un auto-puente entre el nodo anterior y el siguiente para no destruir toda la línea.',
+      'Si agregas después un nuevo pad con el mismo nombre de red en una red manual, se conecta automáticamente al pad más cercano de esa red.'
+    ]
+  },
+  {
+    id: 'trazado-pistas-redes',
+    titulo: 'Pistas 1→N / Auto / Manual, Unir y Puentes',
+    categoria: 'pistas',
+    modos: ['Estudio'],
+    atajos: ['Alt + Arrastrar', 'Doble clic', 'Clic derecho'],
+    tags: ['pistas', 'rutas', 'hilos', 'unir pistas', 'manual', 'auto', 'secuencial', 'puente', 'deslizar', 'borrar tramo', 'flujo', 'invertir'],
+    resumen: 'Controla cómo se dibujan las rutas ortogonales entre pads, crea ramas en T, desliza segmentos en paralelo y agrega puentes para esquivar otros componentes.',
+    pasos: [
+      'Selecciona una red en Modo Estudio para alternar entre "1→N" (orden de creación), "Auto" (cercanía) o "Manual".',
+      'Usa "Unir Pistas" y haz clic en cadena (pad 1 → pad 2 → pad 3). Hacer clic de nuevo en un pad ya conectado abre una rama en "T".',
+      'Arrastra cualquier segmento recto para deslizarlo en paralelo; usa Alt + Arrastrar o doble clic sobre un tramo para crear un puente ortogonal local.',
+      'Pasa el cursor sobre un tramo y haz clic en × (o clic derecho) para borrar solo esa conexión sin afectar los pads ni sus valores.'
+    ]
+  },
+  {
+    id: 'consulta-omnibox-colores',
+    titulo: 'Buscador Rápido, Navegador de Línea y Colores por Familias',
+    categoria: 'consulta',
+    modos: ['Consulta'],
+    atajos: ['Ctrl + K', '←', '→', 'Esc'],
+    tags: ['buscar', 'omnibox', 'ctrl+k', 'navegar', 'anterior', 'siguiente', 'colores', 'familias', 'donde medir', 'inspector', 'espejo'],
+    resumen: 'Encuentra cualquier componente o línea al instante, salta pad por pad a lo largo de la red activa y personaliza la paleta de 16 familias eléctricas.',
+    pasos: [
+      'Pulsa Ctrl + K (o haz clic en el buscador superior) para filtrar cualquier designador (R1401, TP1) o red (VBUS, I2C).',
+      'Al seleccionar una línea, usa las flechas ← / → (o los botones < Anterior | Siguiente > abajo) para recorrer cada pad de la red.',
+      'Revisa la sección "Dónde medir" en el inspector derecho para ver primero los puntos físicamente más accesibles (TestPoints, FPC y pasivos).',
+      'Pulsa "Colores" en la sub-barra para elegir entre el tema clásico o la paleta de 16 familias (gris reservado para GND y rojo coral solo para selección activa).'
+    ]
+  },
+  {
+    id: 'secuencias-y-video',
+    titulo: 'Secuencias Multi-Red y Exportación de Video WebM',
+    categoria: 'consulta',
+    modos: ['Estudio', 'Consulta'],
+    atajos: [],
+    tags: ['secuencias', 'animar', 'video', 'exportar', 'webm', 'flujo', 'encendido', 'recorrido', 'grabacion'],
+    resumen: 'Crea recorridos paso a paso que cruzan varias líneas (ej. entrada y salida de un IC) y expórtalos como video WebM directamente desde tu navegador.',
+    pasos: [
+      'En Modo Estudio, abre "Secuencias" para definir pasos ordenados (red, sentido del flujo y etiqueta explicativa).',
+      'Pulsa "Reproducir" para ver la animación secuencial o "Exportar Video" para grabar un archivo .webm 100% en tu PC (sin subir nada al servidor).',
+      'En Modo Consulta, cualquier técnico puede reproducir esas secuencias desde el botón "Secuencias".'
+    ]
+  },
+  {
+    id: 'importador-cad-local',
+    titulo: 'Importador CAD Local (.bvr / .brd / .cad / .asc)',
+    categoria: 'documentos',
+    modos: ['Estudio', 'Consulta'],
+    atajos: [],
+    tags: ['cad', 'boardview', 'bvr', 'brd', 'asc', 'importar', 'archivo', 'demo', 'placa demo'],
+    resumen: 'Carga archivos Boardview CAD estándar directamente en el navegador para visualizar su contorno, pines y redes en 2D y 3D sin depender de servidores externos.',
+    pasos: [
+      'Pulsa el botón "Importar CAD" en la barra de herramientas.',
+      'Selecciona un archivo .bvr, .brd (ASCII), .cad, .asc o .json desde tu PC, o carga la placa demo integrada para probar.',
+      'El archivo se procesa en memoria local y respeta tus modelos guardados en Firebase.'
+    ]
+  },
+  {
+    id: 'diagnostico-multimetro',
+    titulo: 'Modo Diagnóstico y Multímetro USB',
+    categoria: 'diagnostico',
+    modos: ['Diagnóstico'],
+    atajos: ['←', '→', 'Esc'],
+    tags: ['diagnostico', 'multimetro', 'usb', 'medir', 'diodo', 'voltio', 'ohmio', 'corto', 'autohold', 'medir en orden'],
+    resumen: 'Protege tu plantilla de referencia (valores sanos) mientras mides una placa dañada, con lectura en vivo desde multímetro USB y comparación automática.',
+    pasos: [
+      'Cambia al modo "Diagnóstico" en la cabecera superior (tus valores sanos quedan protegidos y las mediciones de prueba se guardan solo en tu navegador).',
+      'Selecciona la escala activa (Diodo, Voltio, µA u Ohmio) coincidiendo con el dial de tu multímetro.',
+      'Usa "Medir en Orden" y las teclas ← / → para avanzar pad por pad y detectar cortos o líneas alteradas en tiempo real.'
+    ]
+  },
+  {
+    id: 'atajos-generales',
+    titulo: 'Atajos de Teclado Generales',
+    categoria: 'atajos',
+    modos: ['Consulta', 'Diagnóstico', 'Estudio'],
+    atajos: ['Ctrl + S', 'Ctrl + Z', 'Ctrl + Y', 'Ctrl + K', 'R', 'Supr', 'Esc'],
+    tags: ['atajos', 'teclado', 'teclas', 'guardar', 'deshacer', 'rehacer', 'rotar', 'eliminar', 'cancelar', 'salir'],
+    resumen: 'Resumen rápido de todos los atajos de teclado activos en el visor Boardview.',
+    pasos: [
+      'Ctrl + S: Guardar Boardview manualmente en Firebase y respaldo local (Estudio).',
+      'Ctrl + Z / Ctrl + Y (o Ctrl + Shift + Z): Deshacer y rehacer cambios en componentes, contorno y pistas.',
+      'Ctrl + K: Abrir buscador rápido de componentes y redes (Modo Consulta).',
+      'R: Rota 90° el componente seleccionado o el fantasma del Sello SMD en 1 Clic.',
+      'Alt + Rueda: Ajusta el tamaño del Sello SMD en 1 Clic en vivo sobre la foto.',
+      'Shift: Bloquea ángulos 0°/45°/90° en Contorno PCB y alinea recto en dibujo de 2 pasos.',
+      'Supr (Delete): Solicita confirmación para eliminar el componente seleccionado (Estudio).',
+      '← / →: Navega los pads de la línea activa (Consulta) o de Medir en Orden (Diagnóstico).',
+      'Esc: Cancela la herramienta activa, cierra modales o limpia la selección.'
+    ]
+  }
+];

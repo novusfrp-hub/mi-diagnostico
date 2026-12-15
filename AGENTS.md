@@ -4,7 +4,7 @@ description: Reglas permanentes de arquitectura, rendimiento en PC, estándar vi
 
 # Reglas Permanentes del Proyecto (`mi-diagnostico`)
 
-Antes de diseñar, proponer o implementar **cualquier cambio o mejora** en este proyecto, se deben cumplir obligatoriamente estos tres pilares:
+Antes de diseñar, proponer o implementar **cualquier cambio o mejora** en este proyecto, se deben cumplir obligatoriamente estos cuatro pilares:
 
 ## 1. Preservar los Planes Gratuitos (Vercel Hobby + Firebase Spark)
 Este proyecto utiliza **Next.js desplegado en Vercel (plan gratuito Hobby)** y **Firebase (plan gratuito Spark: Firestore, Auth y Storage)**.
@@ -33,3 +33,14 @@ La interfaz debe mantener una estética de herramienta de ingeniería profesiona
   - Las familias de líneas eléctricas usan tonos mate/pastel diferenciados y consistentes.
 - **Tipografía técnica y densidad útil:** Usar fuente monoespaciada (`Consolas, 'JetBrains Mono', monospace`) para designadores (`U1425.AB4`), coordenadas y mediciones. Evitar párrafos de relleno, tarjetas infladas o banners redundantes.
 - **Modularidad obligatoria:** No seguir inflando `VisorMapeoPCB.js`. Todo nuevo módulo visual, inspector, modal, visor 3D o parser debe crearse en su propio archivo dentro de `components/boardview/` o `utils/` e importarse de forma limpia.
+
+## 4. Documentación Viva Obligatoria en la Ayuda Integrada (`?`)
+Cada vez que se implemente, cambie o agregue una nueva herramienta, función, vista o atajo de teclado vigente en la aplicación, **es obligatorio actualizar la documentación integrada** antes de dar la tarea por terminada:
+- **Fuente única de documentación:** Registrar o actualizar la entrada correspondiente en `utils/ayudaBoardviewData.js` (que alimenta el modal buscable `components/boardview/ModalAyudaDocs.jsx`, accesible desde el icono `?` en **Modo Consulta**, **Modo Diagnóstico** y **Modo Estudio**).
+- **Contenido mínimo obligatorio por función:**
+  - Título claro y categoría.
+  - En qué modos está disponible (`Consulta`, `Diagnóstico`, `Estudio`).
+  - Palabras clave / sinónimos de búsqueda (`tags`) para que el técnico pueda encontrarla rápido (ej. `"clonar"`, `"copiar"`, `"pdf"`, `"sello"`, `"recortar"`, `"shift"`).
+  - Atajos de teclado o ratón (`atajos`) si aplica (ej. `Ctrl + F`, `Alt + Rueda`, `R`, `Shift`).
+  - Explicación directa de **qué hace** y **pasos concretos de cómo se usa**.
+- **Nunca dejar funciones ocultas o sin documentar:** Si una función se elimina o cambia de comportamiento, también debe actualizarse o retirarse de `utils/ayudaBoardviewData.js` para mantener la documentación 100% vigente.

@@ -13,6 +13,7 @@ import ModalColoresLineas from './boardview/ModalColoresLineas';
 import InspectorConsultaPro from './boardview/InspectorConsultaPro';
 import BarraSelloSMD from './boardview/BarraSelloSMD';
 import VisorDocumentoSplit from './boardview/VisorDocumentoSplit';
+import ModalAyudaDocs from './boardview/ModalAyudaDocs';
 import {
   esTipoSelloSmd,
   extraerDimensionesDesdeComponente,
@@ -4728,6 +4729,24 @@ export default function VisorMapeoPCB({
 
               <button
                 type="button"
+                onClick={() => setModalAyudaAbierto(true)}
+                style={{
+                  padding: '4px 7px',
+                  borderRadius: '6px',
+                  border: '1px solid #1f242d',
+                  backgroundColor: modalAyudaAbierto ? '#1a2232' : '#161920',
+                  color: modalAyudaAbierto ? '#60a5fa' : '#9ca3af',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center'
+                }}
+                title="Documentación interactiva y buscador de funciones / atajos"
+              >
+                <HelpCircle size={14} />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setInspectorConsultaAbierto(prev => !prev)}
                 style={{
                   padding: '4px 7px',
@@ -6332,55 +6351,6 @@ export default function VisorMapeoPCB({
             }}
             onContextMenu={(e) => e.preventDefault()}
           >
-            {/* MODAL DE AYUDA RÁPIDA Y ATAJOS DENTRO DEL BOARDVIEW */}
-            {modalAyudaAbierto && (
-              <div
-                style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.75)', zIndex: 4500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
-                onClick={() => setModalAyudaAbierto(false)}
-              >
-                <div
-                  style={{ backgroundColor: '#0f172a', border: '1.5px solid #38bdf8', borderRadius: '14px', maxWidth: '580px', width: '100%', maxHeight: '85vh', overflowY: 'auto', padding: '20px', color: '#e5e7eb', boxShadow: '0 20px 50px rgba(0,0,0,0.85)' }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '10px', marginBottom: '12px' }}>
-                    <h3 style={{ margin: 0, color: '#38bdf8', fontSize: '1rem' }}>❓ Guía Rápida y Atajos — Boardview Pro</h3>
-                    <button type="button" onClick={() => setModalAyudaAbierto(false)} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', fontSize: '1rem', fontWeight: 'bold' }}>✕</button>
-                  </div>
-
-                  <div style={{ fontSize: '0.78rem', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '14px' }}>
-                    <div style={{ backgroundColor: '#111827', padding: '8px 10px', borderRadius: '8px', border: '1px solid #1f2937' }}>
-                      <strong style={{ color: '#00ffff' }}>1. Modos de Trazado de Pistas:</strong> En 🛠️ Estudio, selecciona una red para alternar entre <strong>🔢 1→N</strong> (respeta el orden en que dibujaste los puntos), <strong>⚡ Auto</strong> (cercanía) o <strong>✏️ Manual</strong>.
-                    </div>
-                    <div style={{ backgroundColor: '#111827', padding: '8px 10px', borderRadius: '8px', border: '1px solid #1f2937' }}>
-                      <strong style={{ color: '#00ffff' }}>2. Conectar, Ramificar y Borrar Tramos:</strong> Usa <strong>🔗 Unir Pistas</strong> y haz clic en cadena (1 → 2 → 3…; clic en el mismo pad abre otra rama en &quot;T&quot;). Pasa el mouse por un tramo y pulsa <strong>✕</strong> (o <strong>clic derecho</strong>) para borrar solo esa línea sin perder pads ni mediciones. <strong>🧹 Limpiar Pistas</strong> borra solo las líneas para rehacerlas desde cero.
-                    </div>
-                    <div style={{ backgroundColor: '#111827', padding: '8px 10px', borderRadius: '8px', border: '1px solid #1f2937' }}>
-                      <strong style={{ color: '#00ffff' }}>3. Deslizar Pistas y Puentes:</strong> Arrastra cualquier tramo recto para moverlo en paralelo. Usa <strong>Alt + Arrastrar</strong> o <strong>doble clic</strong> sobre un tramo largo para crear un puente ortogonal y esquivar otros pads.
-                    </div>
-                  </div>
-
-                  <div style={{ backgroundColor: '#090d16', padding: '12px 14px', borderRadius: '8px', border: '1px solid #1e293b' }}>
-                    <div style={{ fontSize: '0.72rem', fontWeight: 'bold', color: '#fbbf24', marginBottom: '8px', textTransform: 'uppercase' }}>⌨️ Combinaciones y Atajos de Teclado</div>
-                    <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.76rem', color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                      <li><strong>Ctrl + D (Solo en 🛠️ Estudio):</strong> Duplica el componente seleccionado como <strong>molde limpio</strong> (mismo tamaño/forma, red nueva) en la posición del cursor.</li>
-                      <li><strong>Ctrl + Shift + D (Solo en 🛠️ Estudio):</strong> Duplica el componente heredando la <strong>misma red y valores sanos</strong> (ideal para seguir continuidad) en la posición del cursor.</li>
-                      <li><strong>Ctrl + Alt + D / Ctrl + Alt + Shift + D (Solo en 🛠️ Estudio):</strong> Duplica bloqueando estrictamente el eje <strong>Horizontal o Vertical</strong> respecto al original.</li>
-                      <li><strong>R:</strong> Rota el componente seleccionado 90° (Estudio).</li>
-                      <li><strong>Clic derecho / ✕ en tramo:</strong> Elimina solo esa línea de la red activa.</li>
-                      <li><strong>⇄ Flujo / ▶ Animar:</strong> Invierte el sentido de las rayitas o anima el recorrido paso a paso.</li>
-                      <li><strong>🎬 Secuencias / 🎥 Video:</strong> Crea recorridos multi-red (entrada/salida de ICs) y exporta video WebM desde 🛠️ Estudio; reprodúcelos en 🔍 Consulta.</li>
-                      <li><strong>Alt + Arrastrar / Doble clic en tramo:</strong> Crea un puente ortogonal local.</li>
-                      <li><strong>Ctrl + Z / Ctrl + Y:</strong> Deshacer / Rehacer (componentes, pistas y duplicados).</li>
-                      <li><strong>Ctrl + S:</strong> Guardar Boardview manualmente.</li>
-                      <li><strong>← / →:</strong> Navegar pads en Medir en Orden.</li>
-                      <li><strong>Shift (al dibujar):</strong> Alinea pines rectos.</li>
-                      <li><strong>Esc:</strong> Sale de Unir Pistas, estampado, medición guiada, ayuda o deselecciona en Consulta.</li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* BARRA FLOTANTE DE REPRODUCCIÓN SECUENCIAL (Estudio, Consulta y Diagnóstico) */}
             {reproduccionActiva && (
               <div
@@ -10558,6 +10528,13 @@ export default function VisorMapeoPCB({
         abierto={modalColoresAbierto}
         onCerrar={() => setModalColoresAbierto(false)}
         onGuardar={(cfg) => setThemeColores(cfg)}
+      />
+
+      {/* MODAL DE DOCUMENTACIÓN INTERACTIVA Y BUSCADOR DE FUNCIONES (?) */}
+      <ModalAyudaDocs
+        abierto={modalAyudaAbierto}
+        onCerrar={() => setModalAyudaAbierto(false)}
+        modoActual={modoOperacion}
       />
     </div>
   );
