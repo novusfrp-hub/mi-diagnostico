@@ -188,23 +188,23 @@ const EscanerRFFE = ({ modeloActivo, setModeloActivo, modo = 'diagnostico', lect
         {modo === 'crear' && !builderAbierto && (
           <button
             onClick={abrirBuilderNuevo}
-            style={{ backgroundColor: '#3b82f6', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', transition: 'all 0.2s', boxShadow: '0 0 12px rgba(59, 130, 246, 0.3)' }}
+            style={{ backgroundColor: '#162032', color: '#93c5fd', border: '1px solid #3b82f6', padding: '7px 12px', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem' }}
           >
-            <Plus size={16} /> Añadir IC RFFE
+            <Plus size={14} /> Añadir IC RFFE
           </button>
         )}
       </div>
 
       {/* ====== IC BUILDER VISUAL ====== */}
       {builderAbierto && (
-        <div style={{ backgroundColor: '#0d1117', border: '1px solid #3b82f6', borderRadius: '12px', padding: '20px', marginBottom: '25px', boxShadow: '0 0 25px rgba(59, 130, 246, 0.15)' }}>
+        <div style={{ backgroundColor: '#111317', border: '1px solid #2b3240', borderRadius: '8px', padding: '18px', marginBottom: '20px' }}>
           {/* Header del Builder */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <h4 style={{ margin: 0, color: '#3b82f6', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.95rem' }}>
-              <Cpu size={18} /> {editandoId ? '✏️ EDITANDO IC' : '🔧 IC BUILDER'}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+            <h4 style={{ margin: 0, color: '#93c5fd', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', fontWeight: 700 }}>
+              <Cpu size={16} /> {editandoId ? 'EDITANDO IC RFFE' : 'IC BUILDER RFFE'}
             </h4>
-            <button onClick={cerrarBuilder} style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', cursor: 'pointer', padding: '5px 10px', borderRadius: '6px', fontWeight: 'bold', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <X size={14} /> Cerrar
+            <button onClick={cerrarBuilder} style={{ backgroundColor: '#161920', border: '1px solid #2b3240', color: '#f87171', cursor: 'pointer', padding: '5px 10px', borderRadius: '5px', fontWeight: 600, fontSize: '0.73rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <X size={13} /> Cerrar
             </button>
           </div>
 
@@ -233,8 +233,8 @@ const EscanerRFFE = ({ modeloActivo, setModeloActivo, modo = 'diagnostico', lect
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <input type="text" placeholder="0x20" value={builderData.mfgIdSano} onChange={e => setBuilderData({ ...builderData, mfgIdSano: e.target.value })} style={{ ...inputStyle, fontFamily: 'monospace', fontSize: '1rem', letterSpacing: '1px' }} />
                   {lecturaRffe !== '0x00' && (
-                    <button onClick={() => setBuilderData({...builderData, mfgIdSano: lecturaRffe})} style={{ backgroundColor: 'rgba(0, 255, 255, 0.1)', color: '#00ffff', border: '1px solid rgba(0, 255, 255, 0.3)', padding: '0 12px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, fontSize: '0.75rem' }}>
-                      📡 Capturar
+                    <button onClick={() => setBuilderData({...builderData, mfgIdSano: lecturaRffe})} style={{ backgroundColor: '#162032', color: '#93c5fd', border: '1px solid #3b82f6', padding: '0 10px', borderRadius: '5px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, fontSize: '0.73rem' }}>
+                      Capturar
                     </button>
                   )}
                 </div>
@@ -244,8 +244,8 @@ const EscanerRFFE = ({ modeloActivo, setModeloActivo, modo = 'diagnostico', lect
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <input type="text" placeholder="0x1B" value={builderData.prodIdSano} onChange={e => setBuilderData({ ...builderData, prodIdSano: e.target.value })} style={{ ...inputStyle, fontFamily: 'monospace', fontSize: '1rem', letterSpacing: '1px' }} />
                   {lecturaRffe !== '0x00' && (
-                    <button onClick={() => setBuilderData({...builderData, prodIdSano: lecturaRffe})} style={{ backgroundColor: 'rgba(0, 255, 255, 0.1)', color: '#00ffff', border: '1px solid rgba(0, 255, 255, 0.3)', padding: '0 12px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, fontSize: '0.75rem' }}>
-                      📡 Capturar
+                    <button onClick={() => setBuilderData({...builderData, prodIdSano: lecturaRffe})} style={{ backgroundColor: '#162032', color: '#93c5fd', border: '1px solid #3b82f6', padding: '0 10px', borderRadius: '5px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, fontSize: '0.73rem' }}>
+                      Capturar
                     </button>
                   )}
                 </div>

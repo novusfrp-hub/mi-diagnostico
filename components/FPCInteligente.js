@@ -1096,10 +1096,10 @@ export default function FPCInteligente({
   return (
     <div
       style={{
-        backgroundColor: '#111827',
+        backgroundColor: '#111317',
         padding: '16px',
-        borderRadius: '16px',
-        border: '1px solid #374151',
+        borderRadius: '10px',
+        border: '1px solid #1f242d',
         width: '100%',
         maxWidth: '100%',
         overflow: 'hidden'
@@ -1107,9 +1107,9 @@ export default function FPCInteligente({
     >
       <style>{`
         .fpc-scroll-container::-webkit-scrollbar { height: 8px; }
-        .fpc-scroll-container::-webkit-scrollbar-track { background: #0b0f19; border-radius: 4px; }
-        .fpc-scroll-container::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
-        .fpc-scroll-container::-webkit-scrollbar-thumb:hover { background: #2563eb; }
+        .fpc-scroll-container::-webkit-scrollbar-track { background: #090a0c; border-radius: 4px; }
+        .fpc-scroll-container::-webkit-scrollbar-thumb { background: #2b3240; border-radius: 4px; }
+        .fpc-scroll-container::-webkit-scrollbar-thumb:hover { background: #3b4558; }
       `}</style>
 
       {/* --- BANNER DE RESCATE SI HAY MEDICIONES EN PRUEBA PERO LA REFERENCIA ESTÁ VACÍA --- */}
@@ -1145,8 +1145,7 @@ export default function FPCInteligente({
               fontSize: '0.78rem',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
-              boxShadow: '0 0 10px rgba(234, 179, 8, 0.4)'
+              gap: '6px'
             }}
           >
             <Download size={14} />

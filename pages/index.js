@@ -27,6 +27,7 @@ import MCMeterDockPanel from '../components/MCMeterDockPanel';
 import MCMeterPopoutWindow from '../components/MCMeterPopoutWindow';
 import MultimetroMiniHUD from '../components/MultimetroMiniHUD';
 import MarshallSuiteDualHUD from '../components/MarshallSuiteDualHUD';
+import ModalAyudaDocs from '../components/boardview/ModalAyudaDocs';
 
 const LETRAS_FILAS = [
   'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'R', 'T', 'U', 'V', 'W', 'Y',
@@ -1304,7 +1305,7 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
 };
 
 export default function AppDiagnostico() {
-  const [pasoActual, setPasoActual] = useState(null); const [historial, setHistorial] = useState([]); const [cargando, setCargando] = useState(true); const [tema, setTema] = useState('light');
+  const [pasoActual, setPasoActual] = useState(null); const [historial, setHistorial] = useState([]); const [cargando, setCargando] = useState(true); const [tema, setTema] = useState('dark');
   const [mostrarOscilograma, setMostrarOscilograma] = useState(false);
   const mostrarOscilogramaRef = useRef(mostrarOscilograma);
   useEffect(() => {
@@ -2963,17 +2964,17 @@ export default function AppDiagnostico() {
         @media (max-width: 850px) { .modal-lib { flex-direction: column !important; border-radius: 0 !important; width: 100vw !important; height: 100vh !important; } .fpc-tools { flex-wrap: wrap; justify-content: center !important; } .hide-on-mobile { display: none !important; } .hud-valor-text { font-size: 3rem !important; } .grid-dock { grid-template-columns: repeat(3, 1fr) !important; } }
       `}</style>
 
-      <header className="no-print" style={{ ...estilos.header, ...t.bordeFantasmaBottom }}>
+      <header className="no-print" style={{ ...estilos.header, backgroundColor: tema === 'dark' ? '#111317' : '#ffffff', ...t.bordeFantasmaBottom }}>
         <div style={estilos.headerInner}>
-          <h1 style={{ ...estilos.logoTexto, ...t.textoPrincipal }} className="hide-on-mobile">MARSHALL CELL</h1>
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', width: '100%' }}>
+          <h1 style={{ ...estilos.logoTexto, ...t.textoPrincipal, letterSpacing: '0.06em', fontFamily: "Consolas, 'JetBrains Mono', monospace" }} className="hide-on-mobile">MARSHALL CELL</h1>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', width: '100%' }}>
             {showInstallPrompt && (
-              <button onClick={handleInstallClick} style={{ ...estilos.btnHeader, backgroundColor: '#f97316', color: 'white', border: 'none', boxShadow: '0 0 10px rgba(249, 115, 22, 0.4)' }}><Smartphone size={16} /> <span style={{ fontSize: '0.7rem', fontWeight: 'bold' }} className="hide-on-mobile">INSTALAR APP</span></button>
+              <button onClick={handleInstallClick} style={{ ...estilos.btnHeader, backgroundColor: '#161920', color: '#f3f4f6', border: '1px solid #2b3240' }}><Smartphone size={14} /> <span style={{ fontSize: '0.7rem', fontWeight: 600 }} className="hide-on-mobile">Instalar App</span></button>
             )}
             {!mostrarAdmin && !libreriaVisible && (
-              <div onClick={usbConectado ? desconectarMultimetroUSB : conectarMultimetroUSB} title="Multímetro UNI-T UT61E+ (Clic para conectar/desconectar)" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 10px', backgroundColor: '#0a0a0a', borderRadius: '10px', border: `2px solid ${usbConectado ? 'rgba(239, 68, 68, 0.4)' : '#374151'}`, cursor: 'pointer' }}>
-                <Link size={16} color={usbConectado ? '#ef4444' : '#6b7280'} />
-                <span style={{ color: lecturaUsb.valor === 'OL' ? '#ff0000' : (usbConectado ? '#00ffff' : '#6b7280'), fontFamily: 'Consolas, monospace', fontWeight: 'bold', fontSize: '1.2rem' }}>{usbConectado ? lecturaUsb.valor : 'USB'}</span>
+              <div onClick={usbConectado ? desconectarMultimetroUSB : conectarMultimetroUSB} title="Multímetro UNI-T UT61E+ (Clic para conectar/desconectar)" style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 10px', backgroundColor: '#090a0c', borderRadius: '6px', border: `1px solid ${usbConectado ? '#ef4444' : '#1f242d'}`, cursor: 'pointer' }}>
+                <Link size={14} color={usbConectado ? '#ef4444' : '#8b92a5'} />
+                <span style={{ color: lecturaUsb.valor === 'OL' ? '#ef4444' : (usbConectado ? '#f3f4f6' : '#8b92a5'), fontFamily: "Consolas, 'JetBrains Mono', monospace", fontWeight: 700, fontSize: '0.88rem' }}>{usbConectado ? lecturaUsb.valor : 'DMM USB'}</span>
               </div>
             )}
             {!mostrarAdmin && !libreriaVisible && (
@@ -2983,34 +2984,33 @@ export default function AppDiagnostico() {
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '8px',
+                  gap: '6px',
                   padding: '4px 10px',
-                  backgroundColor: '#0a0a0a',
-                  borderRadius: '10px',
-                  border: `2px solid ${mcMeter.conectado ? 'rgba(16, 185, 129, 0.5)' : '#374151'}`,
-                  cursor: 'pointer',
-                  boxShadow: mcMeter.conectado ? '0 0 10px rgba(16, 185, 129, 0.2)' : 'none'
+                  backgroundColor: '#090a0c',
+                  borderRadius: '6px',
+                  border: `1px solid ${mcMeter.conectado ? '#10b981' : '#1f242d'}`,
+                  cursor: 'pointer'
                 }}
               >
-                <span style={{ color: mcMeter.conectado ? '#10b981' : '#6b7280', fontSize: '12px' }}>●</span>
-                <span style={{ color: mcMeter.conectado ? '#ff4444' : '#6b7280', fontFamily: 'Consolas, monospace', fontWeight: 'bold', fontSize: '1.05rem' }}>
+                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: mcMeter.conectado ? '#10b981' : '#4b5563', display: 'inline-block' }} />
+                <span style={{ color: mcMeter.conectado ? '#f3f4f6' : '#8b92a5', fontFamily: "Consolas, 'JetBrains Mono', monospace", fontWeight: 700, fontSize: '0.85rem' }}>
                   {mcMeter.conectado ? `${mcMeter.vbus.toFixed(2)}V` : 'MC-METER'}
                 </span>
                 {mcMeter.conectado && (
-                  <span style={{ color: '#facc15', fontFamily: 'Consolas, monospace', fontWeight: 'bold', fontSize: '1.05rem' }}>
+                  <span style={{ color: '#fbbf24', fontFamily: "Consolas, 'JetBrains Mono', monospace", fontWeight: 700, fontSize: '0.85rem' }}>
                     {`${mcMeter.ibus.toFixed(3)}A`}
                   </span>
                 )}
                 {mcMeter.conectado && (
-                  <span style={{ color: '#fbbf24', fontSize: '0.65rem', backgroundColor: '#172554', padding: '1px 5px', borderRadius: '4px', fontWeight: 'bold' }}>
+                  <span style={{ color: '#93c5fd', fontSize: '0.65rem', backgroundColor: '#162032', border: '1px solid #1f242d', padding: '1px 5px', borderRadius: '4px', fontWeight: 600 }}>
                     {mcMeter.sps}
                   </span>
                 )}
               </div>
             )}
-            <button onClick={abrirLibreria} style={{ ...estilos.btnHeader, backgroundColor: '#8b5cf6', color: 'white', border: 'none' }}><Cpu size={16} /> <span style={{ fontSize: '0.7rem', fontWeight: 'bold' }}>LIBRERÍA MODELOS</span></button>
-            <button onClick={abrirHistorial} style={{ ...estilos.btnHeader, backgroundColor: t.cristalBgItem.backgroundColor, color: t.textoPrincipal.color, border: t.bordeFantasma.border }}><History size={16} /> <span style={{ fontSize: '0.7rem', fontWeight: 'bold' }}>HISTORIAL</span></button>
-            <button onClick={prepararNuevoCaso} style={{ ...estilos.btnHeader, backgroundColor: '#10b981', color: 'white', border: 'none' }}><ClipboardList size={16} /> <span style={{ fontSize: '0.7rem', fontWeight: 'bold' }}>INGRESO</span></button>
+            <button onClick={abrirLibreria} style={{ ...estilos.btnHeader, backgroundColor: '#162032', color: '#93c5fd', border: '1px solid #2b3240' }}><Cpu size={14} /> <span style={{ fontSize: '0.72rem', fontWeight: 600 }}>Librería Modelos</span></button>
+            <button onClick={abrirHistorial} style={{ ...estilos.btnHeader, backgroundColor: '#161920', color: '#cbd5e1', border: '1px solid #1f242d' }}><History size={14} /> <span style={{ fontSize: '0.72rem', fontWeight: 600 }}>Historial</span></button>
+            <button onClick={prepararNuevoCaso} style={{ ...estilos.btnHeader, backgroundColor: '#0d231c', color: '#34d399', border: '1px solid #14532d' }}><ClipboardList size={14} /> <span style={{ fontSize: '0.72rem', fontWeight: 600 }}>Ingreso</span></button>
             <button 
               onClick={() => {
                 if ('caches' in window) {
@@ -3018,10 +3018,10 @@ export default function AppDiagnostico() {
                 }
                 window.location.reload(true);
               }} 
-              style={{ ...estilos.btnHeader, backgroundColor: '#1e293b', color: '#94a3b8', border: '1px solid #334155' }}
+              style={{ ...estilos.btnHeader, backgroundColor: '#161920', color: '#8b92a5', border: '1px solid #1f242d' }}
               title="Recargar y sincronizar con el último commit de Vercel (Ctrl+F5)"
             >
-              <RefreshCw size={14} /> <span style={{ fontSize: '0.7rem', fontWeight: 'bold' }} className="hide-on-mobile">ACTUALIZAR</span>
+              <RefreshCw size={13} /> <span style={{ fontSize: '0.7rem', fontWeight: 600 }} className="hide-on-mobile">Actualizar</span>
             </button>
             {/* Control de Sesión y Rol RBAC */}
             {usuarioActual ? (
@@ -3030,19 +3030,22 @@ export default function AppDiagnostico() {
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  padding: '3px 10px',
-                  borderRadius: '16px',
-                  backgroundColor: esSuperAdmin ? 'rgba(245, 158, 11, 0.15)' : (esEditor ? 'rgba(139, 92, 246, 0.15)' : 'rgba(6, 182, 212, 0.15)'),
-                  border: `1px solid ${esSuperAdmin ? '#f59e0b' : (esEditor ? '#8b5cf6' : '#06b6d4')}`
+                  padding: '4px 10px',
+                  borderRadius: '6px',
+                  backgroundColor: '#161920',
+                  border: '1px solid #2b3240'
                 }}>
                   <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
                     fontSize: '0.68rem',
-                    fontWeight: 800,
-                    color: esSuperAdmin ? '#f59e0b' : (esEditor ? '#c084fc' : '#38bdf8')
+                    fontWeight: 700,
+                    color: esSuperAdmin ? '#fbbf24' : (esEditor ? '#93c5fd' : '#34d399')
                   }}>
-                    {esSuperAdmin ? '👑 SUPER ADMIN' : (esEditor ? '🛠️ EDITOR' : '⚡ TÉCNICO')}
+                    {esSuperAdmin ? <><Shield size={12} /> ADMIN</> : (esEditor ? <><Wrench size={12} /> EDITOR</> : <><Zap size={12} /> TÉCNICO</>)}
                   </span>
-                  <span style={{ fontSize: '0.72rem', color: '#e2e8f0', fontWeight: 600 }} className="hide-on-mobile">
+                  <span style={{ fontSize: '0.72rem', color: '#cbd5e1', fontWeight: 600 }} className="hide-on-mobile">
                     {perfilUsuario?.nombre || usuarioActual.email?.split('@')[0]}
                   </span>
                 </div>
@@ -3050,28 +3053,28 @@ export default function AppDiagnostico() {
                 {esSuperAdmin && (
                   <button
                     onClick={() => setModalGestionUsuariosAbierto(true)}
-                    style={{ ...estilos.btnHeader, backgroundColor: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24', border: '1px solid rgba(245, 158, 11, 0.4)' }}
+                    style={{ ...estilos.btnHeader, backgroundColor: '#161920', color: '#fbbf24', border: '1px solid #2b3240' }}
                     title="Panel de Gestión de Usuarios y Roles (RBAC)"
                   >
-                    <Users size={14} /> <span style={{ fontSize: '0.7rem', fontWeight: 'bold' }} className="hide-on-mobile">USUARIOS</span>
+                    <Users size={13} /> <span style={{ fontSize: '0.7rem', fontWeight: 600 }} className="hide-on-mobile">Usuarios</span>
                   </button>
                 )}
 
                 <button
                   onClick={cerrarSesion}
-                  style={{ ...estilos.btnHeader, backgroundColor: 'transparent', color: '#f87171', border: '1px solid rgba(239, 68, 68, 0.3)' }}
+                  style={{ ...estilos.btnHeader, backgroundColor: '#161920', color: '#f87171', border: '1px solid #2b3240' }}
                   title="Cerrar Sesión"
                 >
-                  <LogOut size={14} />
+                  <LogOut size={13} />
                 </button>
               </div>
             ) : (
               <button
                 onClick={() => setModalAuthAbierto(true)}
-                style={{ ...estilos.btnHeader, backgroundColor: '#0284c7', color: 'white', border: 'none', boxShadow: '0 0 12px rgba(2, 132, 199, 0.4)' }}
+                style={{ ...estilos.btnHeader, backgroundColor: '#162032', color: '#93c5fd', border: '1px solid #3b82f6' }}
                 title="Iniciar sesión o registrar cuenta de técnico"
               >
-                <Lock size={14} /> <span style={{ fontSize: '0.7rem', fontWeight: 'bold' }}>ACCESO / REGISTRO</span>
+                <Lock size={13} /> <span style={{ fontSize: '0.72rem', fontWeight: 600 }}>Acceso / Registro</span>
               </button>
             )}
 
@@ -3803,127 +3806,54 @@ export default function AppDiagnostico() {
                     </div>
 
                     <div style={{ flex: 1, overflowY: 'auto', padding: '15px' }}>
-                      <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
-                        <button onClick={() => cambiarSeccionLibreria('docktest')} style={{ padding: '10px 15px', borderRadius: '8px', border: 'none', background: seccionLibreria === 'docktest' ? '#3b82f6' : '#1f2937', color: 'white', fontWeight: 'bold', cursor: 'pointer', flex: 1 }}>Docktest</button>
-                        <button onClick={() => cambiarSeccionLibreria('mc_meter')} style={{ padding: '10px 15px', borderRadius: '8px', border: 'none', background: seccionLibreria === 'mc_meter' ? '#00e5ff' : '#1f2937', color: seccionLibreria === 'mc_meter' ? '#000000' : 'white', fontWeight: 'bold', cursor: 'pointer', flex: 1 }}>MC Meter</button>
-                        <button onClick={() => cambiarSeccionLibreria('fpc')} style={{ padding: '10px 15px', borderRadius: '8px', border: 'none', background: seccionLibreria === 'fpc' ? '#8b5cf6' : '#1f2937', color: 'white', fontWeight: 'bold', cursor: 'pointer', flex: 1 }}>Planos FPC</button>
-                        <button onClick={() => cambiarSeccionLibreria('fpc_bateria')} style={{ padding: '10px 15px', borderRadius: '8px', border: 'none', background: seccionLibreria === 'fpc_bateria' ? '#f59e0b' : '#1f2937', color: 'white', fontWeight: 'bold', cursor: 'pointer', flex: 1 }}>FPC Batería</button>
-                        <button onClick={() => cambiarSeccionLibreria('ic')} style={{ padding: '10px 15px', borderRadius: '8px', border: 'none', background: seccionLibreria === 'ic' ? '#ec4899' : '#1f2937', color: 'white', fontWeight: 'bold', cursor: 'pointer', flex: 1 }}>Planos IC / BGA</button>
-                        <button onClick={() => cambiarSeccionLibreria('rffe')} style={{ padding: '10px 15px', borderRadius: '8px', border: 'none', background: seccionLibreria === 'rffe' ? '#10b981' : '#1f2937', color: 'white', fontWeight: 'bold', cursor: 'pointer', flex: 1 }}>Módulo RFFE</button>
-                        <button onClick={() => cambiarSeccionLibreria('boardview')} style={{ padding: '10px 15px', borderRadius: '8px', border: 'none', background: seccionLibreria === 'boardview' ? '#00ffff' : '#1f2937', color: seccionLibreria === 'boardview' ? 'black' : 'white', fontWeight: 'bold', cursor: 'pointer', flex: 1 }}>Boardview PCB</button>
+                      <div style={{ display: 'flex', gap: '4px', marginBottom: '16px', flexWrap: 'wrap', backgroundColor: '#090a0c', padding: '4px', borderRadius: '8px', border: '1px solid #1f242d' }}>
+                        {[
+                          { id: 'docktest', label: 'Docktest' },
+                          { id: 'mc_meter', label: 'MC Meter' },
+                          { id: 'fpc', label: 'Planos FPC' },
+                          { id: 'fpc_bateria', label: 'FPC Batería' },
+                          { id: 'ic', label: 'Planos IC / BGA' },
+                          { id: 'rffe', label: 'Módulo RFFE' },
+                          { id: 'boardview', label: 'Boardview PCB' }
+                        ].map((tab) => {
+                          const activo = seccionLibreria === tab.id;
+                          return (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => cambiarSeccionLibreria(tab.id)}
+                              style={{
+                                padding: '7px 12px',
+                                borderRadius: '5px',
+                                border: activo ? '1px solid #3b82f6' : '1px solid transparent',
+                                backgroundColor: activo ? '#162032' : 'transparent',
+                                color: activo ? '#93c5fd' : '#8b92a5',
+                                fontSize: '0.76rem',
+                                fontWeight: activo ? 700 : 600,
+                                cursor: 'pointer',
+                                flex: 1,
+                                whiteSpace: 'nowrap'
+                              }}
+                            >
+                              {tab.label}
+                            </button>
+                          );
+                        })}
                         <button
                           type="button"
                           onClick={() => setModalAyudaSeccionAbierto(true)}
-                          style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid #374151', background: '#111827', color: '#38bdf8', fontWeight: 'bold', cursor: 'pointer', flex: '0 0 auto' }}
+                          style={{ padding: '7px 12px', borderRadius: '5px', border: '1px solid #1f242d', backgroundColor: '#161920', color: '#93c5fd', fontWeight: 700, fontSize: '0.76rem', cursor: 'pointer', flex: '0 0 auto' }}
                           title="Ver guía de uso, funcionalidades y atajos de esta sección"
                         >
                           ?
                         </button>
                       </div>
 
-                      {modalAyudaSeccionAbierto && (() => {
-                        const guias = {
-                          docktest: {
-                            titulo: '🔌 Docktest (Multímetro)',
-                            pasos: [
-                              'Conecta el multímetro UNI-T UT61E+ por USB desde el botón superior.',
-                              'Selecciona la escala (Diodo, Voltio, uA, Ohmio) y toca el campo (VBUS, DP, DM, CC1, CC2).',
-                              'Pulsa Guardar para registrar los valores de referencia de placa buena.'
-                            ],
-                            atajos: ['Espacio / Enter: Avanzar al siguiente campo al capturar.']
-                          },
-                          mc_meter: {
-                            titulo: '⚡ MC Meter (Power Meter USB)',
-                            pasos: [
-                              'Monitorea en vivo VBUS, corriente (IBUS), potencia (W) y líneas D+/D-/CC1/CC2.',
-                              'Puedes desacoplar el medidor en tarjeta flotante, PiP de escritorio o ventana para OBS.'
-                            ],
-                            atajos: ['Usa el botón Re-Acoplar para devolver el instrumento a esta pestaña.']
-                          },
-                          fpc: {
-                            titulo: '📍 Planos FPC',
-                            pasos: [
-                              'En 1. Placa Buena defines pines, nombres de línea y valores patrón.',
-                              'En 2. Diagnóstico la plantilla queda protegida (Golden Lock) y tus pruebas se guardan solo en tu navegador.'
-                            ],
-                            atajos: ['Espacio / Enter: Avanzar al siguiente pin.', 'Voz: Di "ok", "listo" o "siguiente".']
-                          },
-                          fpc_bateria: {
-                            titulo: '🔋 FPC Batería',
-                            pasos: [
-                              'Elige un preset rápido (iPhone / Android) o personaliza los pines del conector de batería.',
-                              'Registra los valores de referencia en diodo, uA y ohmios.'
-                            ],
-                            atajos: ['Espacio / Enter: Avanzar al siguiente pin.']
-                          },
-                          ic: {
-                            titulo: '🔲 Planos IC / BGA',
-                            pasos: [
-                              'Crea un integrado indicando filas, columnas y esquina guía (Top-Left, etc.).',
-                              'Mide pad por pad en la escala activa para detectar cortos o líneas abiertas.'
-                            ],
-                            atajos: ['Espacio / Enter: Avanzar al siguiente pad.']
-                          },
-                          rffe: {
-                            titulo: '📡 Módulo RFFE',
-                            pasos: [
-                              'Conecta el escáner RP2040 por WebSerial para leer los registros e IDs del bus RFFE.'
-                            ],
-                            atajos: []
-                          },
-                          boardview: {
-                            titulo: '🗺️ Boardview Pro (PCB)',
-                            pasos: [
-                              'Elige un sector y entra en 🔍 Consulta (plano limpio estilo Borneo), 🩺 Diagnóstico (medir placa cliente) o 🛠️ Estudio (dibujar SMD, Peine FPC, Bandeja FPC y guardar).',
-                              'En 🛠️ Estudio, selecciona cualquier red para elegir su trazado: 🔢 1→N (respeta el orden en que dibujaste los puntos), ⚡ Auto (cercanía) o ✏️ Manual.',
-                              'Usa 🔗 Unir Pistas para conectar puntos en cadena haciendo clic (clic en el mismo pad abre otra rama en "T"), ✕ o clic derecho sobre un tramo para eliminar solo esa línea, y 🧹 Limpiar Pistas para rehacer la red desde cero.',
-                              'Arrastra cualquier tramo recto para deslizarlo en paralelo sin tapar otros pads; usa Alt+Arrastrar o doble clic en un tramo largo para crear un puente ortogonal.',
-                              'En Diagnóstico y Estudio tienes el Mini Visor del Multímetro en la esquina superior izquierda con botón directo Conectar / USB ON.'
-                            ],
-                            atajos: [
-                              'Ctrl + D (Solo en 🛠️ Estudio): Duplicar componente seleccionado como molde limpio (mismo tamaño/forma, red nueva) en la posición del cursor.',
-                              'Ctrl + Shift + D (Solo en 🛠️ Estudio): Duplicar componente heredando la misma red y valores sanos (ideal para seguir continuidad) en la posición del cursor.',
-                              'Ctrl + Alt + D / Ctrl + Alt + Shift + D (Solo en 🛠️ Estudio): Duplicar bloqueando estrictamente el eje Horizontal o Vertical.',
-                              'R: Rotar componente 90° (Estudio).',
-                              'Clic derecho / ✕ en tramo: Eliminar solo esa pista de la red activa (sin borrar pads ni mediciones).',
-                              '⇄ Flujo / ▶ Animar / 🎬 Secuencias: Invertir sentido de flujo, animar pads secuencialmente y exportar video WebM (video exclusivo de Estudio; reproducción en Consulta).',
-                              'Alt + Arrastrar / Doble clic en tramo: Crear puente ortogonal para esquivar pads.',
-                              'Ctrl + Z / Ctrl + Y: Deshacer / Rehacer (incluye componentes, pistas y duplicados).',
-                              'Ctrl + S: Guardar Boardview manualmente.',
-                              '← / →: Navegar pads en Medir en Orden.',
-                              'Enter (en Medición Actual): Guarda (convierte , en .) y avanza.',
-                              'Shift (al dibujar): Alinea pines rectos.',
-                              'Esc: Salir de Unir Pistas, estampado, medición guiada o deseleccionar en Consulta.'
-                            ]
-                          }
-                        };
-                        const info = guias[seccionLibreria] || guias.boardview;
-                        return (
-                          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.75)', zIndex: 4000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }} onClick={() => setModalAyudaSeccionAbierto(false)}>
-                            <div style={{ backgroundColor: '#0f172a', border: '1.5px solid #38bdf8', borderRadius: '14px', maxWidth: '520px', width: '100%', padding: '20px', color: '#e5e7eb', boxShadow: '0 20px 50px rgba(0,0,0,0.8)' }} onClick={(e) => e.stopPropagation()}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '10px', marginBottom: '12px' }}>
-                                <h3 style={{ margin: 0, color: '#38bdf8', fontSize: '1rem' }}>❓ Guía Rápida: {info.titulo}</h3>
-                                <button type="button" onClick={() => setModalAyudaSeccionAbierto(false)} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', fontSize: '1rem', fontWeight: 'bold' }}>✕</button>
-                              </div>
-                              <div style={{ fontSize: '0.8rem', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '14px' }}>
-                                {info.pasos.map((p, idx) => (
-                                  <div key={idx} style={{ backgroundColor: '#111827', padding: '8px 10px', borderRadius: '8px', border: '1px solid #1f2937' }}>
-                                    <strong style={{ color: '#00ffff' }}>{idx + 1}.</strong> {p}
-                                  </div>
-                                ))}
-                              </div>
-                              {info.atajos.length > 0 && (
-                                <div style={{ backgroundColor: '#090d16', padding: '10px 12px', borderRadius: '8px', border: '1px solid #1e293b' }}>
-                                  <div style={{ fontSize: '0.72rem', fontWeight: 'bold', color: '#fbbf24', marginBottom: '6px', textTransform: 'uppercase' }}>⌨️ Atajos y Controles</div>
-                                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.76rem', color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                    {info.atajos.map((a, idx) => <li key={idx}>{a}</li>)}
-                                  </ul>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })()}
+                      <ModalAyudaDocs
+                        abierto={modalAyudaSeccionAbierto}
+                        onCerrar={() => setModalAyudaSeccionAbierto(false)}
+                        modoActual="consulta"
+                      />
 
                     {seccionLibreria === 'docktest' && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -5708,7 +5638,7 @@ export default function AppDiagnostico() {
 }
 
 const estilos = {
-  contenedor: { minHeight: '100vh', paddingBottom: '100px', display: 'flex', flexDirection: 'column' }, header: { padding: '16px 0' }, headerInner: { display: 'flex', justifyContent: 'space-between', padding: '0 24px', alignItems: 'center' }, logoTexto: { fontSize: '0.8rem', fontWeight: '800' }, main: { flex: 1, padding: '20px', maxWidth: '900px', margin: '0 auto', width: '100%' }, tarjetaCristal: { width: '100%', borderRadius: '2rem', padding: '40px', display: 'flex', flexDirection: 'column', alignItems: 'center' }, seccionTitulo: { textAlign: 'center', marginBottom: '30px' }, etiquetaPaso: { fontSize: '0.7rem', fontWeight: '800', marginBottom: '10px', display: 'block' }, tituloPregunta: { fontSize: '1.8rem', fontWeight: '800' }, gridOpciones: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '15px', width: '100%' }, btnOpcion: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '15px', borderRadius: '1.2rem', cursor: 'pointer', border: 'none', textAlign: 'left' }, opcionContenido: { display: 'flex', alignItems: 'center', gap: '12px' }, tituloOpcion: { fontSize: '1rem', fontWeight: '700' }, navInferior: { position: 'fixed', bottom: 0, left: 0, right: 0, height: '70px', display: 'flex', justifyContent: 'space-around', alignItems: 'center', zIndex: 1000 }, navBtn: { background: 'none', border: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: 'pointer' }, navLabel: { fontSize: '0.6rem', fontWeight: '700' }, navBtnCentro: { width: '50px', height: '50px', borderRadius: '50%', background: '#0058bc', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', transform: 'translateY(-10px)' }, modalOverlay: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.8)', zIndex: 2000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '10px' }, modalCard: { width: '100%', maxWidth: '600px', maxHeight: '90vh', borderRadius: '1.5rem', display: 'flex', flexDirection: 'column', overflow: 'hidden' }, modalHeader: { padding: '15px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(0,0,0,0.1)' }, btnCerrar: { background: 'none', border: 'none', cursor: 'pointer', color: 'gray' }, modalBody: { padding: '20px', overflowY: 'auto', flex: 1 }, btnPrimarioGuardar: { background: '#0058bc', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }, btnHeader: { padding: '6px 12px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', outline: 'none' }, inputDark: { width: '100%', padding: '10px', backgroundColor: '#1a1a1a', border: '1px solid #333', borderRadius: '8px', color: 'white', outline: 'none' }, inputLigero: { width: '100%', padding: '10px', backgroundColor: 'rgba(0,0,0,0.05)', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '8px', outline: 'none', marginTop: '5px' }, checkboxGroup: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 0', marginTop: '10px' }, opcionesContainer: { padding: '15px', borderRadius: '12px', marginTop: '10px' }, labelForm: { fontSize: '0.8rem', fontWeight: 'bold' },
-  dark: { fondoPrincipal: { backgroundColor: '#2f3034' }, cristalBg: { backgroundColor: 'rgba(47, 48, 52, 0.7)' }, cristalBgItem: { backgroundColor: 'rgba(255, 255, 255, 0.03)' }, cristalBgNav: { backgroundColor: 'rgba(47, 48, 52, 0.85)' }, textoPrincipal: { color: '#ffffff' }, textoSutil: { color: '#9ca3af' }, bordeFantasma: { border: '1px solid rgba(255, 255, 255, 0.08)' }, bordeFantasmaBottom: { borderBottom: '1px solid rgba(255, 255, 255, 0.08)' }, bordeFantasmaTop: { borderTop: '1px solid rgba(255, 255, 255, 0.08)' }, hoverBg: 'rgba(255, 255, 255, 0.06)' },
-  light: { fondoPrincipal: { backgroundColor: '#faf9fe' }, cristalBg: { backgroundColor: 'rgba(255, 255, 255, 0.8)' }, cristalBgItem: { backgroundColor: 'rgba(255, 255, 255, 1)' }, cristalBgNav: { backgroundColor: 'rgba(250, 249, 254, 0.85)' }, textoPrincipal: { color: '#111827' }, textoSutil: { color: '#6b7280' }, bordeFantasma: { border: '1px solid rgba(0, 0, 0, 0.05)' }, bordeFantasmaBottom: { borderBottom: '1px solid rgba(0, 0, 0, 0.05)' }, bordeFantasmaTop: { borderTop: '1px solid rgba(0, 0, 0, 0.05)' }, hoverBg: 'rgba(0, 88, 188, 0.02)' }
+  contenedor: { minHeight: '100vh', paddingBottom: '100px', display: 'flex', flexDirection: 'column' }, header: { padding: '10px 0' }, headerInner: { display: 'flex', justifyContent: 'space-between', padding: '0 20px', alignItems: 'center', gap: '12px' }, logoTexto: { fontSize: '0.82rem', fontWeight: 700, whiteSpace: 'nowrap' }, main: { flex: 1, padding: '20px', maxWidth: '900px', margin: '0 auto', width: '100%' }, tarjetaCristal: { width: '100%', borderRadius: '10px', padding: '32px', display: 'flex', flexDirection: 'column', alignItems: 'center' }, seccionTitulo: { textAlign: 'center', marginBottom: '24px' }, etiquetaPaso: { fontSize: '0.7rem', fontWeight: 700, marginBottom: '8px', display: 'block', letterSpacing: '0.06em' }, tituloPregunta: { fontSize: '1.5rem', fontWeight: 700 }, gridOpciones: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', width: '100%' }, btnOpcion: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', cursor: 'pointer', border: 'none', textAlign: 'left' }, opcionContenido: { display: 'flex', alignItems: 'center', gap: '12px' }, tituloOpcion: { fontSize: '0.95rem', fontWeight: 600 }, navInferior: { position: 'fixed', bottom: 0, left: 0, right: 0, height: '60px', display: 'flex', justifyContent: 'space-around', alignItems: 'center', zIndex: 1000 }, navBtn: { background: 'none', border: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: 'pointer' }, navLabel: { fontSize: '0.62rem', fontWeight: 600 }, navBtnCentro: { width: '44px', height: '44px', borderRadius: '8px', background: '#162032', border: '1px solid #3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }, modalOverlay: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(5, 7, 10, 0.82)', zIndex: 2000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '10px' }, modalCard: { width: '100%', maxWidth: '600px', maxHeight: '90vh', borderRadius: '10px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }, modalHeader: { padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1f242d' }, btnCerrar: { background: 'none', border: 'none', cursor: 'pointer', color: '#8b92a5' }, modalBody: { padding: '18px', overflowY: 'auto', flex: 1 }, btnPrimarioGuardar: { background: '#2563eb', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }, btnHeader: { padding: '5px 10px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', outline: 'none' }, inputDark: { width: '100%', padding: '9px 10px', backgroundColor: '#090a0c', border: '1px solid #1f242d', borderRadius: '6px', color: '#f3f4f6', outline: 'none' }, inputLigero: { width: '100%', padding: '9px 10px', backgroundColor: '#090a0c', border: '1px solid #1f242d', borderRadius: '6px', color: '#f3f4f6', outline: 'none', marginTop: '5px' }, checkboxGroup: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 0', marginTop: '10px' }, opcionesContainer: { padding: '14px', borderRadius: '8px', marginTop: '10px' }, labelForm: { fontSize: '0.78rem', fontWeight: 600 },
+  dark: { fondoPrincipal: { backgroundColor: '#090a0c' }, cristalBg: { backgroundColor: '#111317' }, cristalBgItem: { backgroundColor: '#161920' }, cristalBgNav: { backgroundColor: '#111317' }, textoPrincipal: { color: '#f3f4f6' }, textoSutil: { color: '#8b92a5' }, bordeFantasma: { border: '1px solid #1f242d' }, bordeFantasmaBottom: { borderBottom: '1px solid #1f242d' }, bordeFantasmaTop: { borderTop: '1px solid #1f242d' }, hoverBg: '#1c212b' },
+  light: { fondoPrincipal: { backgroundColor: '#f3f4f6' }, cristalBg: { backgroundColor: '#ffffff' }, cristalBgItem: { backgroundColor: '#ffffff' }, cristalBgNav: { backgroundColor: '#ffffff' }, textoPrincipal: { color: '#111827' }, textoSutil: { color: '#6b7280' }, bordeFantasma: { border: '1px solid #e5e7eb' }, bordeFantasmaBottom: { borderBottom: '1px solid #e5e7eb' }, bordeFantasmaTop: { borderTop: '1px solid #e5e7eb' }, hoverBg: '#f9fafb' }
 };

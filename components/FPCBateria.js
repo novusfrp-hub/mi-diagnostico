@@ -958,14 +958,14 @@ export default function FPCBateria({
   return (
     <div
       style={{
-        backgroundColor: '#111827',
+        backgroundColor: '#111317',
         padding: '15px',
-        borderRadius: '15px',
-        border: cambiosPendientes ? '2px solid #f59e0b' : '2px solid #374151',
+        borderRadius: '10px',
+        border: cambiosPendientes ? '1px solid #f59e0b' : '1px solid #1f242d',
         width: '100%',
         maxWidth: '100%',
         overflow: 'visible',
-        transition: 'border-color 0.3s'
+        transition: 'border-color 0.2s'
       }}
     >
       {/* BARRA SUPERIOR CON INDICADOR DE ESTADO, PRESETS Y GUARDAR */}
@@ -1007,25 +1007,26 @@ export default function FPCBateria({
           <span style={{
             fontSize: '0.7rem',
             padding: '3px 8px',
-            borderRadius: '6px',
-            backgroundColor: '#1f2937',
+            borderRadius: '5px',
+            backgroundColor: '#161920',
             color: '#9ca3af',
-            border: '1px solid #374151'
+            border: '1px solid #1f242d',
+            fontFamily: "Consolas, 'JetBrains Mono', monospace"
           }}>
-            {estiloActivo === 'hibrido' ? '🔲 Híbrido (Lugs + Señal)' : estiloActivo === 'fila_simple' ? '➖ Fila Simple' : '📶 Doble Fila B2B'} • {pines.length}P
+            {estiloActivo === 'hibrido' ? 'Híbrido (Lugs + Señal)' : estiloActivo === 'fila_simple' ? 'Fila Simple' : 'Doble Fila B2B'} · {pines.length}P
           </span>
 
           {espejoH && (
             <span style={{
               fontSize: '0.68rem',
               padding: '2px 8px',
-              borderRadius: '6px',
-              backgroundColor: 'rgba(56, 189, 248, 0.15)',
-              color: '#38bdf8',
-              border: '1px solid #0284c7',
-              fontWeight: 'bold'
+              borderRadius: '5px',
+              backgroundColor: '#162032',
+              color: '#93c5fd',
+              border: '1px solid #2b3240',
+              fontWeight: 600
             }}>
-              🪞 Espejo (Flex Batería)
+              Espejo (Flex Batería)
             </span>
           )}
 
@@ -1033,13 +1034,13 @@ export default function FPCBateria({
             <span style={{
               fontSize: '0.68rem',
               padding: '2px 8px',
-              borderRadius: '6px',
-              backgroundColor: 'rgba(168, 85, 247, 0.15)',
-              color: '#c084fc',
-              border: '1px solid #9333ea',
-              fontWeight: 'bold'
+              borderRadius: '5px',
+              backgroundColor: '#161920',
+              color: '#cbd5e1',
+              border: '1px solid #2b3240',
+              fontWeight: 600
             }}>
-              ↕️ Filas Invertidas
+              Filas Invertidas
             </span>
           )}
         </div>
@@ -1050,22 +1051,21 @@ export default function FPCBateria({
               <button
                 onClick={() => setModalPresetsAbierto(true)}
                 style={{
-                  background: 'linear-gradient(135deg, #8b5cf6, #ec4899)',
-                  color: 'white',
-                  border: 'none',
+                  backgroundColor: '#162032',
+                  color: '#93c5fd',
+                  border: '1px solid #3b82f6',
                   padding: '6px 12px',
-                  borderRadius: '8px',
-                  fontWeight: 'bold',
+                  borderRadius: '6px',
+                  fontWeight: 600,
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  fontSize: '0.75rem',
-                  boxShadow: '0 0 10px rgba(139, 92, 246, 0.3)'
+                  fontSize: '0.74rem'
                 }}
                 title="Cargar plantilla de pines (Android Híbrido 10P, Xiaomi, iPhone, etc.)"
               >
-                <Sparkles size={14} />
+                <Sparkles size={13} />
                 Presets Rápidos
               </button>
 
@@ -1073,12 +1073,12 @@ export default function FPCBateria({
                 <button
                   onClick={onRestablecerOriginal}
                   style={{
-                    background: '#1f2937',
+                    backgroundColor: '#161920',
                     color: '#9ca3af',
-                    border: '1px solid #374151',
+                    border: '1px solid #1f242d',
                     padding: '6px 10px',
-                    borderRadius: '8px',
-                    fontWeight: 'bold',
+                    borderRadius: '6px',
+                    fontWeight: 600,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -1099,21 +1099,17 @@ export default function FPCBateria({
               onClick={onGuardar}
               disabled={guardando}
               style={{
-                background: cambiosPendientes ? '#f59e0b' : '#10b981',
-                color: 'white',
-                border: 'none',
-                padding: '8px 16px',
-                borderRadius: '8px',
-                fontWeight: 'bold',
+                backgroundColor: cambiosPendientes ? '#b45309' : '#0d231c',
+                color: cambiosPendientes ? '#fef3c7' : '#34d399',
+                border: cambiosPendientes ? '1px solid #f59e0b' : '1px solid #14532d',
+                padding: '7px 14px',
+                borderRadius: '6px',
+                fontWeight: 600,
                 cursor: guardando ? 'not-allowed' : 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
-                fontSize: '0.8rem',
-                boxShadow: cambiosPendientes
-                  ? '0 0 15px rgba(245, 158, 11, 0.4)'
-                  : '0 0 10px rgba(16, 185, 129, 0.3)',
-                transition: 'all 0.3s',
+                fontSize: '0.76rem',
                 opacity: guardando ? 0.7 : 1
               }}
             >

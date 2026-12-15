@@ -183,6 +183,34 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     ]
   },
   {
+    id: 'suite-docktest-mcmeter',
+    titulo: 'Docktest y MC-Meter Pro (Power Meter USB)',
+    categoria: 'diagnostico',
+    modos: ['Diagnóstico', 'Estudio'],
+    atajos: ['Espacio', 'Enter'],
+    tags: ['docktest', 'mc meter', 'km003c', 'carga', 'vbus', 'ibus', 'd+', 'd-', 'cc1', 'cc2', 'obs', 'pip', 'reacoplar'],
+    resumen: 'Registra valores de referencia del puerto de carga (Docktest) con el multímetro UNI-T UT61E+ y monitorea en vivo voltaje, corriente y protocolos Type-C con MC-Meter Pro.',
+    pasos: [
+      'En Docktest, conecta tu multímetro USB desde la cabecera superior, elige la escala y toca el campo (VBUS, DP, DM, CC1, CC2) para capturar; Espacio o Enter avanza al siguiente campo.',
+      'En MC Meter, conecta el tester KM003C por USB HID para ver VBUS, IBUS, potencia (W) y líneas de datos en vivo.',
+      'Puedes desacoplar el medidor en ventana flotante, escritorio PiP o ventana limpia para OBS y devolverlo con "Re-Acoplar".'
+    ]
+  },
+  {
+    id: 'suite-fpc-ic-rffe',
+    titulo: 'Planos FPC, FPC Batería, IC / BGA y Módulo RFFE',
+    categoria: 'diagnostico',
+    modos: ['Diagnóstico', 'Estudio'],
+    atajos: ['Espacio', 'Enter'],
+    tags: ['fpc', 'bateria', 'conector', 'presets', 'espejo', 'ic', 'bga', 'matriz', 'rffe', 'rp2040', 'webserial', 'mfg id', 'prod id'],
+    resumen: 'Módulos especializados para mapear conectores FPC, baterías con presets rápidos, matrices BGA de integrados y lectura de registros del bus RFFE.',
+    pasos: [
+      'Planos FPC y FPC Batería: define pines y valores patrón en "Placa Buena" (o carga un preset rápido en FPC Batería) y compara en "Diagnóstico" sin sobrescribir tu plantilla.',
+      'Planos IC / BGA: crea un integrado indicando filas, columnas y esquina guía para medir pad por pad.',
+      'Módulo RFFE: conecta el escáner RP2040 por WebSerial para leer y comparar MFG ID y PROD ID de los integrados del bus RFFE.'
+    ]
+  },
+  {
     id: 'atajos-generales',
     titulo: 'Atajos de Teclado Generales',
     categoria: 'atajos',

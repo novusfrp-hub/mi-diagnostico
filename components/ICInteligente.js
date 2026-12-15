@@ -173,29 +173,29 @@ export default function ICInteligente({
   return (
     <div
       style={{
-        backgroundColor: '#111827',
-        padding: '20px',
-        borderRadius: '15px',
-        border: cambiosPendientes ? '2px solid #f59e0b' : '2px solid #374151',
+        backgroundColor: '#111317',
+        padding: '18px',
+        borderRadius: '10px',
+        border: cambiosPendientes ? '1px solid #f59e0b' : '1px solid #1f242d',
         width: '100%',
         maxWidth: '100%',
         overflow: 'hidden',
-        transition: 'border-color 0.3s'
+        transition: 'border-color 0.2s'
       }}
     >
       <style>{`
-        .ic-scroll-container::-webkit-scrollbar { height: 10px; width: 10px; }
-        .ic-scroll-container::-webkit-scrollbar-track { background: #1a1a1a; border-radius: 5px; }
-        .ic-scroll-container::-webkit-scrollbar-thumb { background: #8b5cf6; border-radius: 5px; cursor: pointer; }
-        .ic-scroll-container::-webkit-scrollbar-thumb:hover { background: #7c3aed; }
+        .ic-scroll-container::-webkit-scrollbar { height: 8px; width: 8px; }
+        .ic-scroll-container::-webkit-scrollbar-track { background: #090a0c; border-radius: 4px; }
+        .ic-scroll-container::-webkit-scrollbar-thumb { background: #2b3240; border-radius: 4px; cursor: pointer; }
+        .ic-scroll-container::-webkit-scrollbar-thumb:hover { background: #3b4558; }
         
         .ic-grid-wrapper {
           display: grid;
           gap: 6px;
-          background-color: #0b0f19;
+          background-color: #090a0c;
           padding: 12px;
-          border-radius: 12px;
-          border: 4px solid #1f2937;
+          border-radius: 8px;
+          border: 1px solid #1f242d;
           position: relative;
           width: max-content;
           margin: 0 auto;
