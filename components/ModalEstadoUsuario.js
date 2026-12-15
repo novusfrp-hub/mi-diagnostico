@@ -21,7 +21,7 @@ export default function ModalEstadoUsuario({ perfil, onRecargarPerfil }) {
   };
 
   const mensajeWhatsApp = encodeURIComponent(
-    `Hola Marshall Cell! Acabo de registrarme en Marshall Hardware Suite™ (MHS Pro) con el correo ${perfil.email} del taller "${perfil.taller || 'Taller'}". Solicito la activación de mi cuenta técnica.`
+    `Hola Marshall Cell! Acabo de registrarme en Marshall Hardware Suite (MHS Pro) con el correo ${perfil.email} del taller "${perfil.taller || 'Taller'}". Solicito la activación de mi cuenta técnica.`
   );
 
   return (
@@ -42,7 +42,7 @@ export default function ModalEstadoUsuario({ perfil, onRecargarPerfil }) {
         style={{
           width: '100%',
           maxWidth: '500px',
-          backgroundColor: '#111827',
+          backgroundColor: '#111317',
           border: esPendiente ? '1px solid #f59e0b' : '1px solid #ef4444',
           borderRadius: '1.5rem',
           padding: '28px',
@@ -66,10 +66,10 @@ export default function ModalEstadoUsuario({ perfil, onRecargarPerfil }) {
           {esPendiente ? <Clock size={32} /> : <ShieldAlert size={32} />}
         </div>
 
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '20px', backgroundColor: '#1f2937', marginBottom: '10px' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '20px', backgroundColor: '#161920', marginBottom: '10px' }}>
           <Cpu size={14} color="#8b5cf6" />
           <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#a78bfa' }}>
-            MARSHALL HARDWARE SUITE™
+            MARSHALL HARDWARE SUITE
           </span>
         </div>
 
@@ -93,7 +93,7 @@ export default function ModalEstadoUsuario({ perfil, onRecargarPerfil }) {
           backgroundColor: '#0d131f',
           padding: '12px 16px',
           borderRadius: '10px',
-          border: '1px solid #1f2937',
+          border: '1px solid #161920',
           textAlign: 'left',
           fontSize: '0.8rem',
           color: '#cbd5e1',
@@ -104,7 +104,7 @@ export default function ModalEstadoUsuario({ perfil, onRecargarPerfil }) {
         }}>
           <div><strong>Correo:</strong> {perfil.email}</div>
           {perfil.taller && <div><strong>Taller:</strong> {perfil.taller}</div>}
-          <div><strong>Estado:</strong> {esPendiente ? '🟡 Pendiente de activación' : '🔴 Bloqueado'}</div>
+          <div><strong>Estado:</strong> {esPendiente ? ' Pendiente de activación' : ' Bloqueado'}</div>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -143,8 +143,8 @@ export default function ModalEstadoUsuario({ perfil, onRecargarPerfil }) {
                 justifyContent: 'center',
                 gap: '6px',
                 padding: '10px',
-                backgroundColor: '#1f2937',
-                border: '1px solid #374151',
+                backgroundColor: '#161920',
+                border: '1px solid #1f242d',
                 borderRadius: '10px',
                 color: '#ffffff',
                 fontSize: '0.82rem',

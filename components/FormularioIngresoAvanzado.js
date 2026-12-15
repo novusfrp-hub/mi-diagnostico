@@ -696,7 +696,7 @@ export default function FormularioIngresoAvanzado({
             {/* Componentes de la línea */}
             <div style={{
               backgroundColor: '#0d0d0d',
-              border: '1px solid #374151',
+              border: '1px solid #1f242d',
               borderRadius: '8px',
               padding: '10px',
               marginTop: '10px'
@@ -785,7 +785,7 @@ export default function FormularioIngresoAvanzado({
             {/* Imágenes de la línea (PostImage URLs) */}
             <div style={{
               backgroundColor: '#0d0d0d',
-              border: '1px solid #374151',
+              border: '1px solid #1f242d',
               borderRadius: '8px',
               padding: '10px',
               marginTop: '10px'
@@ -811,9 +811,9 @@ export default function FormularioIngresoAvanzado({
                         value={img.tipo}
                         onChange={(e) => actualizarImagen(linea.id, img.id, 'tipo', e.target.value)}
                       >
-                        <option value="placa">📸 Placa</option>
-                        <option value="esquema">🗺️ Esquema</option>
-                        <option value="solucion">✅ Solución</option>
+                        <option value="placa"> Placa</option>
+                        <option value="esquema"> Esquema</option>
+                        <option value="solucion"> Solución</option>
                       </select>
                       <input
                         type="text"
@@ -995,7 +995,7 @@ export default function FormularioIngresoAvanzado({
                 padding: '8px 16px',
                 borderRadius: '20px',
                 border: 'none',
-                background: tabActiva === index ? '#10b981' : '#1f2937',
+                background: tabActiva === index ? '#10b981' : '#161920',
                 color: tabActiva === index ? 'white' : '#9ca3af',
                 fontWeight: 'bold',
                 cursor: 'pointer',
@@ -1038,7 +1038,7 @@ export default function FormularioIngresoAvanzado({
         {mensajeCaso && (
           <p
             style={{
-              color: mensajeCaso.includes('❌') ? '#ef4444' : '#10b981',
+              color: mensajeCaso.includes('') ? '#ef4444' : '#10b981',
               textAlign: 'center',
               fontWeight: 'bold',
               margin: '0 0 10px 0',

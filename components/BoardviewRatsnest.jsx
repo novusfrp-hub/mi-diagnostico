@@ -11,7 +11,7 @@ import { normalizarNetName, esRedPropagable } from '../utils/boardviewNetUtils';
 
 const UMBRAL_SNAP = 6;
 const COLOR_RIEL_EXTERIOR = '#05070d';
-const COLOR_PISTA_ACTIVA = '#00e5ff';
+const COLOR_PISTA_ACTIVA = '#38bdf8';
 const COLOR_PULSO_ACTIVO = '#ffffff'; // Blanco nítido de alto contraste sobre cualquier color de red
 
 // Sincronización ligera a nivel de módulo para compartir el drag temporal entre la capa 'pistas' y 'controles'
@@ -813,8 +813,8 @@ export default function BoardviewRatsnest({
                     cx={badgeX}
                     cy={badgeY}
                     r="6"
-                    fill={esOrigen ? '#10b981' : '#0f172a'}
-                    stroke={esOrigen ? '#ffffff' : '#00e5ff'}
+                    fill={esOrigen ? '#10b981' : '#090a0c'}
+                    stroke={esOrigen ? '#ffffff' : '#38bdf8'}
                     strokeWidth="1.2"
                     vectorEffect="non-scaling-stroke"
                   />
@@ -924,7 +924,7 @@ export default function BoardviewRatsnest({
                             height={esHoriz ? 4.4 : 12}
                             rx="2"
                             ry="2"
-                            fill={isHover ? COLOR_PULSO_ACTIVO : '#0f172a'}
+                            fill={isHover ? COLOR_PULSO_ACTIVO : '#090a0c'}
                             stroke={isHover ? '#ffffff' : COLOR_PISTA_ACTIVA}
                             strokeWidth="1.1"
                             vectorEffect="non-scaling-stroke"

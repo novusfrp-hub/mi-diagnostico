@@ -155,7 +155,7 @@ const VisorHUD = ({
       <div className="tools-row" style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span style={{ color: conectado ? '#10b981' : '#ef4444', fontSize: '13px' }}>●</span>
-          <span style={{ color: '#00ffff', fontSize: '0.88rem', fontWeight: '900', letterSpacing: '0.8px' }}>
+          <span style={{ color: '#38bdf8', fontSize: '0.88rem', fontWeight: '900', letterSpacing: '0.8px' }}>
             MARSHALL DMM PRO
           </span>
           {/* Badge del modo detectado por hardware */}
@@ -196,21 +196,21 @@ const VisorHUD = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: '4px',
-                boxShadow: '0 0 10px rgba(37,99,235,0.5)'
+                boxShadow: 'none'
               }}
             >
               <ChevronRight size={13} /> SIGUIENTE
             </button>
           )}
 
-          {/* Botón ⚙ CONTROLES (Menú colapsable / Opción A) */}
+          {/* Botón  CONTROLES (Menú colapsable / Opción A) */}
           <button
             onClick={() => setMostrarControles(!mostrarControles)}
             title="Desplegar herramientas: OBS, Escritorio, Voz, Grabación, etc."
             style={{
-              background: mostrarControles ? '#1e293b' : '#0f172a',
-              color: mostrarControles ? '#00ffff' : '#94a3b8',
-              border: `1px solid ${mostrarControles ? '#00ffff' : '#334155'}`,
+              background: mostrarControles ? '#161920' : '#090a0c',
+              color: mostrarControles ? '#38bdf8' : '#94a3b8',
+              border: `1px solid ${mostrarControles ? '#38bdf8' : '#1f242d'}`,
               padding: '5px 10px',
               borderRadius: '16px',
               fontSize: '0.7rem',
@@ -237,7 +237,7 @@ const VisorHUD = ({
             style={{
               width: '100%',
               background: '#070b12',
-              border: '1px solid #1e293b',
+              border: '1px solid #161920',
               borderRadius: '10px',
               padding: '8px 10px',
               marginBottom: '8px',
@@ -251,9 +251,9 @@ const VisorHUD = ({
             <button
               onClick={conectado ? desconectarFn : conectarFn}
               style={{
-                background: conectado ? 'rgba(239, 68, 68, 0.2)' : '#1e293b',
+                background: conectado ? 'rgba(239, 68, 68, 0.2)' : '#161920',
                 color: conectado ? '#ef4444' : '#e2e8f0',
-                border: '1px solid ' + (conectado ? '#dc2626' : '#334155'),
+                border: '1px solid ' + (conectado ? '#dc2626' : '#1f242d'),
                 padding: '5px 10px',
                 borderRadius: '14px',
                 fontSize: '0.68rem',
@@ -271,9 +271,9 @@ const VisorHUD = ({
             <button
               onClick={toggleVozFn}
               style={{
-                background: vozActiva ? 'rgba(234, 179, 8, 0.2)' : '#1e293b',
+                background: vozActiva ? 'rgba(234, 179, 8, 0.2)' : '#161920',
                 color: vozActiva ? '#eab308' : '#94a3b8',
-                border: '1px solid ' + (vozActiva ? '#ca8a04' : '#334155'),
+                border: '1px solid ' + (vozActiva ? '#ca8a04' : '#1f242d'),
                 padding: '5px 10px',
                 borderRadius: '14px',
                 fontSize: '0.68rem',
@@ -292,9 +292,9 @@ const VisorHUD = ({
             <button
               onClick={toggleAutoHoldFn}
               style={{
-                background: autoHoldActivo ? '#065f46' : '#1e293b',
+                background: autoHoldActivo ? '#065f46' : '#161920',
                 color: autoHoldActivo ? '#34d399' : '#94a3b8',
-                border: '1px solid ' + (autoHoldActivo ? '#059669' : '#334155'),
+                border: '1px solid ' + (autoHoldActivo ? '#059669' : '#1f242d'),
                 padding: '5px 10px',
                 borderRadius: '14px',
                 fontSize: '0.68rem',
@@ -404,9 +404,9 @@ const VisorHUD = ({
               onClick={copiarLinkObsDmm}
               title="Copiar URL para Fuente Navegador en OBS Studio (Transparencia Real 100%)"
               style={{
-                background: copiado ? '#065f46' : '#1e293b',
+                background: copiado ? '#065f46' : '#161920',
                 color: copiado ? '#34d399' : '#94a3b8',
-                border: '1px solid #334155',
+                border: '1px solid #1f242d',
                 padding: '5px 10px',
                 borderRadius: '14px',
                 fontSize: '0.68rem',
@@ -428,7 +428,7 @@ const VisorHUD = ({
       <div style={{ width: '100%', display: 'flex', gap: '6px', margin: '3px 0 6px 0', flexWrap: 'wrap' }}>
         <button
           onClick={() => ejecutarComando('SELECT')}
-          title="Botón SELECT: Rota entre Ω -> Cont 🔊 -> Diodo ▶| -> Cap ⊣⊢ o DC <-> AC"
+          title="Botón SELECT: Rota entre Ω -> Cont  -> Diodo ▶| -> Cap ⊣⊢ o DC <-> AC"
           style={{
             background: ultimoCmd === 'SELECT' ? '#f59e0b' : '#d97706',
             color: '#000000',
@@ -441,20 +441,20 @@ const VisorHUD = ({
             display: 'flex',
             alignItems: 'center',
             gap: '4px',
-            boxShadow: '0 0 8px rgba(217, 119, 6, 0.4)',
+            boxShadow: 'none',
             transition: 'all 0.12s ease'
           }}
         >
-          ⚡ SELECT
+           SELECT
         </button>
 
         <button
           onClick={() => ejecutarComando('RANGE')}
           title="Botón RANGE: Cambiar rango decimal manual"
           style={{
-            background: ultimoCmd === 'RANGE' ? '#475569' : '#1e293b',
+            background: ultimoCmd === 'RANGE' ? '#475569' : '#161920',
             color: '#cbd5e1',
-            border: '1px solid #334155',
+            border: '1px solid #1f242d',
             padding: '4px 10px',
             borderRadius: '10px',
             fontSize: '0.7rem',
@@ -469,7 +469,7 @@ const VisorHUD = ({
           onClick={() => ejecutarComando('AUTO')}
           title="Botón AUTO: Volver a Auto-Rango"
           style={{
-            background: ultimoCmd === 'AUTO' ? '#0284c7' : '#0f172a',
+            background: ultimoCmd === 'AUTO' ? '#0284c7' : '#090a0c',
             color: '#38bdf8',
             border: '1px solid #1e3a8a',
             padding: '4px 10px',
@@ -486,9 +486,9 @@ const VisorHUD = ({
           onClick={() => ejecutarComando('HZ')}
           title="Botón Hz%: Frecuencia y Duty Cycle"
           style={{
-            background: ultimoCmd === 'HZ' ? '#0891b2' : '#1e293b',
+            background: ultimoCmd === 'HZ' ? '#0891b2' : '#161920',
             color: '#22d3ee',
-            border: '1px solid #334155',
+            border: '1px solid #1f242d',
             padding: '4px 10px',
             borderRadius: '10px',
             fontSize: '0.7rem',
@@ -503,9 +503,9 @@ const VisorHUD = ({
           onClick={() => ejecutarComando('REL')}
           title="Botón REL: Modo Relativo (Delta Δ)"
           style={{
-            background: ultimoCmd === 'REL' ? '#059669' : '#1e293b',
+            background: ultimoCmd === 'REL' ? '#059669' : '#161920',
             color: '#34d399',
-            border: '1px solid #334155',
+            border: '1px solid #1f242d',
             padding: '4px 10px',
             borderRadius: '10px',
             fontSize: '0.7rem',
@@ -520,9 +520,9 @@ const VisorHUD = ({
           onClick={() => ejecutarComando('HOLD')}
           title="Botón HOLD: Congelar lectura en hardware y encender luz"
           style={{
-            background: ultimoCmd === 'HOLD' ? '#2563eb' : '#1e293b',
+            background: ultimoCmd === 'HOLD' ? '#2563eb' : '#161920',
             color: '#60a5fa',
-            border: '1px solid #334155',
+            border: '1px solid #1f242d',
             padding: '4px 10px',
             borderRadius: '10px',
             fontSize: '0.7rem',
@@ -530,7 +530,7 @@ const VisorHUD = ({
             cursor: 'pointer'
           }}
         >
-          HOLD ☀
+          HOLD 
         </button>
       </div>
 
@@ -544,7 +544,7 @@ const VisorHUD = ({
             <span
               className="hud-valor-text"
               style={{
-                color: esOl ? '#ff3b3b' : (conectado ? '#00ffff' : '#64748b'),
+                color: esOl ? '#ff3b3b' : (conectado ? '#38bdf8' : '#64748b'),
                 fontSize: '4.6rem',
                 fontWeight: '900',
                 fontFamily: 'Consolas, monospace',
@@ -562,7 +562,7 @@ const VisorHUD = ({
         </div>
 
         {/* Bloque MAX / MIN Agrandado */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px', background: '#070b12', padding: '6px 12px', borderRadius: '8px', border: '1px solid #1e293b' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px', background: '#070b12', padding: '6px 12px', borderRadius: '8px', border: '1px solid #161920' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span style={{ fontSize: '0.76rem', color: '#ef4444', fontWeight: '900' }}>MAX:</span>
             <span style={{ fontSize: '1.02rem', color: '#fca5a5', fontWeight: 'bold', fontFamily: 'Consolas, monospace' }}>
@@ -589,7 +589,7 @@ const VisorHUD = ({
 
       {/* 4. BARGRAPH ANALÓGICO DINÁMICO DE 46 SEGMENTOS */}
       <div style={{ width: '100%', marginTop: '4px' }}>
-        <div style={{ display: 'flex', gap: '2px', width: '100%', height: '6px', background: '#0a0b0f', borderRadius: '4px', padding: '1px', overflow: 'hidden', border: '1px solid #1f2937' }}>
+        <div style={{ display: 'flex', gap: '2px', width: '100%', height: '6px', background: '#0a0b0f', borderRadius: '4px', padding: '1px', overflow: 'hidden', border: '1px solid #161920' }}>
           {Array.from({ length: numSegs }).map((_, idx) => {
             const activo = idx < segsActivos;
             let colorSeg = '#10b981';
@@ -600,7 +600,7 @@ const VisorHUD = ({
                 key={idx}
                 style={{
                   flex: 1,
-                  backgroundColor: activo ? colorSeg : '#1e293b',
+                  backgroundColor: activo ? colorSeg : '#161920',
                   borderRadius: '1px',
                   boxShadow: activo ? `0 0 3px ${colorSeg}` : 'none',
                   transition: 'background-color 0.08s ease'
@@ -746,7 +746,7 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
     }
 
     // Main vertical axis line Y
-    ctx.strokeStyle = "#374151";
+    ctx.strokeStyle = "#1f242d";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(graphLeft, 0);
@@ -815,7 +815,7 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
     ctx.stroke();
 
     // 2. Draw sharp foreground line (thinner, solid neon)
-    ctx.strokeStyle = "#00ffff";
+    ctx.strokeStyle = "#38bdf8";
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     for (let i = 0; i < len; i++) {
@@ -879,7 +879,7 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
           ctx.setLineDash([]);
 
           // Glowing circle indicator
-          ctx.fillStyle = "#00ffff";
+          ctx.fillStyle = "#38bdf8";
           ctx.beginPath();
           ctx.arc(ptX, ptY, 8, 0, 2 * Math.PI);
           ctx.fill();
@@ -909,11 +909,11 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
             ctx.rect(boxX, boxY, boxWidth, boxHeight);
           }
           ctx.fill();
-          ctx.strokeStyle = "#00ffff";
+          ctx.strokeStyle = "#38bdf8";
           ctx.lineWidth = 2;
           ctx.stroke();
 
-          ctx.fillStyle = "#00ffff";
+          ctx.fillStyle = "#38bdf8";
           ctx.textAlign = "center";
           ctx.fillText(tooltipText, boxX + boxWidth / 2, boxY + 21);
         }
@@ -924,7 +924,7 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
   const dibujarHeaderYWatermark = (ctx, W, H) => {
     // 1. Branding: MARSHALL CELL - ANALYZER
     ctx.textAlign = "right";
-    ctx.fillStyle = "#00ffff";
+    ctx.fillStyle = "#38bdf8";
     ctx.font = "bold 22px Arial, sans-serif";
     ctx.fillText("MARSHALL CELL - ANALYZER", W - 40, 45);
 
@@ -1026,7 +1026,7 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
 
     ctx.textAlign = "left";
     ctx.font = "bold 44px Consolas, monospace";
-    ctx.fillStyle = "#00ffff";
+    ctx.fillStyle = "#38bdf8";
 
     // Si está pausado, muestra el valor del último punto visible en pantalla
     const currentVal = pausado 
@@ -1134,14 +1134,14 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
   return (
     <div style={{ backgroundColor: "#1a1a1a", border: "1px solid #333", borderRadius: "15px", padding: "12px", marginTop: "10px", width: "100%" }} className="no-print">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-        <span style={{ fontSize: "0.75rem", fontWeight: "bold", color: "#00ffff" }}>📈 OSCILOGRAMA DE CONSUMO ({escalaActiva.toUpperCase()})</span>
+        <span style={{ fontSize: "0.75rem", fontWeight: "bold", color: "#38bdf8" }}> OSCILOGRAMA DE CONSUMO ({escalaActiva.toUpperCase()})</span>
         <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
           <select
             value={maxPuntos}
             onChange={(e) => setMaxPuntos(Number(e.target.value))}
             style={{
-              background: "#1f2937",
-              border: "1px solid #374151",
+              background: "#161920",
+              border: "1px solid #1f242d",
               color: "white",
               fontSize: "0.7rem",
               borderRadius: "6px",
@@ -1162,8 +1162,8 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
             onChange={(e) => setCalidadVideo(e.target.value)}
             disabled={grabando}
             style={{
-              background: "#1f2937",
-              border: "1px solid #374151",
+              background: "#161920",
+              border: "1px solid #1f242d",
               color: "white",
               fontSize: "0.7rem",
               borderRadius: "6px",
@@ -1198,11 +1198,11 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
               animation: grabando ? "pulse-record 1.5s infinite" : "none"
             }}
           >
-            {grabando ? "🔴 DETENER GRABACIÓN" : "🎥 GRABAR VIDEO"}
+            {grabando ? " DETENER GRABACIÓN" : " GRABAR VIDEO"}
           </button>
 
           <button onClick={guardarFoto} style={{ background: "#2563eb", border: "none", color: "white", padding: "4px 10px", borderRadius: "6px", fontSize: "0.7rem", fontWeight: "bold", cursor: "pointer" }}>
-            📷 FOTO
+             FOTO
           </button>
           {onClose && (
             <button onClick={onClose} style={{ background: "transparent", border: "none", color: "gray", padding: "4px 6px", cursor: "pointer" }}>
@@ -1255,7 +1255,7 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
           border: "1px solid #2d3748"
         }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "0.65rem", color: "#00ffff", fontWeight: "bold", display: "flex", alignItems: "center", gap: "4px" }}>
+            <span style={{ fontSize: "0.65rem", color: "#38bdf8", fontWeight: "bold", display: "flex", alignItems: "center", gap: "4px" }}>
               <History size={12} /> LÍNEA DE TIEMPO (HISTORIAL)
             </span>
             <span style={{ fontSize: "0.65rem", color: "#a0aec0", fontFamily: "Consolas, monospace" }}>
@@ -1275,7 +1275,7 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
               borderRadius: "4px",
               outline: "none",
               cursor: "ew-resize",
-              accentColor: "#00ffff",
+              accentColor: "#38bdf8",
               WebkitAppearance: "none",
               margin: "6px 0"
             }}
@@ -1397,7 +1397,7 @@ export default function AppDiagnostico() {
       await cargarLibreriaDB();
     } catch (error) {
       console.error("Error al guardar MC-Meter Data:", error);
-      alert("❌ Error al guardar datos del MC-Meter: " + (error.message || error));
+      alert(" Error al guardar datos del MC-Meter: " + (error.message || error));
     } finally {
       setGuardandoDocktest(false);
     }
@@ -2201,7 +2201,7 @@ export default function AppDiagnostico() {
       setNivelDb('mediciones');
     } catch (error) {
       console.error("Error al crear modelo:", error);
-      alert("❌ Error al añadir modelo: " + error.message);
+      alert(" Error al añadir modelo: " + error.message);
     }
   };
 
@@ -2320,7 +2320,7 @@ export default function AppDiagnostico() {
       try {
         const tamanoBytes = new Blob([JSON.stringify(modeloSanitizado)]).size;
         if (tamanoBytes > 950_000) {
-          console.warn(`⚠️ Advertencia: Documento ${targetModelo.id} pesa ${(tamanoBytes / 1024).toFixed(1)} KB (cerca del límite de 1MB de Firestore).`);
+          console.warn(` Advertencia: Documento ${targetModelo.id} pesa ${(tamanoBytes / 1024).toFixed(1)} KB (cerca del límite de 1MB de Firestore).`);
         }
       } catch (eSize) {}
 
@@ -2348,7 +2348,7 @@ export default function AppDiagnostico() {
     } catch (error) {
       console.error("Error al guardar la placa en Firestore:", error);
       if (!silencio) {
-        alert("❌ Error al guardar en la nube: " + (error.message || error));
+        alert(" Error al guardar en la nube: " + (error.message || error));
       }
       throw error;
     }
@@ -2366,7 +2366,7 @@ export default function AppDiagnostico() {
       setCambiosPendientesDocktest(false);
     } catch (error) {
       console.error("Error al guardar Docktest:", error);
-      alert("❌ Error al guardar Docktest en la nube: " + (error.message || error));
+      alert(" Error al guardar Docktest en la nube: " + (error.message || error));
     } finally {
       setGuardandoDocktest(false);
     }
@@ -2725,7 +2725,7 @@ export default function AppDiagnostico() {
     } catch (e) {}
   };
 
-  const iniciarSesion = async (e) => { e.preventDefault(); setErrorLogin(''); try { await signInWithEmailAndPassword(auth, emailAdmin, passAdmin); setEstaAutenticado(true); setVistaAdmin('lista'); cargarTodosLosPasos(); } catch (error) { setErrorLogin('❌ Error.'); } };
+  const iniciarSesion = async (e) => { e.preventDefault(); setErrorLogin(''); try { await signInWithEmailAndPassword(auth, emailAdmin, passAdmin); setEstaAutenticado(true); setVistaAdmin('lista'); cargarTodosLosPasos(); } catch (error) { setErrorLogin(' Error.'); } };
   const cerrarSesion = async () => { await signOut(auth); setUsuarioActual(null); setPerfilUsuario(null); setEstaAutenticado(false); setMostrarAdmin(false); };
   const cargarTodosLosPasos = async () => { try { const qs = await getDocs(collection(db, "pasos")); const arr = []; qs.forEach((doc) => arr.push({ id: doc.id, ...doc.data() })); setListaPasos(arr); } catch (e) { } };
   const abrirAdmin = () => { setMostrarAdmin(true); if (estaAutenticado) { setVistaAdmin('lista'); cargarTodosLosPasos(); } else { setVistaAdmin('login'); } };
@@ -2734,20 +2734,20 @@ export default function AppDiagnostico() {
   const editarPaso = (paso) => { setFormId(paso.id); setFormPregunta(paso.pregunta || ''); if (paso.tabsNota && paso.tabsNota.length > 0) setFormTabsNota(paso.tabsNota); else setFormTabsNota([{ titulo: 'General', contenido: '' }]); setFormEsFinal(!!paso.esFinal); setFormOpciones(paso.opciones || [{ texto: '', siguientePaso: '' }]); setFormImgUrl(paso.imgUrl || ''); setFormImgTipo(paso.imgTipo || 'microscopio'); setFormVideoUrl(paso.videoUrl || ''); setFormEsFallaSerie(!!paso.esFallaEnSerie); setFormTituloSerie(paso.tituloFallaSerie || ''); setFormDescSerie(paso.descFallaSerie || ''); setMensajeAdmin(''); setVistaAdmin('formulario'); };
   const eliminarPaso = async (id) => { if (id === 'inicio') return; if (window.confirm(`¿Eliminar "${id}"?`)) { try { await deleteDoc(doc(db, "pasos", id)); cargarTodosLosPasos(); cargarFallasEnSerie(); } catch (error) { alert("Error"); } } };
   const handleAgregarOpcion = () => setFormOpciones([...formOpciones, { texto: '', siguientePaso: '' }]); const handleQuitarOpcion = (index) => { const nuevas = [...formOpciones]; nuevas.splice(index, 1); setFormOpciones(nuevas); }; const handleCambioOpcion = (index, campo, valor) => { const nuevas = [...formOpciones]; nuevas[index][campo] = valor; setFormOpciones(nuevas); };
-  const guardarPasoFirebase = async () => { if (!formId || !formPregunta) { setMensajeAdmin('⚠️ ID y pregunta obligatorios.'); return; } setMensajeAdmin('Guardando...'); try { const datosAGuardar = { pregunta: formPregunta, esFinal: formEsFinal, opciones: formEsFinal ? [] : formOpciones, imgUrl: formImgUrl, imgTipo: formImgTipo, videoUrl: formVideoUrl, tabsNota: formTabsNota.filter(t => t.titulo.trim() !== '' && t.contenido.trim() !== ''), esFallaEnSerie: formEsFallaSerie, tituloFallaSerie: formEsFallaSerie ? formTituloSerie : null, descFallaSerie: formEsFallaSerie ? formDescSerie : null }; await setDoc(doc(db, "pasos", formId), datosAGuardar); setMensajeAdmin('✅ ¡Guardado!'); cargarFallasEnSerie(); setTimeout(() => { setVistaAdmin('lista'); cargarTodosLosPasos(); }, 1000); } catch (e) { setMensajeAdmin('❌ Error: ' + e.message); } };
+  const guardarPasoFirebase = async () => { if (!formId || !formPregunta) { setMensajeAdmin(' ID y pregunta obligatorios.'); return; } setMensajeAdmin('Guardando...'); try { const datosAGuardar = { pregunta: formPregunta, esFinal: formEsFinal, opciones: formEsFinal ? [] : formOpciones, imgUrl: formImgUrl, imgTipo: formImgTipo, videoUrl: formVideoUrl, tabsNota: formTabsNota.filter(t => t.titulo.trim() !== '' && t.contenido.trim() !== ''), esFallaEnSerie: formEsFallaSerie, tituloFallaSerie: formEsFallaSerie ? formTituloSerie : null, descFallaSerie: formEsFallaSerie ? formDescSerie : null }; await setDoc(doc(db, "pasos", formId), datosAGuardar); setMensajeAdmin(' ¡Guardado!'); cargarFallasEnSerie(); setTimeout(() => { setVistaAdmin('lista'); cargarTodosLosPasos(); }, 1000); } catch (e) { setMensajeAdmin(' Error: ' + e.message); } };
 
   // HISTORIAL Y BITÁCORA
   const cargarHistorialCasos = async () => { try { const qs = await getDocs(collection(db, "historial_reparaciones")); const arr = []; qs.forEach((doc) => arr.push({ id: doc.id, ...doc.data() })); arr.sort((a, b) => new Date(b.fecha) - new Date(a.fecha)); setCasosGuardados(arr); } catch (e) { } };
   const abrirHistorial = () => { setHistorialCasosVisible(true); cargarHistorialCasos(); };
   const prepararNuevoCaso = () => { setFormCaso({ marca: '', modelo: '', tecnico: 'Marshall Cell', sintomas: '', protocolo: '', solucionEmpleada: '', imgUrl: '', estadoReparacion: 'Pendiente', hardware: { cpu: '', memoria: '', pmic: '' }, consumoUsb: { voltaje: '', corriente: '', comportamiento: '', conBateria: '', sinBateria: '' }, consumoFuente: { inicial: '', postPower: '', comportamiento: '' }, lineasAfectadas: [] }); setCasoEditando(null); setMensajeCaso(''); setBitacoraVisible(true); };
-  const guardarBitacora = async (e) => { e.preventDefault(); setMensajeCaso('Guardando...'); try { if (casoEditando) { await updateDoc(doc(db, "historial_reparaciones", casoEditando), { ...formCaso }); } else { await addDoc(collection(db, "historial_reparaciones"), { ...formCaso, fecha: new Date().toISOString() }); } setMensajeCaso('✅ ¡Registrado!'); setTimeout(() => { setBitacoraVisible(false); cargarHistorialCasos(); }, 1000); } catch (e) { setMensajeCaso('❌ Error.'); } };
+  const guardarBitacora = async (e) => { e.preventDefault(); setMensajeCaso('Guardando...'); try { if (casoEditando) { await updateDoc(doc(db, "historial_reparaciones", casoEditando), { ...formCaso }); } else { await addDoc(collection(db, "historial_reparaciones"), { ...formCaso, fecha: new Date().toISOString() }); } setMensajeCaso(' ¡Registrado!'); setTimeout(() => { setBitacoraVisible(false); cargarHistorialCasos(); }, 1000); } catch (e) { setMensajeCaso(' Error.'); } };
   const eliminarCaso = async (id) => { if (window.confirm('¿Seguro de eliminar este caso?')) { try { await deleteDoc(doc(db, "historial_reparaciones", id)); cargarHistorialCasos(); } catch (error) { } } };
   const abrirReporte = (caso) => { setCasoReporte(caso); setReporteVisible(true); setHistorialCasosVisible(false); };
   const imprimirReporte = async () => { if (!casoReporte) return; try { const { pdf } = await import('@react-pdf/renderer'); const ReportePDF = (await import('../components/pdfx/ReportePDF')).default; const blob = await pdf(<ReportePDF caso={casoReporte} />).toBlob(); window.open(URL.createObjectURL(blob), '_blank'); } catch (error) { alert("Error generando PDF."); } };
   const enviarWhatsApp = () => {
     if (!casoReporte) return;
-    const solucion = casoReporte.solucionEmpleada ? `\n\n✅ *SOLUCIÓN:* ${casoReporte.solucionEmpleada}` : '';
-    const texto = `📱 *MARSHALL CELL - REPORTE TÉCNICO*\n\n*Equipo:* ${casoReporte.marca} ${casoReporte.modelo}\n*ID:* #${casoReporte.id.substring(0, 6).toUpperCase()}\n*Fecha:* ${new Date(casoReporte.fecha).toLocaleDateString()}\n\n⚠️ *Síntoma:* ${casoReporte.sintomas}\n\n🛠️ *Diagnóstico:* ${casoReporte.protocolo || 'Pendiente.'}${solucion}\n\n👨‍🔧 *Técnico:* ${casoReporte.tecnico || 'Marshall'}\n📍 *Laboratorio:* Oropesa, Cusco`;
+    const solucion = casoReporte.solucionEmpleada ? `\n\n *SOLUCIÓN:* ${casoReporte.solucionEmpleada}` : '';
+    const texto = ` *MARSHALL CELL - REPORTE TÉCNICO*\n\n*Equipo:* ${casoReporte.marca} ${casoReporte.modelo}\n*ID:* #${casoReporte.id.substring(0, 6).toUpperCase()}\n*Fecha:* ${new Date(casoReporte.fecha).toLocaleDateString()}\n\n *Síntoma:* ${casoReporte.sintomas}\n\n *Diagnóstico:* ${casoReporte.protocolo || 'Pendiente.'}${solucion}\n\n‍ *Técnico:* ${casoReporte.tecnico || 'Marshall'}\n *Laboratorio:* Oropesa, Cusco`;
     window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank');
   };
   const reporteRef = useRef(null);
@@ -2755,7 +2755,7 @@ export default function AppDiagnostico() {
     if (!reporteRef.current) return;
     try {
       const dataUrl = await toPng(reporteRef.current, {
-        backgroundColor: '#111827',
+        backgroundColor: '#111317',
         pixelRatio: 3,
         style: {
           borderRadius: '0',
@@ -2772,7 +2772,7 @@ export default function AppDiagnostico() {
     }
   };
 
-  if (!pasoActual) return <div style={{ height: '100vh', backgroundColor: '#111827', display: 'flex', justifyContent: 'center', alignItems: 'center' }}><h2 style={{ color: '#0ff' }}>Iniciando Marshall Cell...</h2></div>;
+  if (!pasoActual) return <div style={{ height: '100vh', backgroundColor: '#111317', display: 'flex', justifyContent: 'center', alignItems: 'center' }}><h2 style={{ color: '#0ff' }}>Iniciando Marshall Cell...</h2></div>;
   const t = estilos[tema]; const tieneTips = pasoActual.tabsNota && pasoActual.tabsNota.length > 0;
 
   // Componente renderizador de botones de imagen para FPC
@@ -3132,10 +3132,10 @@ export default function AppDiagnostico() {
       <AnimatePresence>
         {libreriaVisible && (
           <motion.div className="no-print" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={estilos.modalOverlay}>
-            <motion.div className="modal-lib" initial={{ y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ width: '95vw', maxWidth: '1600px', height: '95vh', backgroundColor: '#111827', borderRadius: '1.5rem', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid #374151', position: 'relative' }}>
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#111827', overflow: 'hidden', position: 'relative' }}>
+            <motion.div className="modal-lib" initial={{ y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ width: '95vw', maxWidth: '1600px', height: '95vh', backgroundColor: '#111317', borderRadius: '1.5rem', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid #1f242d', position: 'relative' }}>
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#111317', overflow: 'hidden', position: 'relative' }}>
                 {/* BARRA SUPERIOR UNIFICADA DE NAVEGACIÓN Y ACCIONES */}
-                <div style={{ padding: '12px 20px', borderBottom: '1px solid #374151', backgroundColor: '#0d1117', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', flexShrink: 0 }}>
+                <div style={{ padding: '12px 20px', borderBottom: '1px solid #1f242d', backgroundColor: '#0d1117', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', flexShrink: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     {/* Botón directo de Inicio para volver inmediatamente al catálogo de marcas */}
                     {nivelDb !== 'marcas' && (
@@ -3166,7 +3166,7 @@ export default function AppDiagnostico() {
                     {nivelDb === 'modelos' && (
                       <button
                         onClick={() => { setNivelDb('marcas'); setMarcaDbSeleccionada(null); setBusquedaHardwareDb(''); }}
-                        style={{ background: '#1f2937', border: '1px solid #374151', color: '#00ffff', padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '5px' }}
+                        style={{ background: '#161920', border: '1px solid #1f242d', color: '#38bdf8', padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '5px' }}
                       >
                         <ArrowLeft size={15} /> Volver a Marcas
                       </button>
@@ -3174,7 +3174,7 @@ export default function AppDiagnostico() {
                     {nivelDb === 'mediciones' && (
                       <button
                         onClick={() => { setNivelDb('modelos'); setBusquedaHardwareDb(''); }}
-                        style={{ background: '#1f2937', border: '1px solid #374151', color: '#00ffff', padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '5px' }}
+                        style={{ background: '#161920', border: '1px solid #1f242d', color: '#38bdf8', padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '5px' }}
                       >
                         <ArrowLeft size={15} /> Volver a {marcaDbSeleccionada || modeloActivo?.marca}
                       </button>
@@ -3188,7 +3188,7 @@ export default function AppDiagnostico() {
                         title="Ir al inicio de Marshall Hardware Suite"
                       >
                         <Cpu size={20} color="#8b5cf6" />
-                        <span style={{ color: '#fff', fontSize: '0.92rem', fontWeight: '800', letterSpacing: '0.03em' }}>MARSHALL HARDWARE SUITE™</span>
+                        <span style={{ color: '#fff', fontSize: '0.92rem', fontWeight: '800', letterSpacing: '0.03em' }}>MARSHALL HARDWARE SUITE</span>
                         <span style={{ fontSize: '0.62rem', background: 'rgba(139, 92, 246, 0.25)', color: '#c084fc', border: '1px solid rgba(139, 92, 246, 0.4)', padding: '1px 6px', borderRadius: '4px', fontWeight: 'bold' }}>MHS PRO</span>
                       </div>
                       {marcaDbSeleccionada && (
@@ -3205,7 +3205,7 @@ export default function AppDiagnostico() {
                       {nivelDb === 'mediciones' && modeloActivo && (
                         <>
                           <span style={{ color: '#4b5563', fontSize: '1rem' }}>/</span>
-                          <span style={{ color: '#00ffff', fontWeight: 'bold', fontSize: '0.92rem' }}>{modeloActivo.nombre.toUpperCase()}</span>
+                          <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '0.92rem' }}>{modeloActivo.nombre.toUpperCase()}</span>
                         </>
                       )}
                     </div>
@@ -3220,7 +3220,7 @@ export default function AppDiagnostico() {
                           value={busquedaHardwareDb}
                           onChange={(e) => setBusquedaHardwareDb(e.target.value)}
                           placeholder={nivelDb === 'marcas' ? 'Buscar marca...' : `Buscar modelo en ${marcaDbSeleccionada}...`}
-                          style={{ width: '100%', padding: '7px 28px 7px 32px', backgroundColor: '#1f2937', border: '1px solid #374151', borderRadius: '8px', color: 'white', fontSize: '0.82rem', outline: 'none' }}
+                          style={{ width: '100%', padding: '7px 28px 7px 32px', backgroundColor: '#161920', border: '1px solid #1f242d', borderRadius: '8px', color: 'white', fontSize: '0.82rem', outline: 'none' }}
                         />
                         {busquedaHardwareDb && (
                           <button
@@ -3236,7 +3236,7 @@ export default function AppDiagnostico() {
                     {puedeEditarHardware ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ padding: '5px 10px', borderRadius: '6px', backgroundColor: esSuperAdmin ? 'rgba(245, 158, 11, 0.15)' : 'rgba(139, 92, 246, 0.15)', border: `1px solid ${esSuperAdmin ? '#f59e0b' : '#8b5cf6'}`, color: esSuperAdmin ? '#f59e0b' : '#c084fc', fontWeight: 800, fontSize: '0.74rem' }}>
-                          {esSuperAdmin ? '👑 SUPER ADMIN' : '🛠️ EDITOR'}
+                          {esSuperAdmin ? ' SUPER ADMIN' : ' EDITOR'}
                         </span>
                         <button
                           onClick={() => {
@@ -3247,7 +3247,7 @@ export default function AppDiagnostico() {
                             });
                             setModalNuevoDispositivoAbierto(true);
                           }}
-                          style={{ background: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)', color: 'white', border: 'none', padding: '7px 14px', borderRadius: '8px', fontWeight: 'bold', fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 4px 12px rgba(139, 92, 246, 0.4)' }}
+                          style={{ background: '#162032', color: 'white', border: 'none', padding: '7px 14px', borderRadius: '8px', fontWeight: 'bold', fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: 'none' }}
                         >
                           <Plus size={15} /> + Añadir Teléfono
                         </button>
@@ -3345,19 +3345,19 @@ export default function AppDiagnostico() {
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                         <div>
                           <h2 style={{ color: '#fff', fontSize: '1.25rem', margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '800' }}>
-                            <Smartphone size={22} color="#00ffff" /> Marcas de Dispositivos
+                            <Smartphone size={22} color="#38bdf8" /> Marcas de Dispositivos
                           </h2>
                           <p style={{ color: '#9ca3af', fontSize: '0.8rem', margin: 0 }}>
                             Selecciona una marca para explorar sus modelos o añade nuevos equipos.
                           </p>
                         </div>
                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                          <div style={{ background: '#1f2937', border: '1px solid #374151', padding: '5px 12px', borderRadius: '10px', textAlign: 'center' }}>
+                          <div style={{ background: '#161920', border: '1px solid #1f242d', padding: '5px 12px', borderRadius: '10px', textAlign: 'center' }}>
                             <span style={{ color: '#c084fc', fontSize: '1rem', fontWeight: 'bold' }}>{marcasDisponibles.length}</span>
                             <span style={{ color: '#9ca3af', fontSize: '0.7rem', marginLeft: '6px', fontWeight: '600' }}>Marcas</span>
                           </div>
-                          <div style={{ background: '#1f2937', border: '1px solid #374151', padding: '5px 12px', borderRadius: '10px', textAlign: 'center' }}>
-                            <span style={{ color: '#00ffff', fontSize: '1rem', fontWeight: 'bold' }}>{totalModelosRegistrados}</span>
+                          <div style={{ background: '#161920', border: '1px solid #1f242d', padding: '5px 12px', borderRadius: '10px', textAlign: 'center' }}>
+                            <span style={{ color: '#38bdf8', fontSize: '1rem', fontWeight: 'bold' }}>{totalModelosRegistrados}</span>
                             <span style={{ color: '#9ca3af', fontSize: '0.7rem', marginLeft: '6px', fontWeight: '600' }}>Modelos</span>
                           </div>
                         </div>
@@ -3407,14 +3407,14 @@ export default function AppDiagnostico() {
                                 {m.nombre}
                               </span>
                             </div>
-                            <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: '#111827', color: '#00ffff', padding: '2px 7px', borderRadius: '10px', border: '1px solid #374151', flexShrink: 0 }}>
+                            <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: '#111317', color: '#38bdf8', padding: '2px 7px', borderRadius: '10px', border: '1px solid #1f242d', flexShrink: 0 }}>
                               {m.modelos.length}
                             </span>
                           </div>
                         ))}
 
                         {marcasFiltradas.length === 0 && (
-                          <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px 20px', backgroundColor: '#161e2e', borderRadius: '12px', border: '1px dashed #374151' }}>
+                          <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px 20px', backgroundColor: '#161e2e', borderRadius: '12px', border: '1px dashed #1f242d' }}>
                             <Smartphone size={36} style={{ opacity: 0.3, marginBottom: '10px', color: '#8b5cf6' }} />
                             <h4 style={{ color: '#d1d5db', margin: '0 0 6px 0', fontSize: '1rem' }}>
                               {busquedaHardwareDb ? `No se encontraron marcas para "${busquedaHardwareDb}"` : 'No hay marcas en la base de datos'}
@@ -3495,7 +3495,7 @@ export default function AppDiagnostico() {
                               }}
                               style={{
                                 backgroundColor: '#161e2e',
-                                border: esActivo ? '1.5px solid #00ffff' : '1px solid #2d3748',
+                                border: esActivo ? '1.5px solid #38bdf8' : '1px solid #2d3748',
                                 borderRadius: '10px',
                                 padding: '10px 12px',
                                 cursor: 'pointer',
@@ -3508,13 +3508,13 @@ export default function AppDiagnostico() {
                                 boxShadow: esActivo ? '0 0 15px rgba(0, 255, 255, 0.25)' : '0 2px 6px rgba(0,0,0,0.25)'
                               }}
                               onMouseEnter={(e) => {
-                                e.currentTarget.style.borderColor = '#00ffff';
+                                e.currentTarget.style.borderColor = '#38bdf8';
                                 e.currentTarget.style.transform = 'translateY(-2px)';
                                 e.currentTarget.style.boxShadow = '0 6px 14px rgba(0, 255, 255, 0.2)';
                                 e.currentTarget.style.backgroundColor = '#1c2538';
                               }}
                               onMouseLeave={(e) => {
-                                e.currentTarget.style.borderColor = esActivo ? '#00ffff' : '#2d3748';
+                                e.currentTarget.style.borderColor = esActivo ? '#38bdf8' : '#2d3748';
                                 e.currentTarget.style.transform = 'translateY(0)';
                                 e.currentTarget.style.boxShadow = esActivo ? '0 0 15px rgba(0, 255, 255, 0.25)' : '0 2px 6px rgba(0,0,0,0.25)';
                                 e.currentTarget.style.backgroundColor = '#161e2e';
@@ -3525,16 +3525,16 @@ export default function AppDiagnostico() {
                                   {mod.nombre}
                                 </h4>
                                 {tieneBoardview && (
-                                  <span style={{ fontSize: '0.58rem', color: '#00ffff', background: 'rgba(0, 255, 255, 0.12)', border: '1px solid rgba(0,255,255,0.3)', padding: '1px 4px', borderRadius: '4px', fontWeight: 'bold', flexShrink: 0 }}>
+                                  <span style={{ fontSize: '0.58rem', color: '#38bdf8', background: 'rgba(0, 255, 255, 0.12)', border: '1px solid rgba(0,255,255,0.3)', padding: '1px 4px', borderRadius: '4px', fontWeight: 'bold', flexShrink: 0 }}>
                                     BV
                                   </span>
                                 )}
                               </div>
 
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', fontSize: '0.62rem', color: '#9ca3af', alignItems: 'center' }}>
-                                {tieneFpc && <span style={{ background: '#111827', border: '1px solid #374151', padding: '1px 5px', borderRadius: '4px' }}>FPC:{mod.fpcs.length}</span>}
-                                {tieneBateria && <span style={{ background: '#111827', border: '1px solid #374151', padding: '1px 4px', borderRadius: '4px' }} title="Batería OK">🔋</span>}
-                                {tieneIc && <span style={{ background: '#111827', border: '1px solid #374151', padding: '1px 5px', borderRadius: '4px' }}>IC:{mod.ics.length}</span>}
+                                {tieneFpc && <span style={{ background: '#111317', border: '1px solid #1f242d', padding: '1px 5px', borderRadius: '4px' }}>FPC:{mod.fpcs.length}</span>}
+                                {tieneBateria && <span style={{ background: '#111317', border: '1px solid #1f242d', padding: '1px 4px', borderRadius: '4px' }} title="Batería OK"></span>}
+                                {tieneIc && <span style={{ background: '#111317', border: '1px solid #1f242d', padding: '1px 5px', borderRadius: '4px' }}>IC:{mod.ics.length}</span>}
                                 {!tieneFpc && !tieneBateria && !tieneIc && !tieneBoardview && (
                                   <span style={{ color: '#6b7280', fontStyle: 'italic' }}>Sin datos</span>
                                 )}
@@ -3544,8 +3544,8 @@ export default function AppDiagnostico() {
                         })}
 
                         {modelosFiltrados.length === 0 && (
-                          <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px 20px', backgroundColor: '#161e2e', borderRadius: '12px', border: '1px dashed #374151' }}>
-                            <Cpu size={36} style={{ opacity: 0.3, marginBottom: '10px', color: '#00ffff' }} />
+                          <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px 20px', backgroundColor: '#161e2e', borderRadius: '12px', border: '1px dashed #1f242d' }}>
+                            <Cpu size={36} style={{ opacity: 0.3, marginBottom: '10px', color: '#38bdf8' }} />
                             <h4 style={{ color: '#d1d5db', margin: '0 0 6px 0', fontSize: '1rem' }}>
                               {busquedaHardwareDb ? `No se encontraron modelos para "${busquedaHardwareDb}" en ${marcaDbSeleccionada}` : `No hay modelos registrados para ${marcaDbSeleccionada}`}
                             </h4>
@@ -3573,7 +3573,7 @@ export default function AppDiagnostico() {
                 {nivelDb === 'mediciones' && modeloActivo && (
                   <>
                     {/* ÁREA DE INSTRUMENTOS EN MARSHALL HARDWARE SUITE: 50% MULTÍMETRO / 50% MC-METER PRO O SUITE DUAL */}
-                    <div style={{ padding: '15px 20px', borderBottom: '1px solid #374151', flexShrink: 0 }}>
+                    <div style={{ padding: '15px 20px', borderBottom: '1px solid #1f242d', flexShrink: 0 }}>
                       {suiteDualDesacoplada ? (
                         <div
                           style={{
@@ -3590,7 +3590,7 @@ export default function AppDiagnostico() {
                           }}
                         >
                           <span style={{ color: '#c084fc', fontWeight: 'bold', fontSize: '1rem' }}>
-                            ⚡ MARSHALL HARDWARE SUITE (SUITE DUAL DESACOPLADA)
+                             MARSHALL HARDWARE SUITE (SUITE DUAL DESACOPLADA)
                           </span>
                           <p style={{ color: '#94a3b8', fontSize: '0.8rem', margin: 0, maxWidth: '520px' }}>
                             Multímetro Digital UNI-T y Marshall MC-Meter Pro operando en una sola ventana compacta (~1/3 de tamaño) para {suiteDualModoDesacoplado === 'pip' ? 'Escritorio Always-on-Top' : 'Streaming en OBS Studio (Transparencia 100%)'}.
@@ -3621,7 +3621,7 @@ export default function AppDiagnostico() {
                               display: 'flex',
                               alignItems: 'center',
                               gap: '6px',
-                              boxShadow: '0 0 15px rgba(124, 58, 237, 0.4)'
+                              boxShadow: 'none'
                             }}
                           >
                             <RotateCcw size={14} /> Re-Acoplar Suite Dual a la Plataforma
@@ -3683,7 +3683,7 @@ export default function AppDiagnostico() {
                             <div
                               style={{
                                 backgroundColor: '#1a1a1a',
-                                border: '2px dashed #00ffff',
+                                border: '2px dashed #38bdf8',
                                 borderRadius: '15px',
                                 padding: '20px',
                                 display: 'flex',
@@ -3695,8 +3695,8 @@ export default function AppDiagnostico() {
                                 gap: '8px'
                               }}
                             >
-                              <span style={{ color: '#00ffff', fontWeight: 'bold', fontSize: '0.95rem' }}>
-                                📌 MULTÍMETRO DESACOPLADO {multimetroModoDesacoplado === 'pip' ? '(ESCRITORIO PIP)' : '(OBS STUDIO)'}
+                              <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '0.95rem' }}>
+                                 MULTÍMETRO DESACOPLADO {multimetroModoDesacoplado === 'pip' ? '(ESCRITORIO PIP)' : '(OBS STUDIO)'}
                               </span>
                               <p style={{ color: '#94a3b8', fontSize: '0.78rem', margin: 0, maxWidth: '340px' }}>
                                 Operando en ventana independiente para esquemáticos o streaming.
@@ -3711,8 +3711,8 @@ export default function AppDiagnostico() {
                                 onClick={() => setMultimetroDesacoplado(false)}
                                 style={{
                                   background: 'rgba(0, 255, 255, 0.15)',
-                                  border: '1px solid #00ffff',
-                                  color: '#00ffff',
+                                  border: '1px solid #38bdf8',
+                                  color: '#38bdf8',
                                   padding: '6px 16px',
                                   borderRadius: '20px',
                                   fontWeight: 'bold',
@@ -3744,7 +3744,7 @@ export default function AppDiagnostico() {
                             <div
                               style={{
                                 backgroundColor: '#1a1a1a',
-                                border: '2px dashed #00e5ff',
+                                border: '2px dashed #38bdf8',
                                 borderRadius: '15px',
                                 padding: '20px',
                                 display: 'flex',
@@ -3756,8 +3756,8 @@ export default function AppDiagnostico() {
                                 gap: '8px'
                               }}
                             >
-                              <span style={{ color: '#00e5ff', fontWeight: 'bold', fontSize: '0.95rem' }}>
-                                📌 INSTRUMENTO DESACOPLADO {mcMeterModoDesacoplado === 'pip' ? '(ESCRITORIO PIP)' : (mcMeterModoDesacoplado === 'popout' ? '(OBS STUDIO)' : '(FLOTANTE)')}
+                              <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '0.95rem' }}>
+                                 INSTRUMENTO DESACOPLADO {mcMeterModoDesacoplado === 'pip' ? '(ESCRITORIO PIP)' : (mcMeterModoDesacoplado === 'popout' ? '(OBS STUDIO)' : '(FLOTANTE)')}
                               </span>
                               <p style={{ color: '#94a3b8', fontSize: '0.78rem', margin: 0, maxWidth: '340px' }}>
                                 {mcMeterModoDesacoplado === 'pip'
@@ -3785,8 +3785,8 @@ export default function AppDiagnostico() {
                                 }}
                                 style={{
                                   background: 'rgba(0, 229, 255, 0.15)',
-                                  border: '1px solid #00e5ff',
-                                  color: '#00e5ff',
+                                  border: '1px solid #38bdf8',
+                                  color: '#38bdf8',
                                   padding: '6px 16px',
                                   borderRadius: '20px',
                                   fontWeight: 'bold',
@@ -3797,7 +3797,7 @@ export default function AppDiagnostico() {
                                   gap: '6px'
                                 }}
                               >
-                                🔗 Re-Acoplar Instrumento Aquí
+                                 Re-Acoplar Instrumento Aquí
                               </button>
                             </div>
                           )}
@@ -3884,8 +3884,8 @@ export default function AppDiagnostico() {
                               const valActual = valuesObj ? valuesObj[c] : '---';
                               return (
                                 <div key={c} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                                  <span style={{ fontSize: '0.8rem', fontWeight: 'bold', color: campoActivoDock === c ? '#00ffff' : 'gray', marginBottom: '8px', textTransform: 'uppercase' }}>{c}</span>
-                                  <input readOnly onClick={() => setCampoActivoDock(c)} value={valActual} style={{ width: '100%', padding: '15px', textAlign: 'center', fontFamily: 'Consolas', fontWeight: 'bold', fontSize: '1.2rem', border: campoActivoDock === c ? '2px solid #00ffff' : '1px solid #333', backgroundColor: campoActivoDock === c ? 'rgba(0, 255, 255, 0.1)' : '#1a1a1a', color: campoActivoDock === c ? '#00ffff' : 'white', borderRadius: '8px', cursor: 'pointer', outline: 'none' }} />
+                                  <span style={{ fontSize: '0.8rem', fontWeight: 'bold', color: campoActivoDock === c ? '#38bdf8' : 'gray', marginBottom: '8px', textTransform: 'uppercase' }}>{c}</span>
+                                  <input readOnly onClick={() => setCampoActivoDock(c)} value={valActual} style={{ width: '100%', padding: '15px', textAlign: 'center', fontFamily: 'Consolas', fontWeight: 'bold', fontSize: '1.2rem', border: campoActivoDock === c ? '2px solid #38bdf8' : '1px solid #333', backgroundColor: campoActivoDock === c ? 'rgba(0, 255, 255, 0.1)' : '#1a1a1a', color: campoActivoDock === c ? '#38bdf8' : 'white', borderRadius: '8px', cursor: 'pointer', outline: 'none' }} />
                                 </div>
                               )
                             })}
@@ -3903,7 +3903,7 @@ export default function AppDiagnostico() {
                             <div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <span style={{ color: mcMeter.conectado ? '#10b981' : '#ef4444', fontSize: '14px' }}>●</span>
-                                <h3 style={{ color: '#00e5ff', margin: 0, fontSize: '1.15rem' }}>
+                                <h3 style={{ color: '#38bdf8', margin: 0, fontSize: '1.15rem' }}>
                                   Mediciones de Carga y Protocolos Type-C (MC-Meter Pro)
                                 </h3>
                               </div>
@@ -3917,7 +3917,7 @@ export default function AppDiagnostico() {
                                 onClick={capturarMcMeterDataEnModelo}
                                 disabled={!mcMeter.conectado}
                                 style={{
-                                  backgroundColor: mcMeter.conectado ? '#0284c7' : '#1e293b',
+                                  backgroundColor: mcMeter.conectado ? '#0284c7' : '#161920',
                                   color: mcMeter.conectado ? '#ffffff' : '#64748b',
                                   border: 'none',
                                   padding: '8px 16px',
@@ -3931,7 +3931,7 @@ export default function AppDiagnostico() {
                                   boxShadow: mcMeter.conectado ? '0 0 10px rgba(2, 132, 199, 0.4)' : 'none'
                                 }}
                               >
-                                📥 Capturar Estado USB-C en Vivo
+                                 Capturar Estado USB-C en Vivo
                               </button>
 
                               <button
@@ -3950,63 +3950,63 @@ export default function AppDiagnostico() {
                                   gap: '6px'
                                 }}
                               >
-                                💾 Guardar en Firestore
+                                 Guardar en Firestore
                               </button>
                             </div>
                           </div>
 
                           {/* GRILLA DE VALORES ALMACENADOS PARA EL MODELO */}
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px' }}>
-                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #1e293b', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #161920', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                               <span style={{ color: '#fca5a5', fontSize: '0.75rem', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>VBUS (V)</span>
                               <span style={{ color: '#ff4444', fontSize: '1.3rem', fontWeight: 800, fontFamily: 'Consolas' }}>
                                 {modeloActivo.mcMeterData?.vbus || '---'}
                               </span>
                             </div>
 
-                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #1e293b', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #161920', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                               <span style={{ color: '#fde047', fontSize: '0.75rem', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>IBUS (A)</span>
                               <span style={{ color: '#facc15', fontSize: '1.3rem', fontWeight: 800, fontFamily: 'Consolas' }}>
                                 {modeloActivo.mcMeterData?.ibus || '---'}
                               </span>
                             </div>
 
-                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #1e293b', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #161920', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                               <span style={{ color: '#38bdf8', fontSize: '0.75rem', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>POTENCIA (W)</span>
                               <span style={{ color: '#38bdf8', fontSize: '1.3rem', fontWeight: 800, fontFamily: 'Consolas' }}>
                                 {modeloActivo.mcMeterData?.watts || '---'}
                               </span>
                             </div>
 
-                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #1e293b', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #161920', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                               <span style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>D+ (V)</span>
                               <span style={{ color: '#10b981', fontSize: '1.15rem', fontWeight: 800, fontFamily: 'Consolas' }}>
                                 {modeloActivo.mcMeterData?.dp || '---'}
                               </span>
                             </div>
 
-                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #1e293b', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #161920', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                               <span style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>D- (V)</span>
                               <span style={{ color: '#eab308', fontSize: '1.15rem', fontWeight: 800, fontFamily: 'Consolas' }}>
                                 {modeloActivo.mcMeterData?.dm || '---'}
                               </span>
                             </div>
 
-                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #1e293b', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #161920', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                               <span style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>CC1 (V)</span>
                               <span style={{ color: '#38bdf8', fontSize: '1.15rem', fontWeight: 800, fontFamily: 'Consolas' }}>
                                 {modeloActivo.mcMeterData?.cc1 || '---'}
                               </span>
                             </div>
 
-                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #1e293b', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #161920', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                               <span style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>CC2 (V)</span>
                               <span style={{ color: '#c084fc', fontSize: '1.15rem', fontWeight: 800, fontFamily: 'Consolas' }}>
                                 {modeloActivo.mcMeterData?.cc2 || '---'}
                               </span>
                             </div>
 
-                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #1e293b', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                            <div style={{ backgroundColor: '#0c1424', border: '1px solid #161920', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                               <span style={{ color: '#fbbf24', fontSize: '0.75rem', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>PROTOCOLO</span>
                               <span style={{ color: '#fbbf24', fontSize: '0.95rem', fontWeight: 800 }}>
                                 {modeloActivo.mcMeterData?.protocolo || '---'}
@@ -4020,7 +4020,7 @@ export default function AppDiagnostico() {
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
                             <div>
                               <h3 style={{ color: '#eab308', margin: 0, fontSize: '1.15rem' }}>
-                                🚀 Banco de Secuencias de Encendido (Golden Samples)
+                                 Banco de Secuencias de Encendido (Golden Samples)
                               </h3>
                               <p style={{ color: '#94a3b8', fontSize: '0.8rem', margin: '4px 0 0 0' }}>
                                 Oscilogramas de referencia de equipos sanos. Permite comparar la corriente de arranque contra equipos con fallas de boot o cortos secundarios.
@@ -4041,10 +4041,10 @@ export default function AppDiagnostico() {
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: '6px',
-                                boxShadow: '0 0 12px rgba(234, 179, 8, 0.4)'
+                                boxShadow: 'none'
                               }}
                             >
-                              📈 Abrir Analizador de Secuencias
+                               Abrir Analizador de Secuencias
                             </button>
                           </div>
 
@@ -4059,7 +4059,7 @@ export default function AppDiagnostico() {
                                     justifyContent: 'space-between',
                                     alignItems: 'center',
                                     backgroundColor: '#0c1424',
-                                    border: '1px solid #1e293b',
+                                    border: '1px solid #161920',
                                     padding: '12px 16px',
                                     borderRadius: '10px',
                                     flexWrap: 'wrap',
@@ -4068,10 +4068,10 @@ export default function AppDiagnostico() {
                                 >
                                   <div>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                      <span style={{ color: '#00ffff', fontWeight: 800, fontSize: '0.95rem' }}>
+                                      <span style={{ color: '#38bdf8', fontWeight: 800, fontSize: '0.95rem' }}>
                                         ★ {curva.titulo}
                                       </span>
-                                      <span style={{ backgroundColor: '#1e3a8a', color: '#00e5ff', fontSize: '0.65rem', padding: '1px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
+                                      <span style={{ backgroundColor: '#1e3a8a', color: '#38bdf8', fontSize: '0.65rem', padding: '1px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
                                         {curva.perfil?.toUpperCase() || 'POWER'}
                                       </span>
                                     </div>
@@ -4094,7 +4094,7 @@ export default function AppDiagnostico() {
                                         cursor: 'pointer'
                                       }}
                                     >
-                                      🔍 Comparar en Vivo
+                                       Comparar en Vivo
                                     </button>
                                     <button
                                       onClick={() => eliminarCurvaGoldenDeModelo(curva.id)}
@@ -4115,12 +4115,12 @@ export default function AppDiagnostico() {
                                 </div>
                               ))
                             ) : (
-                              <div style={{ textAlign: 'center', padding: '24px', backgroundColor: '#0c1424', borderRadius: '10px', border: '1px dashed #1e293b' }}>
+                              <div style={{ textAlign: 'center', padding: '24px', backgroundColor: '#0c1424', borderRadius: '10px', border: '1px dashed #161920' }}>
                                 <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: '0 0 8px 0' }}>
                                   No hay curvas de referencia registradas para este modelo.
                                 </p>
                                 <p style={{ color: '#64748b', fontSize: '0.75rem', margin: 0 }}>
-                                  Conecta un equipo sano, abre el analizador y pulsa <strong>"💾 Guardar Curva Golden"</strong> para guardarlo en la nube.
+                                  Conecta un equipo sano, abre el analizador y pulsa <strong>" Guardar Curva Golden"</strong> para guardarlo en la nube.
                                 </p>
                               </div>
                             )}
@@ -4134,7 +4134,7 @@ export default function AppDiagnostico() {
                         <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
                           <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', flex: 1, paddingBottom: '5px', scrollbarWidth: 'thin' }}>
                             {modeloActivo.fpcs.map(f => (
-                              <button key={f.id} onClick={() => { setFpcActivo(f); setPinActivoFpc(1); setModalFpcAbierto(true); }} style={{ padding: '8px 15px', borderRadius: '20px', border: 'none', background: fpcActivo?.id === f.id ? '#8b5cf6' : '#1f2937', color: 'white', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>{f.nombre} ({f.pines.length})</button>
+                              <button key={f.id} onClick={() => { setFpcActivo(f); setPinActivoFpc(1); setModalFpcAbierto(true); }} style={{ padding: '8px 15px', borderRadius: '20px', border: 'none', background: fpcActivo?.id === f.id ? '#8b5cf6' : '#161920', color: 'white', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>{f.nombre} ({f.pines.length})</button>
                             ))}
                           </div>
                           <div style={{ display: 'flex', gap: '5px', background: '#1a1a1a', padding: '5px', borderRadius: '10px', border: '1px solid #333' }}>
@@ -4305,7 +4305,7 @@ export default function AppDiagnostico() {
                         <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
                           <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', flex: 1, paddingBottom: '5px', scrollbarWidth: 'thin' }}>
                             {(modeloActivo.ics || []).map(ic => (
-                              <button key={ic.id} onClick={() => { setIcActivo(ic); setPadActivoIc('A1'); setModalIcAbierto(true); }} style={{ padding: '8px 15px', borderRadius: '20px', border: 'none', background: icActivo?.id === ic.id ? '#ec4899' : '#1f2937', color: 'white', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>{ic.nombre} ({ic.filas}x{ic.columnas})</button>
+                              <button key={ic.id} onClick={() => { setIcActivo(ic); setPadActivoIc('A1'); setModalIcAbierto(true); }} style={{ padding: '8px 15px', borderRadius: '20px', border: 'none', background: icActivo?.id === ic.id ? '#ec4899' : '#161920', color: 'white', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>{ic.nombre} ({ic.filas}x{ic.columnas})</button>
                             ))}
                           </div>
                           <div style={{ display: 'flex', gap: '5px', background: '#1a1a1a', padding: '5px', borderRadius: '10px', border: '1px solid #333', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -4318,11 +4318,11 @@ export default function AppDiagnostico() {
                               <span style={{ color: 'gray', fontSize: '0.75rem' }}>Col:</span>
                               <input type="number" placeholder="Col" min="1" max="40" value={formNuevoIc.columnas} onChange={e => setFormNuevoIc({ ...formNuevoIc, columnas: e.target.value })} style={{ ...estilos.inputDark, width: '40px', padding: '5px', textAlign: 'center', fontSize: '0.8rem' }} />
                             </div>
-                            <select value={formNuevoIc.esquinaGuia} onChange={e => setFormNuevoIc({ ...formNuevoIc, esquinaGuia: e.target.value })} style={{ background: '#1f2937', color: 'white', border: '1px solid #333', padding: '5px', borderRadius: '5px', outline: 'none', fontSize: '0.8rem', cursor: 'pointer' }}>
-                              <option value="top-left">↖ Top-Left</option>
-                              <option value="top-right">↗ Top-Right</option>
-                              <option value="bottom-left">↙ Bottom-Left</option>
-                              <option value="bottom-right">↘ Bottom-Right</option>
+                            <select value={formNuevoIc.esquinaGuia} onChange={e => setFormNuevoIc({ ...formNuevoIc, esquinaGuia: e.target.value })} style={{ background: '#161920', color: 'white', border: '1px solid #333', padding: '5px', borderRadius: '5px', outline: 'none', fontSize: '0.8rem', cursor: 'pointer' }}>
+                              <option value="top-left"> Top-Left</option>
+                              <option value="top-right"> Top-Right</option>
+                              <option value="bottom-left"> Bottom-Left</option>
+                              <option value="bottom-right"> Bottom-Right</option>
                             </select>
                             <button onClick={crearNuevoIcEnModelo} style={{ background: '#10b981', border: 'none', borderRadius: '6px', color: 'white', fontWeight: 'bold', padding: '5px 10px', cursor: 'pointer', fontSize: '0.8rem' }}>+</button>
                           </div>
@@ -4334,11 +4334,11 @@ export default function AppDiagnostico() {
                               <span style={{ fontSize: '0.75rem' }}>seleccionado — haz click en el nombre arriba para abrir el visor del IC.</span>
                               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                 <span style={{ fontSize: '0.75rem', color: '#cbd5e1' }}>Cambiar Guía:</span>
-                                <select value={icActivo.esquinaGuia || 'top-left'} onChange={e => cambiarEsquinaGuiaIc(e.target.value)} style={{ background: '#1f2937', color: 'white', border: '1px solid #333', padding: '4px 8px', borderRadius: '5px', outline: 'none', fontSize: '0.75rem', cursor: 'pointer' }}>
-                                  <option value="top-left">↖ Top-Left</option>
-                                  <option value="top-right">↗ Top-Right</option>
-                                  <option value="bottom-left">↙ Bottom-Left</option>
-                                  <option value="bottom-right">↘ Bottom-Right</option>
+                                <select value={icActivo.esquinaGuia || 'top-left'} onChange={e => cambiarEsquinaGuiaIc(e.target.value)} style={{ background: '#161920', color: 'white', border: '1px solid #333', padding: '4px 8px', borderRadius: '5px', outline: 'none', fontSize: '0.75rem', cursor: 'pointer' }}>
+                                  <option value="top-left"> Top-Left</option>
+                                  <option value="top-right"> Top-Right</option>
+                                  <option value="bottom-left"> Bottom-Left</option>
+                                  <option value="bottom-right"> Bottom-Right</option>
                                 </select>
                               </div>
                             </div>
@@ -4568,7 +4568,7 @@ export default function AppDiagnostico() {
                           width: '100%',
                           maxWidth: '480px',
                           backgroundColor: '#161e2e',
-                          border: '1.5px solid #374151',
+                          border: '1.5px solid #1f242d',
                           borderRadius: '1.2rem',
                           padding: '28px',
                           boxShadow: '0 20px 50px rgba(0,0,0,0.7)',
@@ -4584,7 +4584,7 @@ export default function AppDiagnostico() {
                             </div>
                             <div>
                               <h3 style={{ color: 'white', margin: 0, fontSize: '1.2rem', fontWeight: 'bold' }}>Añadir Nuevo Teléfono</h3>
-                              <span style={{ color: '#9ca3af', fontSize: '0.75rem' }}>Registro en Marshall Hardware Suite™ (MHS Pro)</span>
+                              <span style={{ color: '#9ca3af', fontSize: '0.75rem' }}>Registro en Marshall Hardware Suite (MHS Pro)</span>
                             </div>
                           </div>
                           <button
@@ -4620,7 +4620,7 @@ export default function AppDiagnostico() {
                                     fontSize: '0.78rem',
                                     fontWeight: 'bold',
                                     cursor: 'pointer',
-                                    backgroundColor: marcaModoNuevo === 'existente' ? '#8b5cf6' : '#1f2937',
+                                    backgroundColor: marcaModoNuevo === 'existente' ? '#8b5cf6' : '#161920',
                                     color: marcaModoNuevo === 'existente' ? 'white' : '#9ca3af'
                                   }}
                                 >
@@ -4640,7 +4640,7 @@ export default function AppDiagnostico() {
                                     fontSize: '0.78rem',
                                     fontWeight: 'bold',
                                     cursor: 'pointer',
-                                    backgroundColor: marcaModoNuevo === 'nueva' ? '#8b5cf6' : '#1f2937',
+                                    backgroundColor: marcaModoNuevo === 'nueva' ? '#8b5cf6' : '#161920',
                                     color: marcaModoNuevo === 'nueva' ? 'white' : '#9ca3af'
                                   }}
                                 >
@@ -4657,8 +4657,8 @@ export default function AppDiagnostico() {
                                 style={{
                                   width: '100%',
                                   padding: '12px 14px',
-                                  backgroundColor: '#111827',
-                                  border: '1px solid #374151',
+                                  backgroundColor: '#111317',
+                                  border: '1px solid #1f242d',
                                   borderRadius: '10px',
                                   color: 'white',
                                   fontSize: '0.9rem',
@@ -4681,8 +4681,8 @@ export default function AppDiagnostico() {
                                 style={{
                                   width: '100%',
                                   padding: '12px 14px',
-                                  backgroundColor: '#111827',
-                                  border: '1px solid #374151',
+                                  backgroundColor: '#111317',
+                                  border: '1px solid #1f242d',
                                   borderRadius: '10px',
                                   color: 'white',
                                   fontSize: '0.9rem',
@@ -4705,8 +4705,8 @@ export default function AppDiagnostico() {
                               style={{
                                 width: '100%',
                                 padding: '12px 14px',
-                                backgroundColor: '#111827',
-                                border: '1px solid #374151',
+                                backgroundColor: '#111317',
+                                border: '1px solid #1f242d',
                                 borderRadius: '10px',
                                 color: 'white',
                                 fontSize: '0.9rem',
@@ -4724,8 +4724,8 @@ export default function AppDiagnostico() {
                                 flex: 1,
                                 padding: '11px',
                                 borderRadius: '10px',
-                                border: '1px solid #374151',
-                                background: '#1f2937',
+                                border: '1px solid #1f242d',
+                                background: '#161920',
                                 color: '#9ca3af',
                                 fontWeight: 'bold',
                                 cursor: 'pointer',
@@ -4741,7 +4741,7 @@ export default function AppDiagnostico() {
                                 padding: '11px',
                                 borderRadius: '10px',
                                 border: 'none',
-                                background: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
+                                background: '#162032',
                                 color: 'white',
                                 fontWeight: 'bold',
                                 cursor: 'pointer',
@@ -4767,12 +4767,12 @@ export default function AppDiagnostico() {
       <AnimatePresence>
         {modalFpcAbierto && fpcActivo && modeloActivo && (
           <motion.div className="no-print" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#0a0b0f', zIndex: 2500, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <div style={{ padding: '10px 20px', borderBottom: '1px solid #374151', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#111827', flexShrink: 0, flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ padding: '10px 20px', borderBottom: '1px solid #1f242d', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#111317', flexShrink: 0, flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <button onClick={() => setModalFpcAbierto(false)} style={{ background: 'none', border: 'none', color: '#8b5cf6', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '4px' }}><ArrowLeft size={22} /></button>
                 <Cpu size={20} color="#8b5cf6" />
                 <span style={{ color: 'white', fontWeight: 'bold', fontSize: '1.1rem' }}>{fpcActivo.nombre}</span>
-                <span style={{ fontSize: '0.7rem', padding: '3px 8px', borderRadius: '12px', background: '#1f2937', color: '#9ca3af', fontWeight: 'bold' }}>{fpcActivo.pines.length} PINES</span>
+                <span style={{ fontSize: '0.7rem', padding: '3px 8px', borderRadius: '12px', background: '#161920', color: '#9ca3af', fontWeight: 'bold' }}>{fpcActivo.pines.length} PINES</span>
               </div>
               <div className="fpc-tools" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', gap: '5px', backgroundColor: '#1a1a1a', padding: '4px', borderRadius: '8px', alignItems: 'center' }}>
@@ -4780,7 +4780,7 @@ export default function AppDiagnostico() {
                   <button
                     onClick={() => {
                       if (modoFpc === 'diagnostico') {
-                        alert("🔒 La placa de referencia está protegida en modo Diagnóstico. Para modificar la cantidad de pines o la estructura del conector, pasa a modo 'Grabar'.");
+                        alert(" La placa de referencia está protegida en modo Diagnóstico. Para modificar la cantidad de pines o la estructura del conector, pasa a modo 'Grabar'.");
                         return;
                       }
                       editarPinesFpcActivo();
@@ -4788,15 +4788,15 @@ export default function AppDiagnostico() {
                     style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: modoFpc === 'diagnostico' ? '#6b7280' : '#eab308', fontWeight: 'bold', cursor: modoFpc === 'diagnostico' ? 'not-allowed' : 'pointer', marginLeft: '5px' }}
                     title={modoFpc === 'diagnostico' ? 'Bloqueado en modo diagnóstico' : 'Editar número de pines'}
                   >
-                    ✏️ Pines
+                     Pines
                   </button>
                   {cambiosPendientesFpc && modoFpc === 'crear' && (
-                    <button onClick={() => { descartarCambiosFpc(); setFpcActivo(prev => prev ? { ...prev } : null); }} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px dashed #6b7280', background: 'transparent', color: '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.65rem' }}>↩ Descartar</button>
+                    <button onClick={() => { descartarCambiosFpc(); setFpcActivo(prev => prev ? { ...prev } : null); }} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px dashed #6b7280', background: 'transparent', color: '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.65rem' }}> Descartar</button>
                   )}
                   <button
                     onClick={() => {
                       if (modoFpc === 'diagnostico') {
-                        alert("🔒 No se puede eliminar el FPC de referencia durante un diagnóstico.");
+                        alert(" No se puede eliminar el FPC de referencia durante un diagnóstico.");
                         return;
                       }
                       eliminarFpcActivo();
@@ -4805,7 +4805,7 @@ export default function AppDiagnostico() {
                     style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: modoFpc === 'diagnostico' ? '#6b7280' : '#ef4444', fontWeight: 'bold', cursor: modoFpc === 'diagnostico' ? 'not-allowed' : 'pointer' }}
                     title={modoFpc === 'diagnostico' ? 'Bloqueado en modo diagnóstico' : 'Eliminar FPC'}
                   >
-                    🗑️
+                    
                   </button>
                 </div>
                 <div style={{ display: 'flex', gap: '5px', backgroundColor: '#1a1a1a', padding: '4px', borderRadius: '8px', flexWrap: 'wrap' }}>
@@ -4821,7 +4821,7 @@ export default function AppDiagnostico() {
                       if (modoFpc === 'diagnostico') {
                         const tieneValores = fpcActivo?.pines?.some(p => p.valorSano && p.valorSano !== '---');
                         if (tieneValores) {
-                          if (!window.confirm("⚠️ Estás a punto de entrar al modo 'Grabar Referencia'. Las mediciones que tomes actualizarán los valores de la placa buena (Golden Master). ¿Deseas continuar?")) {
+                          if (!window.confirm(" Estás a punto de entrar al modo 'Grabar Referencia'. Las mediciones que tomes actualizarán los valores de la placa buena (Golden Master). ¿Deseas continuar?")) {
                             return;
                           }
                         }
@@ -4941,20 +4941,20 @@ export default function AppDiagnostico() {
       <AnimatePresence>
         {modalIcAbierto && icActivo && modeloActivo && (
           <motion.div className="no-print" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#0a0b0f', zIndex: 2500, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <div style={{ padding: '10px 20px', borderBottom: '1px solid #374151', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#111827', flexShrink: 0, flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ padding: '10px 20px', borderBottom: '1px solid #1f242d', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#111317', flexShrink: 0, flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <button onClick={() => setModalIcAbierto(false)} style={{ background: 'none', border: 'none', color: '#ec4899', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '4px' }}><ArrowLeft size={22} /></button>
                 <Cpu size={20} color="#ec4899" />
                 <span style={{ color: 'white', fontWeight: 'bold', fontSize: '1.1rem' }}>{icActivo.nombre}</span>
-                <span style={{ fontSize: '0.7rem', padding: '3px 8px', borderRadius: '12px', background: '#1f2937', color: '#9ca3af', fontWeight: 'bold' }}>{icActivo.filas}x{icActivo.columnas} PADS</span>
+                <span style={{ fontSize: '0.7rem', padding: '3px 8px', borderRadius: '12px', background: '#161920', color: '#9ca3af', fontWeight: 'bold' }}>{icActivo.filas}x{icActivo.columnas} PADS</span>
               </div>
               <div className="fpc-tools" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', gap: '5px', backgroundColor: '#1a1a1a', padding: '4px', borderRadius: '8px', alignItems: 'center' }}>
                   <BotonesImagenIC />
                   {cambiosPendientesIc && (
-                    <button onClick={() => { descartarCambiosIc(); setIcActivo(prev => prev ? { ...prev } : null); }} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px dashed #6b7280', background: 'transparent', color: '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.65rem' }}>↩ Descartar</button>
+                    <button onClick={() => { descartarCambiosIc(); setIcActivo(prev => prev ? { ...prev } : null); }} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px dashed #6b7280', background: 'transparent', color: '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.65rem' }}> Descartar</button>
                   )}
-                  <button onClick={() => { eliminarIcActivo(); setModalIcAbierto(false); }} style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: '#ef4444', fontWeight: 'bold', cursor: 'pointer' }}>🗑️ Eliminar IC</button>
+                  <button onClick={() => { eliminarIcActivo(); setModalIcAbierto(false); }} style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: '#ef4444', fontWeight: 'bold', cursor: 'pointer' }}> Eliminar IC</button>
                 </div>
                 <div style={{ display: 'flex', gap: '5px', backgroundColor: '#1a1a1a', padding: '4px', borderRadius: '8px', flexWrap: 'wrap' }}>
                   <button onClick={() => setEscalaIc('diodo')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: escalaIc === 'diodo' ? '#ec4899' : 'transparent', color: escalaIc === 'diodo' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>Diodo</button>
@@ -5124,8 +5124,8 @@ export default function AppDiagnostico() {
 
             return (
               <motion.div className="no-print" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.9)', zIndex: 3000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }} onClick={() => setImagenFpcVisible(false)}>
-                <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} exit={{ scale: 0.8 }} style={{ width: '95vw', maxWidth: '1000px', height: '80vh', backgroundColor: '#111827', borderRadius: '1.5rem', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: `2px solid ${colorBorde}` }} onClick={(e) => e.stopPropagation()}>
-                  <div style={{ padding: '15px 20px', borderBottom: '1px solid #374151', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} exit={{ scale: 0.8 }} style={{ width: '95vw', maxWidth: '1000px', height: '80vh', backgroundColor: '#111317', borderRadius: '1.5rem', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: `2px solid ${colorBorde}` }} onClick={(e) => e.stopPropagation()}>
+                  <div style={{ padding: '15px 20px', borderBottom: '1px solid #1f242d', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       {tipoLimpio === 'placa' ? <ImageIcon size={20} color="#3b82f6" /> : <Map size={20} color="#8b5cf6" />}
                       <span style={{ color: 'white', fontWeight: 'bold' }}>{tituloText}</span>
@@ -5158,7 +5158,7 @@ export default function AppDiagnostico() {
               <div style={estilos.modalHeader}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   {vistaAdmin === 'formulario' && <button onClick={() => setVistaAdmin('lista')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#0058bc' }}><ArrowLeft size={20} /></button>}
-                  <h3 style={{ margin: 0, ...t.textoPrincipal }}>⚙️ Editor de Flujos (Admin)</h3>
+                  <h3 style={{ margin: 0, ...t.textoPrincipal }}> Editor de Flujos (Admin)</h3>
                 </div>
                 <div style={{ display: 'flex', gap: '10px' }}>
                   {estaAutenticado && <button onClick={cerrarSesion} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}><LogOut size={20} /></button>}
@@ -5210,8 +5210,8 @@ export default function AppDiagnostico() {
                     <h4 style={{ ...t.textoPrincipal, margin: '0 0 10px 0', display: 'flex', alignItems: 'center', gap: '6px', color: '#8b5cf6' }}><Camera size={18} /> Imagen / Plano</h4>
                     <input style={estilos.inputLigero} type="text" placeholder="URL de la imagen..." value={formImgUrl} onChange={(e) => setFormImgUrl(e.target.value)} />
                     <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-                      <button onClick={(e) => { e.preventDefault(); setFormImgTipo('microscopio') }} style={{ flex: 1, padding: '8px', borderRadius: '8px', border: 'none', backgroundColor: formImgTipo === 'microscopio' ? '#8b5cf6' : 'rgba(0,0,0,0.05)', color: formImgTipo === 'microscopio' ? 'white' : t.textoSutil.color, cursor: 'pointer' }}>📸 Foto</button>
-                      <button onClick={(e) => { e.preventDefault(); setFormImgTipo('esquema') }} style={{ flex: 1, padding: '8px', borderRadius: '8px', border: 'none', backgroundColor: formImgTipo === 'esquema' ? '#8b5cf6' : 'rgba(0,0,0,0.05)', color: formImgTipo === 'esquema' ? 'white' : t.textoSutil.color, cursor: 'pointer' }}>🗺️ Plano</button>
+                      <button onClick={(e) => { e.preventDefault(); setFormImgTipo('microscopio') }} style={{ flex: 1, padding: '8px', borderRadius: '8px', border: 'none', backgroundColor: formImgTipo === 'microscopio' ? '#8b5cf6' : 'rgba(0,0,0,0.05)', color: formImgTipo === 'microscopio' ? 'white' : t.textoSutil.color, cursor: 'pointer' }}> Foto</button>
+                      <button onClick={(e) => { e.preventDefault(); setFormImgTipo('esquema') }} style={{ flex: 1, padding: '8px', borderRadius: '8px', border: 'none', backgroundColor: formImgTipo === 'esquema' ? '#8b5cf6' : 'rgba(0,0,0,0.05)', color: formImgTipo === 'esquema' ? 'white' : t.textoSutil.color, cursor: 'pointer' }}> Plano</button>
                     </div>
                   </div>
 
@@ -5266,7 +5266,7 @@ export default function AppDiagnostico() {
                     </div>
                   )}
 
-                  {mensajeAdmin && <p style={{ color: mensajeAdmin.includes('❌') ? 'red' : 'green', textAlign: 'center', fontWeight: 'bold', marginTop: '15px' }}>{mensajeAdmin}</p>}
+                  {mensajeAdmin && <p style={{ color: mensajeAdmin.includes('') ? 'red' : 'green', textAlign: 'center', fontWeight: 'bold', marginTop: '15px' }}>{mensajeAdmin}</p>}
 
                   <button onClick={guardarPasoFirebase} style={{ ...estilos.btnPrimarioGuardar, width: '100%', marginTop: '20px', padding: '15px', justifyContent: 'center' }}>Guardar Paso en la Nube</button>
                 </div>
@@ -5308,8 +5308,8 @@ export default function AppDiagnostico() {
       <AnimatePresence>
         {imgModalVisible && pasoActual?.imgUrl && (
           <motion.div className="no-print" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.95)', zIndex: 3000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }} onClick={() => setImgModalVisible(false)}>
-            <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} exit={{ scale: 0.8 }} style={{ width: '95vw', maxWidth: '1000px', height: '80vh', backgroundColor: '#111827', borderRadius: '1.5rem', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '2px solid #8b5cf6' }} onClick={(e) => e.stopPropagation()}>
-              <div style={{ padding: '15px 20px', borderBottom: '1px solid #374151', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} exit={{ scale: 0.8 }} style={{ width: '95vw', maxWidth: '1000px', height: '80vh', backgroundColor: '#111317', borderRadius: '1.5rem', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '2px solid #8b5cf6' }} onClick={(e) => e.stopPropagation()}>
+              <div style={{ padding: '15px 20px', borderBottom: '1px solid #1f242d', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ color: 'white', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   {pasoActual.imgTipo === 'microscopio' ? <Camera size={18} color="#8b5cf6" /> : <Map size={18} color="#8b5cf6" />}
                   {pasoActual.imgTipo === 'microscopio' ? 'Foto de Microscopio' : 'Plano / Esquemático'}
@@ -5329,7 +5329,7 @@ export default function AppDiagnostico() {
         {videoModalVisible && pasoActual?.videoUrl && (
           <motion.div className="no-print" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.95)', zIndex: 3000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }} onClick={() => setVideoModalVisible(false)}>
             <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} exit={{ scale: 0.8 }} style={{ width: '90vw', maxWidth: '960px', height: '80vh', backgroundColor: '#000', borderRadius: '1.5rem', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '2px solid #ef4444' }} onClick={(e) => e.stopPropagation()}>
-              <div style={{ padding: '15px 20px', borderBottom: '1px solid #374151', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#111827' }}>
+              <div style={{ padding: '15px 20px', borderBottom: '1px solid #1f242d', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#111317' }}>
                 <span style={{ color: 'white', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Play size={18} color="#ef4444" /> Video Tutorial
                 </span>
@@ -5347,7 +5347,7 @@ export default function AppDiagnostico() {
       <AnimatePresence>
         {bitacoraVisible && (
           <motion.div className="no-print" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={estilos.modalOverlay} onClick={() => setBitacoraVisible(false)}>
-            <motion.div initial={{ y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ ...estilos.modalCard, ...t.fondoPrincipal, ...t.bordeFantasma, width: '100%', maxWidth: '800px', padding: 0, border: 'none', backgroundColor: '#111827' }} onClick={(e) => e.stopPropagation()}>
+            <motion.div initial={{ y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ ...estilos.modalCard, ...t.fondoPrincipal, ...t.bordeFantasma, width: '100%', maxWidth: '800px', padding: 0, border: 'none', backgroundColor: '#111317' }} onClick={(e) => e.stopPropagation()}>
               <div style={{ position: 'relative' }}>
                 <button onClick={() => setBitacoraVisible(false)} style={{ position: 'absolute', top: '16px', right: '20px', zIndex: 1, background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '8px', cursor: 'pointer', color: 'white', display: 'flex', alignItems: 'center', padding: '6px 8px' }}><X size={20} /></button>
                 <FormularioIngresoAvanzado formCaso={formCaso} setFormCaso={setFormCaso} guardarBitacora={guardarBitacora} casoEditando={casoEditando} mensajeCaso={mensajeCaso} casosGuardados={casosGuardados} />
@@ -5384,7 +5384,7 @@ export default function AppDiagnostico() {
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '4px' }}>
                                 <span style={{ fontWeight: 'bold', fontSize: '0.9rem', ...t.textoPrincipal }}>{caso.marca} {caso.modelo}</span>
-                                <span style={{ fontSize: '0.6rem', color: '#6b7280', backgroundColor: '#1f2937', padding: '2px 8px', borderRadius: '10px' }}>#{caso.id.substring(0, 6).toUpperCase()}</span>
+                                <span style={{ fontSize: '0.6rem', color: '#6b7280', backgroundColor: '#161920', padding: '2px 8px', borderRadius: '10px' }}>#{caso.id.substring(0, 6).toUpperCase()}</span>
                                 <span style={{ fontSize: '0.65rem', color: t.textoSutil.color }}>{new Date(caso.fecha).toLocaleDateString()}</span>
                               </div>
                               <p style={{ fontSize: '0.78rem', color: t.textoSutil.color, margin: '4px 0 8px 0', lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{caso.sintomas}</p>
@@ -5402,17 +5402,17 @@ export default function AppDiagnostico() {
                                 )}
                                 {numLineas > 0 && (
                                   <span style={{ fontSize: '0.6rem', padding: '2px 7px', borderRadius: '8px', backgroundColor: 'rgba(16,185,129,0.15)', color: '#10b981', fontWeight: 'bold' }}>
-                                    ⚡ {numLineas} línea{numLineas !== 1 ? 's' : ''}
+                                     {numLineas} línea{numLineas !== 1 ? 's' : ''}
                                   </span>
                                 )}
                                 {numComponentes > 0 && (
                                   <span style={{ fontSize: '0.6rem', padding: '2px 7px', borderRadius: '8px', backgroundColor: 'rgba(139,92,246,0.15)', color: '#8b5cf6', fontWeight: 'bold' }}>
-                                    🔧 {numComponentes} comp.
+                                     {numComponentes} comp.
                                   </span>
                                 )}
                                 {numImagenes > 0 && (
                                   <span style={{ fontSize: '0.6rem', padding: '2px 7px', borderRadius: '8px', backgroundColor: 'rgba(236,72,153,0.15)', color: '#ec4899', fontWeight: 'bold' }}>
-                                    📸 {numImagenes} img.
+                                     {numImagenes} img.
                                   </span>
                                 )}
                               </div>
@@ -5640,5 +5640,5 @@ export default function AppDiagnostico() {
 const estilos = {
   contenedor: { minHeight: '100vh', paddingBottom: '100px', display: 'flex', flexDirection: 'column' }, header: { padding: '10px 0' }, headerInner: { display: 'flex', justifyContent: 'space-between', padding: '0 20px', alignItems: 'center', gap: '12px' }, logoTexto: { fontSize: '0.82rem', fontWeight: 700, whiteSpace: 'nowrap' }, main: { flex: 1, padding: '20px', maxWidth: '900px', margin: '0 auto', width: '100%' }, tarjetaCristal: { width: '100%', borderRadius: '10px', padding: '32px', display: 'flex', flexDirection: 'column', alignItems: 'center' }, seccionTitulo: { textAlign: 'center', marginBottom: '24px' }, etiquetaPaso: { fontSize: '0.7rem', fontWeight: 700, marginBottom: '8px', display: 'block', letterSpacing: '0.06em' }, tituloPregunta: { fontSize: '1.5rem', fontWeight: 700 }, gridOpciones: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', width: '100%' }, btnOpcion: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', cursor: 'pointer', border: 'none', textAlign: 'left' }, opcionContenido: { display: 'flex', alignItems: 'center', gap: '12px' }, tituloOpcion: { fontSize: '0.95rem', fontWeight: 600 }, navInferior: { position: 'fixed', bottom: 0, left: 0, right: 0, height: '60px', display: 'flex', justifyContent: 'space-around', alignItems: 'center', zIndex: 1000 }, navBtn: { background: 'none', border: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: 'pointer' }, navLabel: { fontSize: '0.62rem', fontWeight: 600 }, navBtnCentro: { width: '44px', height: '44px', borderRadius: '8px', background: '#162032', border: '1px solid #3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }, modalOverlay: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(5, 7, 10, 0.82)', zIndex: 2000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '10px' }, modalCard: { width: '100%', maxWidth: '600px', maxHeight: '90vh', borderRadius: '10px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }, modalHeader: { padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1f242d' }, btnCerrar: { background: 'none', border: 'none', cursor: 'pointer', color: '#8b92a5' }, modalBody: { padding: '18px', overflowY: 'auto', flex: 1 }, btnPrimarioGuardar: { background: '#2563eb', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }, btnHeader: { padding: '5px 10px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', outline: 'none' }, inputDark: { width: '100%', padding: '9px 10px', backgroundColor: '#090a0c', border: '1px solid #1f242d', borderRadius: '6px', color: '#f3f4f6', outline: 'none' }, inputLigero: { width: '100%', padding: '9px 10px', backgroundColor: '#090a0c', border: '1px solid #1f242d', borderRadius: '6px', color: '#f3f4f6', outline: 'none', marginTop: '5px' }, checkboxGroup: { display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 0', marginTop: '10px' }, opcionesContainer: { padding: '14px', borderRadius: '8px', marginTop: '10px' }, labelForm: { fontSize: '0.78rem', fontWeight: 600 },
   dark: { fondoPrincipal: { backgroundColor: '#090a0c' }, cristalBg: { backgroundColor: '#111317' }, cristalBgItem: { backgroundColor: '#161920' }, cristalBgNav: { backgroundColor: '#111317' }, textoPrincipal: { color: '#f3f4f6' }, textoSutil: { color: '#8b92a5' }, bordeFantasma: { border: '1px solid #1f242d' }, bordeFantasmaBottom: { borderBottom: '1px solid #1f242d' }, bordeFantasmaTop: { borderTop: '1px solid #1f242d' }, hoverBg: '#1c212b' },
-  light: { fondoPrincipal: { backgroundColor: '#f3f4f6' }, cristalBg: { backgroundColor: '#ffffff' }, cristalBgItem: { backgroundColor: '#ffffff' }, cristalBgNav: { backgroundColor: '#ffffff' }, textoPrincipal: { color: '#111827' }, textoSutil: { color: '#6b7280' }, bordeFantasma: { border: '1px solid #e5e7eb' }, bordeFantasmaBottom: { borderBottom: '1px solid #e5e7eb' }, bordeFantasmaTop: { borderTop: '1px solid #e5e7eb' }, hoverBg: '#f9fafb' }
+  light: { fondoPrincipal: { backgroundColor: '#f3f4f6' }, cristalBg: { backgroundColor: '#ffffff' }, cristalBgItem: { backgroundColor: '#ffffff' }, cristalBgNav: { backgroundColor: '#ffffff' }, textoPrincipal: { color: '#111317' }, textoSutil: { color: '#6b7280' }, bordeFantasma: { border: '1px solid #e5e7eb' }, bordeFantasmaBottom: { borderBottom: '1px solid #e5e7eb' }, bordeFantasmaTop: { borderTop: '1px solid #e5e7eb' }, hoverBg: '#f9fafb' }
 };

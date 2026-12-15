@@ -166,7 +166,7 @@ export const CATEGORIAS_LINEAS = {
     lbl: 'Tierra & Neutro (GND / NC)',
     shortLbl: 'Tierra / NC',
     color: '#6b7280',
-    bgPill: '#374151',
+    bgPill: '#1f242d',
     icon: Shield,
     items: ['GND', 'NC']
   },
@@ -455,8 +455,8 @@ export default function SelectorTipoLinea({
     >
       <div
         style={{
-          backgroundColor: '#0f172a',
-          border: '1px solid #334155',
+          backgroundColor: '#090a0c',
+          border: '1px solid #1f242d',
           borderRadius: '16px',
           width: '100%',
           maxWidth: '520px',
@@ -474,17 +474,17 @@ export default function SelectorTipoLinea({
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '16px 20px',
-          borderBottom: '1px solid #1e293b',
-          backgroundColor: '#111827'
+          borderBottom: '1px solid #161920',
+          backgroundColor: '#111317'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '1.2rem' }}>📍</span>
+            <span style={{ fontSize: '1.2rem' }}></span>
             <div>
               <div style={{ fontSize: '0.95rem', fontWeight: 'bold', color: '#f8fafc' }}>
                 Seleccionar Tipo y Nombre de Línea
               </div>
               <div style={{ fontSize: '0.75rem', color: '#38bdf8' }}>
-                {nombreComponente ? `${nombreComponente} — ` : ''}Pin {idPad || ''} • Actual: <strong style={{ color: '#00ffff' }}>{valor}</strong>
+                {nombreComponente ? `${nombreComponente} — ` : ''}Pin {idPad || ''} • Actual: <strong style={{ color: '#38bdf8' }}>{valor}</strong>
               </div>
             </div>
           </div>
@@ -492,8 +492,8 @@ export default function SelectorTipoLinea({
             type="button"
             onClick={() => setIsOpen(false)}
             style={{
-              background: '#1e293b',
-              border: '1px solid #334155',
+              background: '#161920',
+              border: '1px solid #1f242d',
               color: '#94a3b8',
               borderRadius: '8px',
               width: '32px',
@@ -511,16 +511,16 @@ export default function SelectorTipoLinea({
         </div>
 
         {/* Acceso Ultrarrápido a GND y NC */}
-        <div style={{ padding: '12px 20px', backgroundColor: '#090d16', borderBottom: '1px solid #1e293b', display: 'flex', gap: '10px' }}>
+        <div style={{ padding: '12px 20px', backgroundColor: '#090d16', borderBottom: '1px solid #161920', display: 'flex', gap: '10px' }}>
           <button
             type="button"
             onClick={() => handleSelect('GND')}
             style={{
               flex: 1,
               padding: '10px',
-              background: valor === 'GND' ? '#374151' : '#1e293b',
+              background: valor === 'GND' ? '#1f242d' : '#161920',
               color: 'white',
-              border: valor === 'GND' ? '2px solid #00ffff' : '1px solid #334155',
+              border: valor === 'GND' ? '2px solid #38bdf8' : '1px solid #1f242d',
               borderRadius: '8px',
               fontWeight: 'bold',
               fontSize: '0.82rem',
@@ -533,7 +533,7 @@ export default function SelectorTipoLinea({
             }}
           >
             <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#9ca3af' }} />
-            🛡️ GND (Tierra / Masa)
+             GND (Tierra / Masa)
           </button>
           <button
             type="button"
@@ -541,9 +541,9 @@ export default function SelectorTipoLinea({
             style={{
               flex: 1,
               padding: '10px',
-              background: valor === 'NC' ? '#1e3a8a' : '#1e293b',
+              background: valor === 'NC' ? '#1e3a8a' : '#161920',
               color: 'white',
-              border: valor === 'NC' ? '2px solid #00ffff' : '1px solid #334155',
+              border: valor === 'NC' ? '2px solid #38bdf8' : '1px solid #1f242d',
               borderRadius: '8px',
               fontWeight: 'bold',
               fontSize: '0.82rem',
@@ -556,18 +556,18 @@ export default function SelectorTipoLinea({
             }}
           >
             <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#60a5fa' }} />
-            🔵 NC (No Conectado)
+             NC (No Conectado)
           </button>
         </div>
 
         {/* Buscador en Vivo */}
-        <div style={{ padding: '12px 20px', borderBottom: '1px solid #1e293b', backgroundColor: '#0f172a' }}>
+        <div style={{ padding: '12px 20px', borderBottom: '1px solid #161920', backgroundColor: '#090a0c' }}>
           <div style={{
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            backgroundColor: '#1e293b',
-            border: '1px solid #334155',
+            backgroundColor: '#161920',
+            border: '1px solid #1f242d',
             borderRadius: '8px',
             padding: '8px 12px'
           }}>
@@ -628,7 +628,7 @@ export default function SelectorTipoLinea({
                     }, 50);
                   }}
                   style={{
-                    background: '#1e293b',
+                    background: '#161920',
                     color: '#38bdf8',
                     border: '1px solid #0284c7',
                     padding: '4px 8px',
@@ -675,7 +675,7 @@ export default function SelectorTipoLinea({
                     display: 'flex',
                     alignItems: 'center',
                     gap: '4px',
-                    boxShadow: '0 0 10px rgba(2,132,199,0.3)'
+                    boxShadow: 'none'
                   }}
                   title="Guardar de inmediato en esta categoría y asignar al pin"
                 >
@@ -694,7 +694,7 @@ export default function SelectorTipoLinea({
             gap: '6px',
             padding: '10px 20px',
             overflowX: 'auto',
-            borderBottom: '1px solid #1e293b',
+            borderBottom: '1px solid #161920',
             backgroundColor: '#090d16'
           }}>
             {Object.keys(CATEGORIAS_LINEAS).map((key) => {
@@ -711,8 +711,8 @@ export default function SelectorTipoLinea({
                   style={{
                     padding: '6px 12px',
                     borderRadius: '8px',
-                    border: isSelected ? `1px solid ${cat.color}` : '1px solid #1e293b',
-                    background: isSelected ? 'rgba(255,255,255,0.08)' : '#111827',
+                    border: isSelected ? `1px solid ${cat.color}` : '1px solid #161920',
+                    background: isSelected ? 'rgba(255,255,255,0.08)' : '#111317',
                     color: isSelected ? '#fff' : '#94a3b8',
                     fontSize: '0.74rem',
                     fontWeight: 'bold',
@@ -730,7 +730,7 @@ export default function SelectorTipoLinea({
                     fontSize: '0.65rem',
                     padding: '1px 5px',
                     borderRadius: '10px',
-                    background: isSelected ? cat.color : '#334155',
+                    background: isSelected ? cat.color : '#1f242d',
                     color: isSelected ? '#000' : '#fff'
                   }}>
                     {count}
@@ -761,8 +761,8 @@ export default function SelectorTipoLinea({
                   key={`${cat}_${item}`}
                   onClick={() => handleSelect(item)}
                   style={{
-                    backgroundColor: isSelected ? 'rgba(0, 255, 255, 0.15)' : '#1e293b',
-                    border: isSelected ? '1px solid #00ffff' : '1px solid #334155',
+                    backgroundColor: isSelected ? 'rgba(0, 255, 255, 0.15)' : '#161920',
+                    border: isSelected ? '1px solid #38bdf8' : '1px solid #1f242d',
                     borderRadius: '8px',
                     padding: '8px 10px',
                     display: 'flex',
@@ -773,10 +773,10 @@ export default function SelectorTipoLinea({
                     boxShadow: isSelected ? '0 0 10px rgba(0, 255, 255, 0.2)' : 'none'
                   }}
                   onMouseEnter={(e) => {
-                    if (!isSelected) e.currentTarget.style.backgroundColor = '#334155';
+                    if (!isSelected) e.currentTarget.style.backgroundColor = '#1f242d';
                   }}
                   onMouseLeave={(e) => {
-                    if (!isSelected) e.currentTarget.style.backgroundColor = '#1e293b';
+                    if (!isSelected) e.currentTarget.style.backgroundColor = '#161920';
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden' }}>
@@ -793,7 +793,7 @@ export default function SelectorTipoLinea({
                     <span style={{
                       fontSize: '0.78rem',
                       fontWeight: 'bold',
-                      color: isSelected ? '#00ffff' : '#f8fafc',
+                      color: isSelected ? '#38bdf8' : '#f8fafc',
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis'
@@ -850,7 +850,7 @@ export default function SelectorTipoLinea({
             })
           ) : (
             <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '30px 10px', color: '#64748b', fontSize: '0.85rem' }}>
-              No se encontraron líneas con "{busqueda}". Puedes crearla abajo 👇
+              No se encontraron líneas con "{busqueda}". Puedes crearla abajo 
             </div>
           )}
         </div>
@@ -858,7 +858,7 @@ export default function SelectorTipoLinea({
         {/* Pie: Crear Nueva Red Personalizada */}
         <div style={{
           padding: '14px 20px',
-          borderTop: '1px solid #1e293b',
+          borderTop: '1px solid #161920',
           backgroundColor: '#090d16'
         }}>
           <form onSubmit={guardarNuevaRed} style={{ display: 'flex', gap: '8px' }}>
@@ -870,8 +870,8 @@ export default function SelectorTipoLinea({
               onChange={(e) => setNuevaRedInput(e.target.value)}
               style={{
                 flex: 1,
-                background: '#1e293b',
-                color: '#00ffff',
+                background: '#161920',
+                color: '#38bdf8',
                 border: '1px solid #475569',
                 borderRadius: '8px',
                 padding: '8px 12px',
@@ -884,7 +884,7 @@ export default function SelectorTipoLinea({
               type="submit"
               disabled={!nuevaRedInput.trim()}
               style={{
-                background: nuevaRedInput.trim() ? '#0284c7' : '#334155',
+                background: nuevaRedInput.trim() ? '#0284c7' : '#1f242d',
                 color: 'white',
                 border: 'none',
                 borderRadius: '8px',
@@ -915,9 +915,9 @@ export default function SelectorTipoLinea({
         type="button"
         onClick={() => setIsOpen(true)}
         style={{
-          background: '#1f2937',
+          background: '#161920',
           color: 'white',
-          border: '1px solid #374151',
+          border: '1px solid #1f242d',
           padding: '6px 12px',
           borderRadius: '6px',
           cursor: 'pointer',

@@ -451,10 +451,10 @@ export default function MCMeterOsciloscopio({
         const tramo = data.slice(i1, i2 + 1);
         const avgI = tramo.reduce((acc, pt) => acc + pt[2], 0) / tramo.length;
         const maxI = Math.max(...tramo.map((pt) => pt[2]));
-        return `📏 Δt: ${dtMs.toFixed(1)} ms | I_prom: ${(avgI * 1000).toFixed(1)} mA | I_pico: ${maxI.toFixed(3)} A`;
+        return ` Δt: ${dtMs.toFixed(1)} ms | I_prom: ${(avgI * 1000).toFixed(1)} mA | I_pico: ${maxI.toFixed(3)} A`;
       }
     }
-    return '📏 Delta (A-B): Clic Izq = Marca A | Clic Der = Marca B';
+    return ' Delta (A-B): Clic Izq = Marca A | Clic Der = Marca B';
   };
 
   // Bucle Principal de Renderizado Canvas (60 FPS)
@@ -478,7 +478,7 @@ export default function MCMeterOsciloscopio({
       const plotW = w - padL - padR;
       const plotH = h - padT - padB;
 
-      ctx.strokeStyle = '#1e293b';
+      ctx.strokeStyle = '#161920';
       ctx.lineWidth = 1;
       ctx.strokeRect(padL, padT, plotW, plotH);
 
@@ -554,7 +554,7 @@ export default function MCMeterOsciloscopio({
         const vH = Math.max(10, vBot - vTop);
         const iH = Math.max(10, iBot - iTop);
 
-        ctx.strokeStyle = '#334155';
+        ctx.strokeStyle = '#1f242d';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(padL, midY);
@@ -631,7 +631,7 @@ export default function MCMeterOsciloscopio({
         ctx.restore();
 
         // Insignia Golden en la esquina superior
-        ctx.fillStyle = '#00ffff';
+        ctx.fillStyle = '#38bdf8';
         ctx.font = 'bold 10px Consolas, monospace';
         ctx.textAlign = 'left';
         ctx.fillText(`★ GOLDEN REFERENCIA: ${curvaGoldenSeleccionada.titulo} (Fondo Cian Opaco)`, padL + 12, padT + 18);
@@ -641,7 +641,7 @@ export default function MCMeterOsciloscopio({
         ctx.fillStyle = '#64748b';
         ctx.font = 'bold 12px Consolas, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(perfilMedicion === 'power' ? '⚡ Esperando pulso de arranque (>15mA)...' : 'Esperando lecturas en vivo...', w / 2, h / 2);
+        ctx.fillText(perfilMedicion === 'power' ? ' Esperando pulso de arranque (>15mA)...' : 'Esperando lecturas en vivo...', w / 2, h / 2);
       } else {
         const tIni = ventana[0][0];
         const tFin = ventana[n - 1][0];
@@ -742,7 +742,7 @@ export default function MCMeterOsciloscopio({
           const rw = Math.abs(box.currX - box.startX);
           const rh = Math.abs(box.currY - box.startY);
           if (rw > 6 && rh > 6) {
-            ctx.strokeStyle = '#00e5ff';
+            ctx.strokeStyle = '#38bdf8';
             ctx.lineWidth = 1.8;
             ctx.setLineDash([5, 3]);
             ctx.strokeRect(rx, ry, rw, rh);
@@ -807,7 +807,7 @@ export default function MCMeterOsciloscopio({
             let ty = Math.max(padT + 6, Math.min(h - padB - boxH - 6, (hover.y || h / 2) - boxH / 2));
 
             ctx.fillStyle = 'rgba(11, 19, 36, 0.95)';
-            ctx.strokeStyle = '#00e5ff';
+            ctx.strokeStyle = '#38bdf8';
             ctx.lineWidth = 1.2;
             ctx.fillRect(tx, ty, boxW, boxH);
             ctx.strokeRect(tx, ty, boxW, boxH);
@@ -815,28 +815,28 @@ export default function MCMeterOsciloscopio({
             ctx.textAlign = 'left';
             ctx.font = 'bold 8px Consolas, monospace';
             ctx.fillStyle = '#cbd5e1';
-            ctx.fillText(`⏱ t = -${tBackCursor.toFixed(3)}s (${tS.toFixed(2)}s)`, tx + 8, ty + 14);
+            ctx.fillText(` t = -${tBackCursor.toFixed(3)}s (${tS.toFixed(2)}s)`, tx + 8, ty + 14);
 
             ctx.font = 'bold 9px Consolas, monospace';
             if (showVbus) {
               ctx.fillStyle = '#ff4444';
-              ctx.fillText(`🔴 ${labelVoltaje}: ${fmtVbus(vS)}`, tx + 8, ty + 30);
+              ctx.fillText(` ${labelVoltaje}: ${fmtVbus(vS)}`, tx + 8, ty + 30);
             }
 
             ctx.fillStyle = '#facc15';
             const yPosIbus = showVbus ? ty + 46 : ty + 30;
-            ctx.fillText(`🟡 EN VIVO (${labelCorriente}): ${fmtIbus(iS)} (${(iS * 1000).toFixed(0)}mA)`, tx + 8, yPosIbus);
+            ctx.fillText(` EN VIVO (${labelCorriente}): ${fmtIbus(iS)} (${(iS * 1000).toFixed(0)}mA)`, tx + 8, yPosIbus);
 
             if (valGoldenAtX !== null) {
               const diffA = iS - valGoldenAtX;
-              ctx.fillStyle = '#00e5ff';
+              ctx.fillStyle = '#38bdf8';
               ctx.fillText(`★ GOLDEN (${labelCorriente}) : ${valGoldenAtX.toFixed(3)}A (${(valGoldenAtX * 1000).toFixed(0)}mA)`, tx + 8, yPosIbus + 16);
               ctx.fillStyle = Math.abs(diffA) > 0.1 ? '#ef4444' : '#10b981';
               ctx.fillText(`Δ DIFERENCIA : ${diffA >= 0 ? '+' : ''}${(diffA * 1000).toFixed(0)} mA`, tx + 8, yPosIbus + 32);
             } else if (showVbus) {
               ctx.font = 'bold 8px Consolas, monospace';
               ctx.fillStyle = '#38bdf8';
-              ctx.fillText(`🔵 PWR: ${fmtWatts(pwrS)} | D+:${dpS.toFixed(2)}V CC:${Math.max(cc1S, cc2S).toFixed(2)}V`, tx + 8, ty + 64);
+              ctx.fillText(` PWR: ${fmtWatts(pwrS)} | D+:${dpS.toFixed(2)}V CC:${Math.max(cc1S, cc2S).toFixed(2)}V`, tx + 8, ty + 64);
             }
           }
         }
@@ -1049,9 +1049,9 @@ export default function MCMeterOsciloscopio({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          backgroundColor: '#0f172a',
+          backgroundColor: '#090a0c',
           padding: '8px 16px',
-          borderBottom: '1px solid #1e293b',
+          borderBottom: '1px solid #161920',
           flexWrap: 'wrap',
           gap: '10px'
         }}
@@ -1064,9 +1064,9 @@ export default function MCMeterOsciloscopio({
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              backgroundColor: '#1e293b',
-              color: '#00e5ff',
-              border: '1px solid #00e5ff',
+              backgroundColor: '#161920',
+              color: '#38bdf8',
+              border: '1px solid #38bdf8',
               borderRadius: '6px',
               padding: '6px 12px',
               fontWeight: 800,
@@ -1078,7 +1078,7 @@ export default function MCMeterOsciloscopio({
           </button>
 
           {/* SELECTOR DE PERFIL DE ANÁLISIS */}
-          <div style={{ display: 'flex', backgroundColor: '#070b12', padding: '3px', borderRadius: '8px', border: '1px solid #1e293b' }}>
+          <div style={{ display: 'flex', backgroundColor: '#070b12', padding: '3px', borderRadius: '8px', border: '1px solid #161920' }}>
             <button
               onClick={() => setPerfilMedicion('power')}
               style={{
@@ -1095,7 +1095,7 @@ export default function MCMeterOsciloscopio({
                 gap: '4px'
               }}
             >
-              🚀 Power (1s / Arranque)
+               Power (1s / Arranque)
             </button>
             <button
               onClick={() => setPerfilMedicion('carga')}
@@ -1113,7 +1113,7 @@ export default function MCMeterOsciloscopio({
                 gap: '4px'
               }}
             >
-              ⚡ Carga USB-C
+               Carga USB-C
             </button>
             <button
               onClick={() => setPerfilMedicion('buck')}
@@ -1131,7 +1131,7 @@ export default function MCMeterOsciloscopio({
                 gap: '4px'
               }}
             >
-              💡 Buck / Backlight
+               Buck / Backlight
             </button>
           </div>
 
@@ -1152,7 +1152,7 @@ export default function MCMeterOsciloscopio({
               onClick={mcMeter.resetPeak}
               title="Resetear pico de corriente (RST)"
               style={{
-                backgroundColor: '#1e293b',
+                backgroundColor: '#161920',
                 color: '#cbd5e1',
                 border: 'none',
                 borderRadius: '3px',
@@ -1193,7 +1193,7 @@ export default function MCMeterOsciloscopio({
                 border: '1px solid #ef4444'
               }}
             >
-              🔴 {tiempoRestanteVideo !== null ? `REC: ${tiempoRestanteVideo.toFixed(1)}s` : `REC LIBRE: ${tiempoTranscurridoVideo.toFixed(1)}s`}
+               {tiempoRestanteVideo !== null ? `REC: ${tiempoRestanteVideo.toFixed(1)}s` : `REC LIBRE: ${tiempoTranscurridoVideo.toFixed(1)}s`}
             </span>
           )}
 
@@ -1214,7 +1214,7 @@ export default function MCMeterOsciloscopio({
                 fontSize: '0.8rem'
               }}
             >
-              <BookmarkPlus size={14} /> 💾 Guardar Curva Golden
+              <BookmarkPlus size={14} /> Guardar Curva Golden
             </button>
           )}
 
@@ -1243,9 +1243,9 @@ export default function MCMeterOsciloscopio({
               display: 'flex',
               alignItems: 'center',
               gap: '3px',
-              backgroundColor: '#1e293b',
+              backgroundColor: '#161920',
               color: '#fca5a5',
-              border: '1px solid #334155',
+              border: '1px solid #1f242d',
               borderRadius: '6px',
               padding: '6px 9px',
               fontWeight: 800,
@@ -1262,9 +1262,9 @@ export default function MCMeterOsciloscopio({
               display: 'flex',
               alignItems: 'center',
               gap: '3px',
-              backgroundColor: grabandoVideo ? '#ef4444' : '#1e293b',
+              backgroundColor: grabandoVideo ? '#ef4444' : '#161920',
               color: grabandoVideo ? '#ffffff' : '#fca5a5',
-              border: '1px solid #334155',
+              border: '1px solid #1f242d',
               borderRadius: '6px',
               padding: '6px 9px',
               fontWeight: 800,
@@ -1272,7 +1272,7 @@ export default function MCMeterOsciloscopio({
               fontSize: '0.78rem'
             }}
           >
-            <Video size={13} /> {grabandoVideo ? '⏹ Parar' : '🎥 Libre'}
+            <Video size={13} /> {grabandoVideo ? '⏹ Parar' : ' Libre'}
           </button>
 
           <button
@@ -1281,9 +1281,9 @@ export default function MCMeterOsciloscopio({
               display: 'flex',
               alignItems: 'center',
               gap: '3px',
-              backgroundColor: '#1e293b',
+              backgroundColor: '#161920',
               color: '#10b981',
-              border: '1px solid #334155',
+              border: '1px solid #1f242d',
               borderRadius: '6px',
               padding: '6px 9px',
               fontWeight: 800,
@@ -1313,8 +1313,8 @@ export default function MCMeterOsciloscopio({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           {isPower && (
             <>
-              <Layers size={14} color="#00ffff" />
-              <span style={{ color: '#00ffff', fontWeight: 800, fontSize: '0.8rem' }}>
+              <Layers size={14} color="#38bdf8" />
+              <span style={{ color: '#38bdf8', fontWeight: 800, fontSize: '0.8rem' }}>
                 COMPARADOR GOLDEN:
               </span>
               <select
@@ -1324,9 +1324,9 @@ export default function MCMeterOsciloscopio({
                   setCurvaGoldenSeleccionada(encontrada || null);
                 }}
                 style={{
-                  backgroundColor: '#1e293b',
+                  backgroundColor: '#161920',
                   color: '#ffffff',
-                  border: '1px solid #00e5ff',
+                  border: '1px solid #38bdf8',
                   borderRadius: '6px',
                   padding: '3px 8px',
                   fontSize: '0.75rem',
@@ -1365,7 +1365,7 @@ export default function MCMeterOsciloscopio({
           {isCarga && (
             <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
               <span style={{ color: '#38bdf8', fontSize: '0.8rem', fontWeight: 800 }}>
-                ⚡ PROTOCOLO USB-C:
+                 PROTOCOLO USB-C:
               </span>
               <span style={{ color: '#10b981', fontSize: '0.8rem', fontWeight: 'bold' }}>D+: {fmtPin(dp)}</span>
               <span style={{ color: '#eab308', fontSize: '0.8rem', fontWeight: 'bold' }}>D-: {fmtPin(dm)}</span>
@@ -1381,7 +1381,7 @@ export default function MCMeterOsciloscopio({
           {isBuck && (
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
               <span style={{ color: '#c084fc', fontSize: '0.8rem', fontWeight: 800 }}>
-                💡 DIAGNÓSTICO BUCK / BACKLIGHT:
+                 DIAGNÓSTICO BUCK / BACKLIGHT:
               </span>
               <span style={{ color: '#cbd5e1', fontSize: '0.75rem' }}>
                 Supervisión de tensión inyectada y consumo reactivo en bobinas
@@ -1396,9 +1396,9 @@ export default function MCMeterOsciloscopio({
             onClick={() => setMostrarTooltipCursor(!mostrarTooltipCursor)}
             title="Activar / Desactivar recuadro flotante con datos al pasar el ratón (Atajo rápido: Tecla H)"
             style={{
-              backgroundColor: mostrarTooltipCursor ? 'rgba(56, 189, 248, 0.15)' : '#1e293b',
+              backgroundColor: mostrarTooltipCursor ? 'rgba(56, 189, 248, 0.15)' : '#161920',
               color: mostrarTooltipCursor ? '#38bdf8' : '#64748b',
-              border: '1px solid ' + (mostrarTooltipCursor ? '#38bdf8' : '#334155'),
+              border: '1px solid ' + (mostrarTooltipCursor ? '#38bdf8' : '#1f242d'),
               borderRadius: '4px',
               padding: '3px 8px',
               fontSize: '0.75rem',
@@ -1410,7 +1410,7 @@ export default function MCMeterOsciloscopio({
             }}
           >
             <Crosshair size={12} />
-            {mostrarTooltipCursor ? '🎯 HUD Cursor: ON [H]' : '🎯 HUD Cursor: OFF [H]'}
+            {mostrarTooltipCursor ? ' HUD Cursor: ON [H]' : ' HUD Cursor: OFF [H]'}
           </button>
 
           <span style={{ color: '#c084fc', fontWeight: 800, fontSize: '0.82rem' }}>
@@ -1446,9 +1446,9 @@ export default function MCMeterOsciloscopio({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          backgroundColor: '#0f172a',
+          backgroundColor: '#090a0c',
           padding: '8px 16px',
-          borderTop: '1px solid #1e293b',
+          borderTop: '1px solid #161920',
           flexWrap: 'wrap',
           gap: '8px'
         }}
@@ -1482,9 +1482,9 @@ export default function MCMeterOsciloscopio({
               display: 'flex',
               alignItems: 'center',
               gap: '4px',
-              backgroundColor: autoTriggerArmed ? '#eab308' : '#1e293b',
+              backgroundColor: autoTriggerArmed ? '#eab308' : '#161920',
               color: autoTriggerArmed ? '#000000' : '#94a3b8',
-              border: '1px solid #334155',
+              border: '1px solid #1f242d',
               borderRadius: '6px',
               padding: '6px 10px',
               fontWeight: 800,
@@ -1494,8 +1494,8 @@ export default function MCMeterOsciloscopio({
           >
             <Zap size={14} />
             {autoTriggerArmed
-              ? (isPower ? '⚡ ESPERANDO BOTÓN POWER (>15mA)...' : '⚡ ESPERANDO PULSO (>15mA)...')
-              : (isPower ? '⚡ Auto-Trigger Power (>15mA)' : '⚡ Auto-Trigger (>15mA)')}
+              ? (isPower ? ' ESPERANDO BOTÓN POWER (>15mA)...' : ' ESPERANDO PULSO (>15mA)...')
+              : (isPower ? ' Auto-Trigger Power (>15mA)' : ' Auto-Trigger (>15mA)')}
           </button>
 
           {/* Split View (2 Carriles Separados V / I) */}
@@ -1506,9 +1506,9 @@ export default function MCMeterOsciloscopio({
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
-              backgroundColor: splitTracks ? '#7c3aed' : '#1e293b',
+              backgroundColor: splitTracks ? '#7c3aed' : '#161920',
               color: '#ffffff',
-              border: '1px solid #334155',
+              border: '1px solid #1f242d',
               borderRadius: '6px',
               padding: '6px 10px',
               fontWeight: 800,
@@ -1528,9 +1528,9 @@ export default function MCMeterOsciloscopio({
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
-              backgroundColor: mostrarTooltipCursor ? '#1e3a8a' : '#1e293b',
+              backgroundColor: mostrarTooltipCursor ? '#1e3a8a' : '#161920',
               color: mostrarTooltipCursor ? '#38bdf8' : '#94a3b8',
-              border: '1px solid ' + (mostrarTooltipCursor ? '#38bdf8' : '#334155'),
+              border: '1px solid ' + (mostrarTooltipCursor ? '#38bdf8' : '#1f242d'),
               borderRadius: '6px',
               padding: '6px 10px',
               fontWeight: 800,
@@ -1539,16 +1539,16 @@ export default function MCMeterOsciloscopio({
             }}
           >
             <Crosshair size={14} />
-            {mostrarTooltipCursor ? '🎯 HUD Cursor: ON' : '🎯 HUD Cursor: OFF'}
+            {mostrarTooltipCursor ? ' HUD Cursor: ON' : ' HUD Cursor: OFF'}
           </button>
 
-          {/* Modo Avanzado 🔬 */}
+          {/* Modo Avanzado  */}
           <button
             onClick={() => setModoAvanzado(!modoAvanzado)}
             style={{
-              backgroundColor: modoAvanzado ? '#1e3a8a' : '#1e293b',
-              color: modoAvanzado ? '#00e5ff' : '#94a3b8',
-              border: '1px solid #334155',
+              backgroundColor: modoAvanzado ? '#1e3a8a' : '#161920',
+              color: modoAvanzado ? '#38bdf8' : '#94a3b8',
+              border: '1px solid #1f242d',
               borderRadius: '6px',
               padding: '6px 10px',
               fontWeight: 800,
@@ -1556,7 +1556,7 @@ export default function MCMeterOsciloscopio({
               fontSize: '0.8rem'
             }}
           >
-            🔬 {modoAvanzado ? '6 Dígitos' : '3 Dígitos'}
+             {modoAvanzado ? '6 Dígitos' : '3 Dígitos'}
           </button>
 
           {/* Zoom Controles */}
@@ -1564,9 +1564,9 @@ export default function MCMeterOsciloscopio({
             onClick={() => ajustarZoom(0.65)}
             title="Aumentar Zoom Horizontal"
             style={{
-              backgroundColor: '#1e293b',
+              backgroundColor: '#161920',
               color: '#38bdf8',
-              border: '1px solid #334155',
+              border: '1px solid #1f242d',
               borderRadius: '6px',
               padding: '6px 10px',
               fontWeight: 800,
@@ -1580,9 +1580,9 @@ export default function MCMeterOsciloscopio({
             onClick={() => ajustarZoom(1.5)}
             title="Disminuir Zoom Horizontal"
             style={{
-              backgroundColor: '#1e293b',
+              backgroundColor: '#161920',
               color: '#38bdf8',
-              border: '1px solid #334155',
+              border: '1px solid #1f242d',
               borderRadius: '6px',
               padding: '6px 10px',
               fontWeight: 800,
@@ -1605,15 +1605,15 @@ export default function MCMeterOsciloscopio({
               fontSize: '0.8rem'
             }}
           >
-            🔄 Reset Zoom
+             Reset Zoom
           </button>
 
           <button
             onClick={limpiarHistorial}
             style={{
-              backgroundColor: '#1e293b',
+              backgroundColor: '#161920',
               color: '#cbd5e1',
-              border: '1px solid #334155',
+              border: '1px solid #1f242d',
               borderRadius: '6px',
               padding: '6px 10px',
               fontWeight: 800,
@@ -1621,7 +1621,7 @@ export default function MCMeterOsciloscopio({
               fontSize: '0.8rem'
             }}
           >
-            🧹 Limpiar
+             Limpiar
           </button>
         </div>
 
@@ -1666,7 +1666,7 @@ export default function MCMeterOsciloscopio({
         }}
       >
         <span style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
-          ⏪ LÍNEA DE TIEMPO ({snapTotal.toLocaleString()} PTS):
+           LÍNEA DE TIEMPO ({snapTotal.toLocaleString()} PTS):
         </span>
         <input
           type="range"
@@ -1680,10 +1680,10 @@ export default function MCMeterOsciloscopio({
           style={{
             flex: 1,
             cursor: 'pointer',
-            accentColor: '#00e5ff'
+            accentColor: '#38bdf8'
           }}
         />
-        <span style={{ color: '#00e5ff', fontSize: '0.75rem', fontWeight: 800, minWidth: '70px', textAlign: 'right' }}>
+        <span style={{ color: '#38bdf8', fontSize: '0.75rem', fontWeight: 800, minWidth: '70px', textAlign: 'right' }}>
           {viewEndIdx || snapTotal} / {snapTotal}
         </span>
       </div>
@@ -1706,17 +1706,17 @@ export default function MCMeterOsciloscopio({
         >
           <div
             style={{
-              backgroundColor: '#0f172a',
-              border: '2px solid #00e5ff',
+              backgroundColor: '#090a0c',
+              border: '2px solid #38bdf8',
               borderRadius: '14px',
               padding: '24px',
               width: '90%',
               maxWidth: '460px',
-              boxShadow: '0 0 30px rgba(0, 229, 255, 0.3)'
+              boxShadow: 'none'
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ color: '#00e5ff', margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>
+              <h3 style={{ color: '#38bdf8', margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>
                 ★ Guardar Curva Golden de Referencia
               </h3>
               <button
@@ -1745,8 +1745,8 @@ export default function MCMeterOsciloscopio({
                 style={{
                   width: '100%',
                   padding: '8px 12px',
-                  backgroundColor: '#1e293b',
-                  border: '1px solid #334155',
+                  backgroundColor: '#161920',
+                  border: '1px solid #1f242d',
                   borderRadius: '6px',
                   color: '#ffffff',
                   fontSize: '0.85rem',
@@ -1767,8 +1767,8 @@ export default function MCMeterOsciloscopio({
                 style={{
                   width: '100%',
                   padding: '8px 12px',
-                  backgroundColor: '#1e293b',
-                  border: '1px solid #334155',
+                  backgroundColor: '#161920',
+                  border: '1px solid #1f242d',
                   borderRadius: '6px',
                   color: '#ffffff',
                   fontSize: '0.82rem',
@@ -1782,7 +1782,7 @@ export default function MCMeterOsciloscopio({
               <button
                 onClick={() => setModalGuardarGolden(false)}
                 style={{
-                  backgroundColor: '#1e293b',
+                  backgroundColor: '#161920',
                   color: '#94a3b8',
                   border: 'none',
                   borderRadius: '6px',
@@ -1797,7 +1797,7 @@ export default function MCMeterOsciloscopio({
               <button
                 onClick={handleGuardarCurvaGolden}
                 style={{
-                  backgroundColor: '#00e5ff',
+                  backgroundColor: '#38bdf8',
                   color: '#000000',
                   border: 'none',
                   borderRadius: '6px',

@@ -302,7 +302,7 @@ export default function FPCBateria({
     const colorBase = pin.colorCustom || '#d4af37';
 
     if (modo === 'crear') {
-      if (String(pinActivo) === String(pin.id)) return '#00ffff';
+      if (String(pinActivo) === String(pin.id)) return '#38bdf8';
       if (pin.tipo === 'GND') return '#4b5563';
       if (pin.tipo === 'NC') return '#1e3a8a';
       if (pin.tipo === 'VCC' || pin.tipo === 'VBAT' || pin.tipo === 'PP_BATT') return '#ef4444';
@@ -413,7 +413,7 @@ export default function FPCBateria({
             d={pathD}
             fill={isAct ? 'none' : pinColor}
             fillOpacity={isAct ? 0 : 0.88}
-            stroke={isAct ? '#00ffff' : '#d4af37'}
+            stroke={isAct ? '#38bdf8' : '#d4af37'}
             strokeWidth={isAct ? 4 : 2}
             filter={isAct ? 'url(#glowBateria)' : 'none'}
             style={{ transition: 'all 0.2s' }}
@@ -427,7 +427,7 @@ export default function FPCBateria({
           )}
 
           {/* Etiqueta superior del Pin */}
-          <text x={lugCenterX} y="28" fill={isAct ? '#00ffff' : '#9ca3af'} fontSize="9.5" fontWeight="bold" textAnchor="middle">
+          <text x={lugCenterX} y="28" fill={isAct ? '#38bdf8' : '#9ca3af'} fontSize="9.5" fontWeight="bold" textAnchor="middle">
             PIN {pin.id}
           </text>
 
@@ -514,7 +514,7 @@ export default function FPCBateria({
                   <rect
                     x={x} y={y} width={pinW} height={h} rx={esDelgado ? 4 : 6}
                     fill={isAct ? 'none' : pinColor} fillOpacity={isAct ? 0 : 0.88}
-                    stroke={isAct ? '#00ffff' : '#b2922e'} strokeWidth={isAct ? 4 : 2}
+                    stroke={isAct ? '#38bdf8' : '#b2922e'} strokeWidth={isAct ? 4 : 2}
                     filter={isAct ? 'url(#glowBateria)' : 'none'} style={{ transition: 'all 0.2s' }}
                   />
                   {isAct && <rect x={x} y={y} width={pinW} height={h} rx={esDelgado ? 4 : 6} fill={pinColor} fillOpacity={0.92} />}
@@ -578,7 +578,7 @@ export default function FPCBateria({
                     rx={esDelgado ? 3 : 5}
                     fill={isAct ? 'none' : pinColor}
                     fillOpacity={isAct ? 0 : 0.88}
-                    stroke={isAct ? '#00ffff' : '#b2922e'}
+                    stroke={isAct ? '#38bdf8' : '#b2922e'}
                     strokeWidth={isAct ? 3.5 : 1.8}
                     filter={isAct ? 'url(#glowBateria)' : 'none'}
                     style={{ transition: 'all 0.2s' }}
@@ -611,7 +611,7 @@ export default function FPCBateria({
                   <text
                     x={colCenterX}
                     y={numY}
-                    fill={isAct ? '#00ffff' : '#9ca3af'}
+                    fill={isAct ? '#38bdf8' : '#9ca3af'}
                     fontSize="8.5"
                     fontWeight="bold"
                     textAnchor="middle"
@@ -754,7 +754,7 @@ export default function FPCBateria({
               rx={esDelgado ? 3 : 5}
               fill={isAct ? 'none' : pinColor}
               fillOpacity={isAct ? 0 : 0.88}
-              stroke={isAct ? '#00ffff' : '#b2922e'}
+              stroke={isAct ? '#38bdf8' : '#b2922e'}
               strokeWidth={isAct ? 4 : 2}
               filter={isAct ? 'url(#glowDobleFila)' : 'none'}
               style={{ transition: 'all 0.2s' }}
@@ -907,7 +907,7 @@ export default function FPCBateria({
                 rx="8"
                 fill={isAct ? 'none' : pinColor}
                 fillOpacity={isAct ? 0 : 0.88}
-                stroke={isAct ? '#00ffff' : '#b2922e'}
+                stroke={isAct ? '#38bdf8' : '#b2922e'}
                 strokeWidth={isAct ? 4 : 2}
                 filter={isAct ? 'url(#glowFilaSimple)' : 'none'}
                 style={{ transition: 'all 0.2s' }}
@@ -1141,7 +1141,7 @@ export default function FPCBateria({
         padding: '10px 14px',
         borderRadius: '10px',
         marginBottom: '12px',
-        border: '1px solid #1f2937',
+        border: '1px solid #161920',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -1153,7 +1153,7 @@ export default function FPCBateria({
           <span style={{ color: '#9ca3af', fontSize: '0.74rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Layers size={13} color="#f59e0b" /> Estilo:
           </span>
-          <div style={{ display: 'flex', gap: '4px', backgroundColor: '#111827', padding: '3px', borderRadius: '6px' }}>
+          <div style={{ display: 'flex', gap: '4px', backgroundColor: '#111317', padding: '3px', borderRadius: '6px' }}>
             <button
               onClick={() => manejarCambiarEstilo('hibrido')}
               style={{
@@ -1168,7 +1168,7 @@ export default function FPCBateria({
               }}
               title="Brackets laterales de potencia + pines centrales delgados"
             >
-              🔲 Híbrido Lugs
+               Híbrido Lugs
             </button>
             <button
               onClick={() => manejarCambiarEstilo('doble_fila')}
@@ -1184,7 +1184,7 @@ export default function FPCBateria({
               }}
               title="Doble fila Mezzanine estándar"
             >
-              📶 Doble Fila B2B
+               Doble Fila B2B
             </button>
             <button
               onClick={() => manejarCambiarEstilo('fila_simple')}
@@ -1200,7 +1200,7 @@ export default function FPCBateria({
               }}
               title="Láminas / Espadines lineales directos"
             >
-              ➖ Fila Simple
+               Fila Simple
             </button>
           </div>
         </div>
@@ -1215,8 +1215,8 @@ export default function FPCBateria({
               style={{
                 padding: '4px 8px',
                 borderRadius: '6px',
-                border: '1px solid #374151',
-                background: '#1f2937',
+                border: '1px solid #1f242d',
+                background: '#161920',
                 color: '#e5e7eb',
                 fontWeight: 'bold',
                 cursor: 'pointer',
@@ -1227,7 +1227,7 @@ export default function FPCBateria({
               }}
               title="Intercambia los datos de los 2 lugs laterales (Pin 1 ↔ Pin 2)"
             >
-              <ArrowLeftRight size={12} color="#00ffff" />
+              <ArrowLeftRight size={12} color="#38bdf8" />
               Invertir Lugs (1 ↔ 2)
             </button>
           )}
@@ -1237,8 +1237,8 @@ export default function FPCBateria({
             style={{
               padding: '4px 8px',
               borderRadius: '6px',
-              border: espejoH ? '1px solid #38bdf8' : '1px solid #374151',
-              background: espejoH ? 'rgba(56, 189, 248, 0.2)' : '#1f2937',
+              border: espejoH ? '1px solid #38bdf8' : '1px solid #1f242d',
+              background: espejoH ? 'rgba(56, 189, 248, 0.2)' : '#161920',
               color: espejoH ? '#38bdf8' : '#9ca3af',
               fontWeight: 'bold',
               cursor: 'pointer',
@@ -1258,8 +1258,8 @@ export default function FPCBateria({
             style={{
               padding: '4px 8px',
               borderRadius: '6px',
-              border: espejoV ? '1px solid #c084fc' : '1px solid #374151',
-              background: espejoV ? 'rgba(168, 85, 247, 0.2)' : '#1f2937',
+              border: espejoV ? '1px solid #c084fc' : '1px solid #1f242d',
+              background: espejoV ? 'rgba(168, 85, 247, 0.2)' : '#161920',
               color: espejoV ? '#c084fc' : '#9ca3af',
               fontWeight: 'bold',
               cursor: 'pointer',
@@ -1280,7 +1280,7 @@ export default function FPCBateria({
           <span style={{ color: '#9ca3af', fontSize: '0.74rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Eye size={13} color="#10b981" /> Ver:
           </span>
-          <div style={{ display: 'flex', gap: '2px', backgroundColor: '#111827', padding: '2px', borderRadius: '6px' }}>
+          <div style={{ display: 'flex', gap: '2px', backgroundColor: '#111317', padding: '2px', borderRadius: '6px' }}>
             <button
               onClick={() => setModoVista('nombres')}
               style={{
@@ -1336,22 +1336,22 @@ export default function FPCBateria({
         {modo === 'crear' && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
             <span style={{ color: '#9ca3af', fontSize: '0.74rem', fontWeight: 'bold' }}>Pines:</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#111827', padding: '3px 6px', borderRadius: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#111317', padding: '3px 6px', borderRadius: '6px' }}>
               <button
                 onClick={() => manejarCambioPines(pines.length - (estiloActivo === 'doble_fila' ? 2 : 1))}
                 disabled={pines.length <= 2}
-                style={{ background: '#1f2937', color: 'white', border: 'none', borderRadius: '4px', width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: pines.length <= 2 ? 'not-allowed' : 'pointer' }}
+                style={{ background: '#161920', color: 'white', border: 'none', borderRadius: '4px', width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: pines.length <= 2 ? 'not-allowed' : 'pointer' }}
                 title="Quitar pin"
               >
                 <Minus size={12} />
               </button>
-              <span style={{ color: '#00ffff', fontWeight: 'bold', fontSize: '0.85rem', minWidth: '24px', textAlign: 'center' }}>
+              <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '0.85rem', minWidth: '24px', textAlign: 'center' }}>
                 {pines.length}
               </span>
               <button
                 onClick={() => manejarCambioPines(pines.length + (estiloActivo === 'doble_fila' ? 2 : 1))}
                 disabled={pines.length >= 24}
-                style={{ background: '#1f2937', color: 'white', border: 'none', borderRadius: '4px', width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: pines.length >= 24 ? 'not-allowed' : 'pointer' }}
+                style={{ background: '#161920', color: 'white', border: 'none', borderRadius: '4px', width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: pines.length >= 24 ? 'not-allowed' : 'pointer' }}
                 title="Añadir pin"
               >
                 <Plus size={12} />
@@ -1368,8 +1368,8 @@ export default function FPCBateria({
                     padding: '2px 6px',
                     fontSize: '0.68rem',
                     borderRadius: '4px',
-                    border: '1px solid #374151',
-                    background: pines.length === n ? '#f59e0b' : '#111827',
+                    border: '1px solid #1f242d',
+                    background: pines.length === n ? '#f59e0b' : '#111317',
                     color: pines.length === n ? 'black' : '#9ca3af',
                     fontWeight: pines.length === n ? 'bold' : 'normal',
                     cursor: 'pointer'
@@ -1400,7 +1400,7 @@ export default function FPCBateria({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
           <div style={{ flex: '1 1 auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ color: '#00ffff', fontWeight: 'bold', fontSize: '1.15rem' }}>
+              <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '1.15rem' }}>
                 PIN {pinActivo}
               </span>
               <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>
@@ -1410,12 +1410,12 @@ export default function FPCBateria({
                 fontSize: '0.68rem',
                 padding: '2px 6px',
                 borderRadius: '4px',
-                backgroundColor: '#111827',
+                backgroundColor: '#111317',
                 color: (activePinInfo.grosor || (Number(pinActivo) <= 2 ? 'grueso' : 'delgado')) === 'delgado' ? '#38bdf8' : '#f59e0b',
-                border: '1px solid #374151',
+                border: '1px solid #1f242d',
                 fontWeight: 'bold'
               }}>
-                {(activePinInfo.grosor || (Number(pinActivo) <= 2 ? 'grueso' : 'delgado')) === 'delgado' ? '📏 Delgado' : '🧱 Grueso'}
+                {(activePinInfo.grosor || (Number(pinActivo) <= 2 ? 'grueso' : 'delgado')) === 'delgado' ? ' Delgado' : ' Grueso'}
               </span>
             </div>
 
@@ -1480,7 +1480,7 @@ export default function FPCBateria({
                     }}
                     title="Pin delgado (Espadín de señal)"
                   >
-                    📏 Delgado
+                     Delgado
                   </button>
                   <button
                     type="button"
@@ -1497,7 +1497,7 @@ export default function FPCBateria({
                     }}
                     title="Pin grueso (Pad ancho de potencia)"
                   >
-                    🧱 Grueso
+                     Grueso
                   </button>
                 </div>
 
@@ -1507,7 +1507,7 @@ export default function FPCBateria({
                   onClick={() => {
                     setPines(prev => prev.map(p => String(p.id) === String(pinActivo) ? { ...p, tipo: 'GND', nombre: 'GND', colorCustom: '#4b5563' } : p));
                   }}
-                  style={{ background: '#374151', color: 'white', border: '1px solid #4b5563', padding: '6px 10px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 'bold' }}
+                  style={{ background: '#1f242d', color: 'white', border: '1px solid #4b5563', padding: '6px 10px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 'bold' }}
                   title="Marcar este pin como GND (Masa)"
                 >
                   GND
@@ -1529,7 +1529,7 @@ export default function FPCBateria({
                 <span style={{ color: '#fff', fontSize: '0.9rem', fontWeight: 'bold' }}>
                   {activePinInfo.nombre || 'Línea sin nombre'}
                 </span>
-                <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', background: '#374151', color: 'white', fontWeight: 'bold' }}>
+                <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', background: '#1f242d', color: 'white', fontWeight: 'bold' }}>
                   {activePinInfo.tipo || 'DATA'}
                 </span>
                 <button
@@ -1591,8 +1591,8 @@ export default function FPCBateria({
           padding: '20px'
         }}>
           <div style={{
-            backgroundColor: '#111827',
-            border: '1px solid #374151',
+            backgroundColor: '#111317',
+            border: '1px solid #1f242d',
             borderRadius: '16px',
             width: '100%',
             maxWidth: '680px',
@@ -1601,14 +1601,14 @@ export default function FPCBateria({
             padding: '24px',
             boxShadow: '0 20px 40px rgba(0,0,0,0.7)'
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid #1f2937', paddingBottom: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid #161920', paddingBottom: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Sparkles size={20} color="#8b5cf6" />
                 <h3 style={{ margin: 0, color: 'white', fontSize: '1.2rem' }}>Presets de FPC Batería</h3>
               </div>
               <button
                 onClick={() => setModalPresetsAbierto(false)}
-                style={{ background: '#1f2937', border: 'none', color: '#9ca3af', borderRadius: '8px', padding: '6px 12px', cursor: 'pointer', fontWeight: 'bold' }}
+                style={{ background: '#161920', border: 'none', color: '#9ca3af', borderRadius: '8px', padding: '6px 12px', cursor: 'pointer', fontWeight: 'bold' }}
               >
                 ✕ Cerrar
               </button>
@@ -1637,16 +1637,16 @@ export default function FPCBateria({
                 >
                   <div style={{ flex: 1, minWidth: '220px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                      <span style={{ color: '#00ffff', fontWeight: 'bold', fontSize: '0.95rem' }}>{preset.nombre}</span>
-                      <span style={{ fontSize: '0.65rem', padding: '2px 6px', borderRadius: '4px', background: '#374151', color: '#e5e7eb', fontWeight: 'bold' }}>
-                        {preset.estilo === 'hibrido' ? '🔲 Híbrido Lugs' : preset.estilo === 'fila_simple' ? '➖ Fila Simple' : '📶 Doble Fila'}
+                      <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '0.95rem' }}>{preset.nombre}</span>
+                      <span style={{ fontSize: '0.65rem', padding: '2px 6px', borderRadius: '4px', background: '#1f242d', color: '#e5e7eb', fontWeight: 'bold' }}>
+                        {preset.estilo === 'hibrido' ? ' Híbrido Lugs' : preset.estilo === 'fila_simple' ? ' Fila Simple' : ' Doble Fila'}
                       </span>
                     </div>
                     <p style={{ color: '#9ca3af', fontSize: '0.78rem', margin: '0 0 8px 0' }}>{preset.desc}</p>
                     <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                       {preset.pines.map(p => (
                         <span key={p.id} style={{ fontSize: '0.65rem', padding: '2px 5px', borderRadius: '3px', background: 'rgba(255,255,255,0.05)', color: p.colorCustom || '#d4af37', border: `1px solid ${p.colorCustom || '#444'}33` }}>
-                          P{p.id}: {p.nombre} {p.grosor === 'delgado' ? '📏' : ''}
+                          P{p.id}: {p.nombre} {p.grosor === 'delgado' ? '' : ''}
                         </span>
                       ))}
                     </div>
@@ -1671,7 +1671,7 @@ export default function FPCBateria({
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
-                      boxShadow: '0 0 10px rgba(16, 185, 129, 0.2)'
+                      boxShadow: 'none'
                     }}
                   >
                     <CheckCircle2 size={16} />

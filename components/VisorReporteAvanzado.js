@@ -18,9 +18,9 @@ const ESTADOS_COMPONENTE_COLOR = {
 };
 
 const TIPO_IMAGEN_LABEL = {
-  'placa': { icon: '📸', label: 'Placa' },
-  'esquema': { icon: '🗺️', label: 'Esquema' },
-  'solucion': { icon: '✅', label: 'Solución' }
+  'placa': { icon: '', label: 'Placa' },
+  'esquema': { icon: '', label: 'Esquema' },
+  'solucion': { icon: '', label: 'Solución' }
 };
 
 /**
@@ -44,24 +44,24 @@ const VisorReporteAvanzado = forwardRef(function VisorReporteAvanzado({ caso }, 
   const estadoRep = caso.estadoReparacion || 'Pendiente';
 
   const infoEstado = {
-    'Pendiente': { color: '#eab308', bg: 'rgba(234, 179, 8, 0.1)', label: '🟡 PENDIENTE' },
-    'Reparado': { color: '#10b981', bg: 'rgba(16, 185, 129, 0.1)', label: '🟢 REPARADO' },
-    'Sin Solucion': { color: '#ef4444', bg: 'rgba(239, 68, 68, 0.1)', label: '🔴 SIN SOLUCIÓN' },
-    'Entregado': { color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.1)', label: '🔵 ENTREGADO' }
+    'Pendiente': { color: '#eab308', bg: 'rgba(234, 179, 8, 0.1)', label: ' PENDIENTE' },
+    'Reparado': { color: '#10b981', bg: 'rgba(16, 185, 129, 0.1)', label: ' REPARADO' },
+    'Sin Solucion': { color: '#ef4444', bg: 'rgba(239, 68, 68, 0.1)', label: ' SIN SOLUCIÓN' },
+    'Entregado': { color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.1)', label: ' ENTREGADO' }
   }[estadoRep] || { color: '#9ca3af', bg: 'rgba(156, 163, 175, 0.1)', label: estadoRep };
 
   return (
     <div
       ref={ref}
       style={{
-        backgroundColor: '#111827',
+        backgroundColor: '#111317',
         color: 'white',
         fontFamily: 'Inter, system-ui, sans-serif',
         padding: '28px',
         borderRadius: '16px',
         maxWidth: '800px',
         margin: '0 auto',
-        border: '1px solid #374151'
+        border: '1px solid #1f242d'
       }}
     >
       {/* --- HEADER --- */}
@@ -218,7 +218,7 @@ const VisorReporteAvanzado = forwardRef(function VisorReporteAvanzado({ caso }, 
                 gap: '8px',
                 marginBottom: '10px',
                 paddingBottom: '8px',
-                borderBottom: '1px solid #374151'
+                borderBottom: '1px solid #1f242d'
               }}>
                 <span style={{
                   width: '8px', height: '8px', borderRadius: '50%',
@@ -244,7 +244,7 @@ const VisorReporteAvanzado = forwardRef(function VisorReporteAvanzado({ caso }, 
                           alignItems: 'center',
                           gap: '6px',
                           backgroundColor: '#0a0a0a',
-                          border: '1px solid #374151',
+                          border: '1px solid #1f242d',
                           borderRadius: '6px',
                           padding: '6px 10px',
                           fontSize: '0.75rem'
@@ -282,7 +282,7 @@ const VisorReporteAvanzado = forwardRef(function VisorReporteAvanzado({ caso }, 
                           onClick={() => setImgAmpliada(img.url)}
                           style={{
                             backgroundColor: '#000',
-                            border: '1px solid #374151',
+                            border: '1px solid #1f242d',
                             borderRadius: '12px',
                             overflow: 'hidden',
                             width: '100%',
@@ -292,7 +292,7 @@ const VisorReporteAvanzado = forwardRef(function VisorReporteAvanzado({ caso }, 
                         >
                           <img src={img.url} alt={tipoInfo.label} referrerPolicy="no-referrer"
                             style={{ width: '100%', maxHeight: '500px', objectFit: 'contain', backgroundColor: '#000' }} />
-                          <div style={{ padding: '8px', fontSize: '0.75rem', color: '#9ca3af', backgroundColor: '#0a0a0a', borderTop: '1px solid #374151' }}>
+                          <div style={{ padding: '8px', fontSize: '0.75rem', color: '#9ca3af', backgroundColor: '#0a0a0a', borderTop: '1px solid #1f242d' }}>
                             {tipoInfo.icon} {tipoInfo.label}
                           </div>
                         </div>
@@ -319,7 +319,7 @@ const VisorReporteAvanzado = forwardRef(function VisorReporteAvanzado({ caso }, 
       <div style={{
         marginTop: '24px',
         paddingTop: '14px',
-        borderTop: '1px solid #374151',
+        borderTop: '1px solid #1f242d',
         textAlign: 'center',
         fontSize: '0.7rem',
         color: '#6b7280'
@@ -377,7 +377,7 @@ const VisorReporteAvanzado = forwardRef(function VisorReporteAvanzado({ caso }, 
               maxHeight: '90vh',
               objectFit: 'contain',
               borderRadius: '8px',
-              boxShadow: '0 0 30px rgba(0,0,0,0.5)'
+              boxShadow: 'none'
             }}
           />
         </div>

@@ -256,8 +256,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
         style={{
           width: '100%',
           maxWidth: '460px',
-          backgroundColor: '#111827',
-          border: '1px solid #374151',
+          backgroundColor: '#111317',
+          border: '1px solid #1f242d',
           borderRadius: '1.25rem',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 40px rgba(139, 92, 246, 0.15)',
           overflow: 'hidden',
@@ -267,8 +267,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
         {/* Cabecera del Modal */}
         <div style={{
           padding: '20px 24px 16px 24px',
-          borderBottom: '1px solid #1f2937',
-          background: 'linear-gradient(180deg, rgba(139, 92, 246, 0.08) 0%, rgba(17, 24, 39, 0) 100%)',
+          borderBottom: '1px solid #161920',
+          background: '#111317',
           position: 'relative'
         }}>
           <button
@@ -300,13 +300,13 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 0 15px rgba(139, 92, 246, 0.4)'
+              boxShadow: 'none'
             }}>
               <Cpu size={20} color="#ffffff" />
             </div>
             <div>
               <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 900, letterSpacing: '0.04em', color: '#ffffff' }}>
-                MARSHALL HARDWARE SUITE™
+                MARSHALL HARDWARE SUITE
               </h2>
               <span style={{ fontSize: '0.75rem', color: '#a78bfa', fontWeight: 600, letterSpacing: '0.05em' }}>
                 [ MHS PRO ] • CONTROL DE ACCESO RBAC
@@ -318,7 +318,7 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
         {/* Pestañas de Navegación */}
         <div style={{
           display: 'flex',
-          borderBottom: '1px solid #1f2937',
+          borderBottom: '1px solid #161920',
           backgroundColor: '#0d131f'
         }}>
           <button
@@ -433,8 +433,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
                     style={{
                       width: '100%',
                       padding: '10px 12px 10px 38px',
-                      backgroundColor: '#1f2937',
-                      border: '1px solid #374151',
+                      backgroundColor: '#161920',
+                      border: '1px solid #1f242d',
                       borderRadius: '8px',
                       color: '#ffffff',
                       fontSize: '0.88rem',
@@ -469,8 +469,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
                     style={{
                       width: '100%',
                       padding: '10px 38px 10px 38px',
-                      backgroundColor: '#1f2937',
-                      border: '1px solid #374151',
+                      backgroundColor: '#161920',
+                      border: '1px solid #1f242d',
                       borderRadius: '8px',
                       color: '#ffffff',
                       fontSize: '0.88rem',
@@ -562,8 +562,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
                     style={{
                       width: '100%',
                       padding: '9px 12px 9px 38px',
-                      backgroundColor: '#1f2937',
-                      border: '1px solid #374151',
+                      backgroundColor: '#161920',
+                      border: '1px solid #1f242d',
                       borderRadius: '8px',
                       color: '#ffffff',
                       fontSize: '0.85rem',
@@ -588,8 +588,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
                     style={{
                       width: '100%',
                       padding: '9px 12px',
-                      backgroundColor: '#1f2937',
-                      border: '1px solid #374151',
+                      backgroundColor: '#161920',
+                      border: '1px solid #1f242d',
                       borderRadius: '8px',
                       color: '#ffffff',
                       fontSize: '0.85rem',
@@ -607,8 +607,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
                       value={prefijoPais}
                       onChange={(e) => setPrefijoPais(e.target.value)}
                       style={{
-                        backgroundColor: '#1f2937',
-                        border: '1px solid #374151',
+                        backgroundColor: '#161920',
+                        border: '1px solid #1f242d',
                         borderRadius: '8px',
                         color: prefijoPais ? '#ffffff' : '#9ca3af',
                         fontSize: '0.78rem',
@@ -619,7 +619,7 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
                       }}
                       title="Selecciona el código de tu país si lo deseas"
                     >
-                      <option value="">🌐 País...</option>
+                      <option value=""> País...</option>
                       {PREFIJOS_PAISES.map(p => (
                         <option key={p.codigo} value={p.codigo}>
                           {p.bandera} {p.codigo}
@@ -634,8 +634,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
                       style={{
                         flex: 1,
                         padding: '9px 10px',
-                        backgroundColor: '#1f2937',
-                        border: '1px solid #374151',
+                        backgroundColor: '#161920',
+                        border: '1px solid #1f242d',
                         borderRadius: '8px',
                         color: '#ffffff',
                         fontSize: '0.85rem',
@@ -662,8 +662,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
                     style={{
                       width: '100%',
                       padding: '9px 12px 9px 38px',
-                      backgroundColor: '#1f2937',
-                      border: '1px solid #374151',
+                      backgroundColor: '#161920',
+                      border: '1px solid #1f242d',
                       borderRadius: '8px',
                       color: '#ffffff',
                       fontSize: '0.85rem',
@@ -688,8 +688,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
                     style={{
                       width: '100%',
                       padding: '9px 12px',
-                      backgroundColor: '#1f2937',
-                      border: '1px solid #374151',
+                      backgroundColor: '#161920',
+                      border: '1px solid #1f242d',
                       borderRadius: '8px',
                       color: '#ffffff',
                       fontSize: '0.85rem',
@@ -711,8 +711,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
                     style={{
                       width: '100%',
                       padding: '9px 12px',
-                      backgroundColor: '#1f2937',
-                      border: '1px solid #374151',
+                      backgroundColor: '#161920',
+                      border: '1px solid #1f242d',
                       borderRadius: '8px',
                       color: '#ffffff',
                       fontSize: '0.85rem',
@@ -877,8 +877,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
                     style={{
                       width: '100%',
                       padding: '10px 12px 10px 38px',
-                      backgroundColor: '#1f2937',
-                      border: '1px solid #374151',
+                      backgroundColor: '#161920',
+                      border: '1px solid #1f242d',
                       borderRadius: '8px',
                       color: '#ffffff',
                       fontSize: '0.88rem',

@@ -272,7 +272,7 @@ export default function FPCInteligente({
       return {
         bg,
         text,
-        border: esPinActivo ? '2px solid #00ffff' : '1px solid #222',
+        border: esPinActivo ? '2px solid #38bdf8' : '1px solid #222',
         estado: 'REFERENCIA',
         badge: 'Placa Buena (Ref)',
         delta: null
@@ -282,13 +282,13 @@ export default function FPCInteligente({
     // --- MODO 2: DIAGNÓSTICO (CONTRASTAR PLACA AVERIADA) ---
     // Si la placa en prueba aún no ha medido este pin:
     if (!vActStr || vActStr === '---') {
-      const bgBase = pin.colorCustom || CATEGORIAS_FPC[cat]?.color || '#374151';
+      const bgBase = pin.colorCustom || CATEGORIAS_FPC[cat]?.color || '#1f242d';
       return {
         bg: 'rgba(31, 41, 55, 0.65)',
         text: '#9ca3af',
-        border: esPinActivo ? '2px solid #00ffff' : `1px dashed ${bgBase}`,
+        border: esPinActivo ? '2px solid #38bdf8' : `1px dashed ${bgBase}`,
         estado: 'PENDIENTE',
-        badge: '⚪ Pendiente',
+        badge: ' Pendiente',
         delta: '---'
       };
     }
@@ -296,11 +296,11 @@ export default function FPCInteligente({
     // Si la placa buena NO tiene valor de referencia registrado:
     if (!vSanoStr || vSanoStr === '---') {
       return {
-        bg: '#374151',
+        bg: '#1f242d',
         text: '#cbd5e1',
-        border: esPinActivo ? '2px solid #00ffff' : '1px solid #4b5563',
+        border: esPinActivo ? '2px solid #38bdf8' : '1px solid #4b5563',
         estado: 'SIN_REF',
-        badge: '⚪ Sin Referencia',
+        badge: ' Sin Referencia',
         delta: '---'
       };
     }
@@ -317,7 +317,7 @@ export default function FPCInteligente({
           text: '#ffffff',
           border: '1px solid #059669',
           estado: 'OK',
-          badge: '🟢 GND Normal',
+          badge: ' GND Normal',
           delta: '0.000 V'
         };
       } else {
@@ -326,7 +326,7 @@ export default function FPCInteligente({
           text: '#ffffff',
           border: '1px solid #b91c1c',
           estado: 'FALLA',
-          badge: '🔴 Tierra Desoldada / Fuga',
+          badge: ' Tierra Desoldada / Fuga',
           delta: `+${vActStr}`
         };
       }
@@ -341,7 +341,7 @@ export default function FPCInteligente({
           text: '#000000',
           border: '1px solid #cbd5e1',
           estado: 'OK',
-          badge: '⚪ OL Normal (Abierto)',
+          badge: ' OL Normal (Abierto)',
           delta: 'OL'
         };
       } else {
@@ -350,7 +350,7 @@ export default function FPCInteligente({
           text: '#ffffff',
           border: '1px solid #b91c1c',
           estado: 'FALLA',
-          badge: '🔴 Fuga Anómala en NC',
+          badge: ' Fuga Anómala en NC',
           delta: vActStr
         };
       }
@@ -364,7 +364,7 @@ export default function FPCInteligente({
         text: '#ef4444',
         border: '2px solid #ef4444',
         estado: 'FALLA',
-        badge: '🟠 Línea Abierta (OL Inesperado)',
+        badge: ' Línea Abierta (OL Inesperado)',
         delta: 'OL vs ' + vSanoStr
       };
     }
@@ -376,7 +376,7 @@ export default function FPCInteligente({
         text: '#ffffff',
         border: '1px solid #b91c1c',
         estado: 'FALLA',
-        badge: '🔴 Corto a Tierra (<50mV)',
+        badge: ' Corto a Tierra (<50mV)',
         delta: `${(vActNum - vSanoNum).toFixed(3)} V`
       };
     }
@@ -412,7 +412,7 @@ export default function FPCInteligente({
         text: '#ffffff',
         border: '1px solid #059669',
         estado: 'OK',
-        badge: '🟢 Valor Normal',
+        badge: ' Valor Normal',
         delta: deltaTexto
       };
     }
@@ -422,7 +422,7 @@ export default function FPCInteligente({
       text: '#000000',
       border: '1px solid #ca8a04',
       estado: 'ALTERADO',
-      badge: '🟡 Fuga / Fuera de Tolerancia',
+      badge: ' Fuga / Fuera de Tolerancia',
       delta: deltaTexto
     };
   };
@@ -564,7 +564,7 @@ export default function FPCInteligente({
     }));
 
     if (setModo) setModo('crear');
-    alert('✅ ¡Éxito! Todas las mediciones ahora son la Referencia Oficial de la Placa Buena. Puedes pulsar "GUARDAR REFERENCIA" para subirlas a la nube.');
+    alert(' ¡Éxito! Todas las mediciones ahora son la Referencia Oficial de la Placa Buena. Puedes pulsar "GUARDAR REFERENCIA" para subirlas a la nube.');
   };
 
   // REINICIAR DIAGNÓSTICO (Limpia las lecturas de la placa averiada y el caché local)
@@ -781,7 +781,7 @@ export default function FPCInteligente({
         filas2Col += `
           <tr style="border-bottom: 1px solid #e2e8f0; font-size: 11px;">
             <!-- Lado Izquierdo (Pines 1..${mitad}) -->
-            <td style="padding: 3px 6px; font-weight: bold; text-align: center; color: #0f172a; width: 38px;">${p1 ? `#${p1.id}` : ''}</td>
+            <td style="padding: 3px 6px; font-weight: bold; text-align: center; color: #090a0c; width: 38px;">${p1 ? `#${p1.id}` : ''}</td>
             <td style="padding: 3px 6px;">
               ${p1 ? `
                 <span style="display:inline-block; padding: 1px 6px; border-radius: 4px; font-weight: bold; font-size: 10px; background: ${cat1.color}; color: ${cat1.text};">
@@ -795,7 +795,7 @@ export default function FPCInteligente({
             <td style="width: 8px; padding: 0; background: #f1f5f9; border-left: 1px solid #cbd5e1; border-right: 1px solid #cbd5e1;"></td>
 
             <!-- Lado Derecho (Pines ${mitad + 1}..${pines.length}) -->
-            <td style="padding: 3px 6px; font-weight: bold; text-align: center; color: #0f172a; width: 38px;">${p2 ? `#${p2.id}` : ''}</td>
+            <td style="padding: 3px 6px; font-weight: bold; text-align: center; color: #090a0c; width: 38px;">${p2 ? `#${p2.id}` : ''}</td>
             <td style="padding: 3px 6px;">
               ${p2 ? `
                 <span style="display:inline-block; padding: 1px 6px; border-radius: 4px; font-weight: bold; font-size: 10px; background: ${cat2.color}; color: ${cat2.text};">
@@ -815,7 +815,7 @@ export default function FPCInteligente({
               <th style="width: 38px; text-align: center;">PIN</th>
               <th>LÍNEA / NET</th>
               <th style="text-align: right; width: 75px;">REF (BUENA)</th>
-              <th style="width: 8px; background: #0f172a; padding: 0;"></th>
+              <th style="width: 8px; background: #090a0c; padding: 0;"></th>
               <th style="width: 38px; text-align: center;">PIN</th>
               <th>LÍNEA / NET</th>
               <th style="text-align: right; width: 75px;">REF (BUENA)</th>
@@ -848,7 +848,7 @@ export default function FPCInteligente({
 
         return `
           <tr style="border-bottom: 1px solid #e2e8f0; font-size: 11.5px;">
-            <td style="padding: 5px 8px; font-weight: bold; text-align: center; color: #0f172a; width: 45px;">#${p.id}</td>
+            <td style="padding: 5px 8px; font-weight: bold; text-align: center; color: #090a0c; width: 45px;">#${p.id}</td>
             <td style="padding: 5px 8px;">
               <span style="display:inline-block; padding: 2px 7px; border-radius: 4px; font-weight: bold; font-size: 10.5px; background: ${cat.color}; color: ${cat.text};">
                 ${nom}
@@ -895,22 +895,22 @@ export default function FPCInteligente({
         <title>${tituloDoc} - ${marca} ${modeloNombre}</title>
         <style>
           @page { size: A4 portrait; margin: 8mm 10mm; }
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 14px; background: #ffffff; }
-          .no-print-bar { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: white; padding: 10px 18px; border-radius: 8px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #090a0c; margin: 0; padding: 14px; background: #ffffff; }
+          .no-print-bar { display: flex; justify-content: space-between; align-items: center; background: #090a0c; color: white; padding: 10px 18px; border-radius: 8px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
           .btn-print { background: #0284c7; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; font-size: 13px; cursor: pointer; }
           .header { border-bottom: 2.5px solid #0284c7; padding-bottom: 10px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-start; }
-          .titulo-principal { font-size: 18px; font-weight: 800; color: #0f172a; margin: 0 0 2px 0; }
+          .titulo-principal { font-size: 18px; font-weight: 800; color: #090a0c; margin: 0 0 2px 0; }
           .subtitulo { font-size: 12px; color: #64748b; font-weight: 600; margin: 0; }
           .meta-grid { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
           .meta-item { display: flex; flex-direction: column; }
           .meta-k { font-size: 9px; text-transform: uppercase; color: #64748b; font-weight: bold; }
-          .meta-v { font-size: 12px; font-weight: bold; color: #0f172a; }
+          .meta-v { font-size: 12px; font-weight: bold; color: #090a0c; }
           .resumen-cards { display: flex; gap: 8px; margin-bottom: 12px; }
           .card { flex: 1; padding: 6px 10px; border-radius: 6px; border: 1px solid #e2e8f0; background: #fafafa; }
           .card-t { font-size: 9px; text-transform: uppercase; font-weight: bold; color: #64748b; margin-bottom: 2px; }
           .card-n { font-size: 16px; font-weight: 800; }
           table { width: 100%; border-collapse: collapse; }
-          th { background: #0f172a; color: white; padding: 6px 8px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; text-align: left; }
+          th { background: #090a0c; color: white; padding: 6px 8px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; text-align: left; }
           .footer { margin-top: 14px; border-top: 1px solid #e2e8f0; padding-top: 8px; font-size: 10px; color: #94a3b8; display: flex; justify-content: space-between; }
           @media print {
             body { padding: 0; }
@@ -927,12 +927,12 @@ export default function FPCInteligente({
             <strong>Reporte Listo para Exportar / Imprimir</strong>
             <span style="color:#94a3b8; font-size: 12px; margin-left: 10px;">Selecciona "Guardar como PDF" en el destino de tu impresora</span>
           </div>
-          <button class="btn-print" onclick="window.print()">🖨️ Guardar como PDF / Imprimir</button>
+          <button class="btn-print" onclick="window.print()"> Guardar como PDF / Imprimir</button>
         </div>
 
         <div class="header">
           <div>
-            <h1 class="titulo-principal">🔬 MI DIAGNÓSTICO PRO</h1>
+            <h1 class="titulo-principal"> MI DIAGNÓSTICO PRO</h1>
             <p class="subtitulo">${tituloDoc}</p>
           </div>
           <div style="text-align: right;">
@@ -1035,7 +1035,7 @@ export default function FPCInteligente({
         }}
       >
         {esArriba && (
-          <span style={{ fontSize: '0.55rem', color: esActivo ? '#00ffff' : '#6b7280', marginBottom: '2px', fontWeight: esActivo ? 'bold' : 'normal' }}>
+          <span style={{ fontSize: '0.55rem', color: esActivo ? '#38bdf8' : '#6b7280', marginBottom: '2px', fontWeight: esActivo ? 'bold' : 'normal' }}>
             {pin.id}
           </span>
         )}
@@ -1045,7 +1045,7 @@ export default function FPCInteligente({
             height: '32px',
             backgroundColor: salud.bg,
             color: salud.text,
-            border: esActivo ? '2px solid #00ffff' : salud.border,
+            border: esActivo ? '2px solid #38bdf8' : salud.border,
             borderRadius: '4px',
             transition: 'all 0.15s',
             display: 'flex',
@@ -1066,7 +1066,7 @@ export default function FPCInteligente({
           )}
         </div>
         {!esArriba && (
-          <span style={{ fontSize: '0.55rem', color: esActivo ? '#00ffff' : '#6b7280', marginTop: '2px', fontWeight: esActivo ? 'bold' : 'normal' }}>
+          <span style={{ fontSize: '0.55rem', color: esActivo ? '#38bdf8' : '#6b7280', marginTop: '2px', fontWeight: esActivo ? 'bold' : 'normal' }}>
             {pin.id}
           </span>
         )}
@@ -1163,7 +1163,7 @@ export default function FPCInteligente({
             style={{
               padding: '7px 14px',
               borderRadius: '8px',
-              border: modo === 'crear' ? '2px solid #8b5cf6' : '1px solid #374151',
+              border: modo === 'crear' ? '2px solid #8b5cf6' : '1px solid #1f242d',
               background: modo === 'crear' ? 'rgba(139, 92, 246, 0.25)' : '#1a202c',
               color: modo === 'crear' ? '#c4b5fd' : '#9ca3af',
               fontWeight: 'bold',
@@ -1184,7 +1184,7 @@ export default function FPCInteligente({
             style={{
               padding: '7px 14px',
               borderRadius: '8px',
-              border: modo === 'diagnostico' ? '2px solid #10b981' : '1px solid #374151',
+              border: modo === 'diagnostico' ? '2px solid #10b981' : '1px solid #1f242d',
               background: modo === 'diagnostico' ? 'rgba(16, 185, 129, 0.25)' : '#1a202c',
               color: modo === 'diagnostico' ? '#6ee7b7' : '#9ca3af',
               fontWeight: 'bold',
@@ -1221,10 +1221,10 @@ export default function FPCInteligente({
                   fontSize: '0.72rem',
                   color: '#cbd5e1',
                   cursor: 'pointer',
-                  background: '#1e293b',
+                  background: '#161920',
                   padding: '5px 9px',
                   borderRadius: '8px',
-                  border: '1px solid #334155',
+                  border: '1px solid #1f242d',
                   userSelect: 'none'
                 }}
                 title="Al marcar: Oculta categoría y genera el PDF de Placa Buena en 2 columnas paralelas para que quepa en 1 sola hoja A4"
@@ -1262,7 +1262,7 @@ export default function FPCInteligente({
               <button
                 onClick={() => exportarTXT('referencia')}
                 style={{
-                  background: '#1e293b',
+                  background: '#161920',
                   border: '1px solid #475569',
                   color: '#cbd5e1',
                   borderRadius: '8px',
@@ -1333,10 +1333,10 @@ export default function FPCInteligente({
                   fontSize: '0.72rem',
                   color: '#cbd5e1',
                   cursor: 'pointer',
-                  background: '#1e293b',
+                  background: '#161920',
                   padding: '5px 9px',
                   borderRadius: '8px',
-                  border: '1px solid #334155',
+                  border: '1px solid #1f242d',
                   userSelect: 'none'
                 }}
                 title="Al marcar: Oculta la columna de categoría para dar más espacio a las lecturas y estados en PDF y TXT"
@@ -1364,7 +1364,7 @@ export default function FPCInteligente({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '5px',
-                  boxShadow: '0 0 10px rgba(2, 132, 199, 0.3)'
+                  boxShadow: 'none'
                 }}
                 title="Generar e imprimir informe de diagnóstico en PDF con formato profesional de laboratorio"
               >
@@ -1375,7 +1375,7 @@ export default function FPCInteligente({
               <button
                 onClick={() => exportarTXT('diagnostico')}
                 style={{
-                  background: '#1e293b',
+                  background: '#161920',
                   border: '1px solid #475569',
                   color: '#cbd5e1',
                   borderRadius: '8px',
@@ -1420,8 +1420,8 @@ export default function FPCInteligente({
 
       {/* --- EXPLICACIÓN FLOTANTE DE AYUDA (SI ESTÁ ABIERTA) --- */}
       {ayudaVisible && (
-        <div style={{ backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '10px', padding: '12px', marginBottom: '12px', fontSize: '0.75rem', color: '#cbd5e1' }}>
-          <strong style={{ color: '#ffffff' }}>📌 Flujo de Trabajo Profesional:</strong>
+        <div style={{ backgroundColor: '#161920', border: '1px solid #1f242d', borderRadius: '10px', padding: '12px', marginBottom: '12px', fontSize: '0.75rem', color: '#cbd5e1' }}>
+          <strong style={{ color: '#ffffff' }}> Flujo de Trabajo Profesional:</strong>
           <ol style={{ margin: '6px 0 0 16px', padding: 0 }}>
             <li><strong>Modo Placa Buena:</strong> Aquí defines la plantilla oficial (nombres de líneas, GNDs, NCs y valores de referencia en diodo/voltaje). Puedes medir con el multímetro o escribirlos a mano. Pulsa <em>Guardar Referencia</em> para subirlos a la nube.</li>
             <li><strong>Modo Diagnóstico:</strong> La placa buena queda <strong>bloqueada como lectura</strong>. Conectas la placa averiada del cliente y mides pin a pin. La columna <em>Ref (Buena)</em> muestra lo que guardaste, y <em>En Prueba</em> muestra la medición actual con el diagnóstico diferencial (Corto, Abierto o Normal).</li>
@@ -1447,14 +1447,14 @@ export default function FPCInteligente({
             backgroundColor: '#05070d',
             padding: '12px',
             borderRadius: '10px',
-            border: '1px solid #1f2937',
+            border: '1px solid #161920',
             width: 'max-content'
           }}
         >
           <div style={{ display: 'flex', gap: '3px' }}>
             {filaSup.map((pin, i) => renderPin(pin, true, i === 0 || i === filaSup.length - 1))}
           </div>
-          <div style={{ height: '8px', backgroundColor: '#111827', borderRadius: '2px', width: '100%' }} />
+          <div style={{ height: '8px', backgroundColor: '#111317', borderRadius: '2px', width: '100%' }} />
           <div style={{ display: 'flex', gap: '3px' }}>
             {filaInf.map((pin, i) => renderPin(pin, false, i === 0 || i === filaInf.length - 1))}
           </div>
@@ -1468,7 +1468,7 @@ export default function FPCInteligente({
           padding: '14px',
           backgroundColor: '#0d131f',
           borderRadius: '12px',
-          border: '1px solid #1e293b',
+          border: '1px solid #161920',
           borderLeft: `5px solid ${saludActivo.bg || '#3b82f6'}`
         }}
       >
@@ -1476,7 +1476,7 @@ export default function FPCInteligente({
           {/* Datos del Pin */}
           <div style={{ flex: '1 1 340px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <span style={{ color: '#00ffff', fontWeight: 'bold', fontSize: '1.25rem', letterSpacing: '0.5px' }}>
+              <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '1.25rem', letterSpacing: '0.5px' }}>
                 PIN {pinActivo}
               </span>
 
@@ -1592,12 +1592,12 @@ export default function FPCInteligente({
                     }
                   }}
                   placeholder="Asignar nombre de línea... (Enter = siguiente)"
-                  style={{ background: '#000', color: 'white', border: '1px solid #374151', padding: '4px 8px', borderRadius: '5px', width: '200px', outline: 'none', fontSize: '0.78rem', fontWeight: 'bold' }}
+                  style={{ background: '#000', color: 'white', border: '1px solid #1f242d', padding: '4px 8px', borderRadius: '5px', width: '200px', outline: 'none', fontSize: '0.78rem', fontWeight: 'bold' }}
                   title="Escribe o pega el nombre de la línea. Pulsa Enter para pasar al siguiente pin automáticamente"
                 />
 
                 {/* Input Manual de Valor de Referencia */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#05070d', border: '1px solid #374151', borderRadius: '5px', padding: '2px 6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#05070d', border: '1px solid #1f242d', borderRadius: '5px', padding: '2px 6px' }}>
                   <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Ref:</span>
                   <input
                     type="text"
@@ -1654,7 +1654,7 @@ export default function FPCInteligente({
             ) : (
               /* MODO DIAGNÓSTICO: INFORMACIÓN PROTEGIDA */
               <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.75rem', color: '#9ca3af' }}>
-                <span>🔒 Placa de Referencia protegida. Para modificar nombres o valores Golden, ve a la pestaña <em>1. Placa Buena</em>.</span>
+                <span> Placa de Referencia protegida. Para modificar nombres o valores Golden, ve a la pestaña <em>1. Placa Buena</em>.</span>
               </div>
             )}
           </div>
@@ -1670,7 +1670,7 @@ export default function FPCInteligente({
               </strong>
             </div>
 
-            <div style={{ width: '1px', height: '35px', backgroundColor: '#374151' }} />
+            <div style={{ width: '1px', height: '35px', backgroundColor: '#1f242d' }} />
 
             <div style={{ textAlign: 'right' }}>
               <span style={{ color: '#9ca3af', fontSize: '0.7rem', display: 'block', fontWeight: 'bold' }}>
@@ -1690,7 +1690,7 @@ export default function FPCInteligente({
       </div>
 
       {/* --- PANEL INFERIOR DE HALLAZGOS Y DISCREPANCIAS (OPCIÓN C) --- */}
-      <div style={{ marginTop: '16px', backgroundColor: '#0a0d14', borderRadius: '12px', border: '1px solid #1f2937', padding: '14px' }}>
+      <div style={{ marginTop: '16px', backgroundColor: '#0a0d14', borderRadius: '12px', border: '1px solid #161920', padding: '14px' }}>
         {/* Cabecera y Título Oficial de la Tabla */}
         <div style={{
           display: 'flex',
@@ -1698,13 +1698,13 @@ export default function FPCInteligente({
           alignItems: 'center',
           paddingBottom: '10px',
           marginBottom: '10px',
-          borderBottom: '1px solid #1e293b',
+          borderBottom: '1px solid #161920',
           flexWrap: 'wrap',
           gap: '8px'
         }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '1rem' }}>📋</span>
+              <span style={{ fontSize: '1rem' }}></span>
               <span style={{ fontSize: '0.88rem', fontWeight: 'bold', color: '#f8fafc', letterSpacing: '0.3px' }}>
                 {modo === 'diagnostico'
                   ? 'TABLA DE DIAGNÓSTICO DIFERENCIAL Y CONTRASTE DE PINES'
@@ -1737,10 +1737,10 @@ export default function FPCInteligente({
               Medidos: <strong style={{ color: '#ffffff' }}>{resumenDiagnostico.medidos}/{resumenDiagnostico.total}</strong>
             </span>
             <span style={{ fontSize: '0.8rem', color: '#10b981', fontWeight: 'bold' }}>
-              ✅ Normales: {resumenDiagnostico.normales}
+               Normales: {resumenDiagnostico.normales}
             </span>
             <span style={{ fontSize: '0.8rem', color: resumenDiagnostico.fallas > 0 ? '#ef4444' : '#6b7280', fontWeight: 'bold' }}>
-              ⚠️ Con Anomalías: {resumenDiagnostico.fallas}
+               Con Anomalías: {resumenDiagnostico.fallas}
             </span>
             {resumenDiagnostico.sinRef > 0 && (
               <span style={{ fontSize: '0.75rem', color: '#f59e0b', fontWeight: 'bold' }}>
@@ -1753,7 +1753,7 @@ export default function FPCInteligente({
             <button
               onClick={() => setFiltroSoloFallas(!filtroSoloFallas)}
               style={{
-                background: filtroSoloFallas ? '#ef4444' : '#1f2937',
+                background: filtroSoloFallas ? '#ef4444' : '#161920',
                 color: 'white',
                 border: 'none',
                 borderRadius: '6px',
@@ -1776,7 +1776,7 @@ export default function FPCInteligente({
         <div style={{ maxHeight: '240px', overflowY: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem' }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid #374151', color: '#9ca3af', textAlign: 'left', position: 'sticky', top: 0, backgroundColor: '#0a0d14' }}>
+              <tr style={{ borderBottom: '1px solid #1f242d', color: '#9ca3af', textAlign: 'left', position: 'sticky', top: 0, backgroundColor: '#0a0d14' }}>
                 <th style={{ padding: '6px 8px' }}>PIN</th>
                 <th style={{ padding: '6px 8px' }}>LÍNEA</th>
                 <th style={{ padding: '6px 8px' }}>TIPO</th>
@@ -1803,7 +1803,7 @@ export default function FPCInteligente({
                         transition: 'background-color 0.1s'
                       }}
                     >
-                      <td style={{ padding: '6px 8px', fontWeight: 'bold', color: isSel ? '#00ffff' : '#ffffff' }}>
+                      <td style={{ padding: '6px 8px', fontWeight: 'bold', color: isSel ? '#38bdf8' : '#ffffff' }}>
                         #{p.id}
                       </td>
                       <td style={{ padding: '6px 8px', color: esGenerico ? '#64748b' : '#e2e8f0', fontWeight: esGenerico ? 'normal' : 'bold' }}>
@@ -1859,7 +1859,7 @@ export default function FPCInteligente({
 
           {filtroSoloFallas && resumenDiagnostico.fallas === 0 && (
             <div style={{ textAlign: 'center', padding: '16px', color: '#10b981', fontSize: '0.8rem' }}>
-              🎉 No se han detectado anomalías en los pines medidos.
+               No se han detectado anomalías en los pines medidos.
             </div>
           )}
         </div>

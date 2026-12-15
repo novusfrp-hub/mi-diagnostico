@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import { Cpu, Database, Plus, CheckCircle2, XCircle, Trash2, Save, Edit, X, ChevronRight, Image as ImageIcon, Map } from 'lucide-react';
 
 const COLORES_LINEA = [
-  '#00ffff', '#ff6b6b', '#fbbf24', '#10b981', '#a78bfa',
+  '#38bdf8', '#ff6b6b', '#fbbf24', '#10b981', '#a78bfa',
   '#f472b6', '#38bdf8', '#fb923c', '#34d399', '#e879f9'
 ];
 
 const lineaVacia = () => ({
   id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
   nombre: 'SDA',
-  color: '#00ffff',
+  color: '#38bdf8',
   pullUp: false,
   resistenciaNombre: '',
   aliasBus: '',
@@ -150,7 +150,7 @@ const EscanerRFFE = ({ modeloActivo, setModeloActivo, modo = 'diagnostico', lect
   };
 
   return (
-    <div style={{ backgroundColor: '#111827', color: 'white', padding: '20px', borderRadius: '12px', border: '1px solid #374151', minHeight: '500px' }}>
+    <div style={{ backgroundColor: '#111317', color: 'white', padding: '20px', borderRadius: '12px', border: '1px solid #1f242d', minHeight: '500px' }}>
       
       {/* Modal de Imagen */}
       {imagenModal.visible && (
@@ -176,7 +176,7 @@ const EscanerRFFE = ({ modeloActivo, setModeloActivo, modo = 'diagnostico', lect
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
           <span style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: 'bold' }}>LIVE HEX READING</span>
-          <span style={{ fontSize: '2rem', fontFamily: 'monospace', fontWeight: 'bold', color: '#00ffff', textShadow: '0 0 10px rgba(0,255,255,0.3)' }}>{lecturaRffe}</span>
+          <span style={{ fontSize: '2rem', fontFamily: 'monospace', fontWeight: 'bold', color: '#38bdf8', textShadow: '0 0 10px rgba(0,255,255,0.3)' }}>{lecturaRffe}</span>
         </div>
       </div>
 
@@ -306,7 +306,7 @@ const EscanerRFFE = ({ modeloActivo, setModeloActivo, modo = 'diagnostico', lect
                   
                   <span style={{ color: '#6b7280', fontSize: '0.65rem', marginBottom: '2px', textAlign: 'center' }}>{builderData.nomenclatura || 'U?'}</span>
                   <span style={{ color: '#e6edf3', fontWeight: 'bold', fontSize: '0.9rem', textAlign: 'center', wordBreak: 'break-word' }}>{builderData.nombre || 'Chip Name'}</span>
-                  <span style={{ color: '#00ffff', fontSize: '0.7rem', fontFamily: 'monospace', marginTop: '4px' }}>[{builderData.slaveId || '0x?'}]</span>
+                  <span style={{ color: '#38bdf8', fontSize: '0.7rem', fontFamily: 'monospace', marginTop: '4px' }}>[{builderData.slaveId || '0x?'}]</span>
                 </div>
               </div>
             </div>
@@ -316,7 +316,7 @@ const EscanerRFFE = ({ modeloActivo, setModeloActivo, modo = 'diagnostico', lect
               onClick={guardarIC}
               disabled={!builderData.nombre || !builderData.mfgIdSano || !builderData.slaveId}
               style={{
-                backgroundColor: !builderData.nombre || !builderData.mfgIdSano || !builderData.slaveId ? '#1f2937' : '#10b981',
+                backgroundColor: !builderData.nombre || !builderData.mfgIdSano || !builderData.slaveId ? '#161920' : '#10b981',
                 color: !builderData.nombre || !builderData.mfgIdSano || !builderData.slaveId ? '#4b5563' : 'white',
                 border: 'none',
                 padding: '12px 30px',
@@ -344,7 +344,7 @@ const EscanerRFFE = ({ modeloActivo, setModeloActivo, modo = 'diagnostico', lect
         <div style={{ textAlign: 'center', padding: '50px 20px', color: '#4b5563' }}>
           <Cpu size={48} style={{ opacity: 0.2, marginBottom: '12px' }} />
           <p style={{ margin: 0, fontSize: '0.85rem' }}>No hay integrados RFFE registrados.</p>
-          {modo === 'crear' && <p style={{ margin: '5px 0 0', fontSize: '0.75rem', color: '#374151' }}>Usa el botón "Añadir IC RFFE" para empezar.</p>}
+          {modo === 'crear' && <p style={{ margin: '5px 0 0', fontSize: '0.75rem', color: '#1f242d' }}>Usa el botón "Añadir IC RFFE" para empezar.</p>}
         </div>
       )}
 
@@ -380,7 +380,7 @@ const EscanerRFFE = ({ modeloActivo, setModeloActivo, modo = 'diagnostico', lect
                   </div>
                   <div>
                     <div style={{ fontWeight: 'bold', fontSize: '0.9rem', color: '#e6edf3', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {ic.nombre} <span style={{ fontSize: '0.65rem', color: '#00ffff', backgroundColor: 'rgba(0,255,255,0.1)', padding: '1px 4px', borderRadius: '4px', border: '1px solid rgba(0,255,255,0.2)' }}>{ic.slaveId}</span>
+                      {ic.nombre} <span style={{ fontSize: '0.65rem', color: '#38bdf8', backgroundColor: 'rgba(0,255,255,0.1)', padding: '1px 4px', borderRadius: '4px', border: '1px solid rgba(0,255,255,0.2)' }}>{ic.slaveId}</span>
                     </div>
                     <div style={{ fontSize: '0.7rem', color: '#6b7280', display: 'flex', gap: '10px', marginTop: '2px' }}>
                       <span>{ic.nomenclatura || '---'}</span>
@@ -469,7 +469,7 @@ const EscanerRFFE = ({ modeloActivo, setModeloActivo, modo = 'diagnostico', lect
 
                         <span style={{ color: '#6b7280', fontSize: '0.6rem' }}>{ic.nomenclatura}</span>
                         <span style={{ color: '#e6edf3', fontWeight: 'bold', fontSize: '0.8rem', textAlign: 'center' }}>{ic.nombre}</span>
-                        <span style={{ color: '#00ffff', fontSize: '0.65rem', fontFamily: 'monospace', marginTop: '4px' }}>[{ic.slaveId}]</span>
+                        <span style={{ color: '#38bdf8', fontSize: '0.65rem', fontFamily: 'monospace', marginTop: '4px' }}>[{ic.slaveId}]</span>
                       </div>
                     </div>
                   </div>

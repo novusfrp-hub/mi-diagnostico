@@ -92,7 +92,7 @@ export default function MultimetroMiniHUD({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span style={{ color: conectado ? '#10b981' : '#ef4444', fontSize: '12px' }}>●</span>
-          <span style={{ fontSize: '0.78rem', fontWeight: '900', color: '#00ffff', letterSpacing: '0.5px' }}>
+          <span style={{ fontSize: '0.78rem', fontWeight: '900', color: '#38bdf8', letterSpacing: '0.5px' }}>
             MARSHALL DMM PRO
           </span>
           <span style={{ fontSize: '0.65rem', background: '#172554', color: '#38bdf8', padding: '1px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
@@ -111,7 +111,7 @@ export default function MultimetroMiniHUD({
             onClick={toggleAutoHoldFn}
             title="AutoHold inteligente"
             style={{
-              background: autoHoldActivo ? '#065f46' : '#1e293b',
+              background: autoHoldActivo ? '#065f46' : '#161920',
               color: autoHoldActivo ? '#34d399' : '#94a3b8',
               border: 'none',
               padding: '3px 7px',
@@ -132,7 +132,7 @@ export default function MultimetroMiniHUD({
             onClick={copiarLinkObs}
             title="Copiar URL para Fuente Navegador en OBS Studio (Fondo 100% Transparente)"
             style={{
-              background: copiado ? '#065f46' : '#1e293b',
+              background: copiado ? '#065f46' : '#161920',
               color: copiado ? '#34d399' : '#94a3b8',
               border: 'none',
               padding: '3px 7px',
@@ -151,9 +151,9 @@ export default function MultimetroMiniHUD({
 
           {/* Selector de fondo Croma en Popout */}
           {isPopout && setColorFondo && (
-            <div style={{ display: 'flex', gap: '2px', background: '#0f172a', padding: '2px', borderRadius: '4px' }}>
+            <div style={{ display: 'flex', gap: '2px', background: '#090a0c', padding: '2px', borderRadius: '4px' }}>
               <button onClick={() => setColorFondo('transparent')} title="Transparente" style={{ width: '14px', height: '14px', borderRadius: '3px', background: 'transparent', border: '1px dashed #64748b', cursor: 'pointer' }} />
-              <button onClick={() => setColorFondo('black')} title="Negro" style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#000000', border: '1px solid #334155', cursor: 'pointer' }} />
+              <button onClick={() => setColorFondo('black')} title="Negro" style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#000000', border: '1px solid #1f242d', cursor: 'pointer' }} />
               <button onClick={() => setColorFondo('green')} title="Verde Croma" style={{ width: '14px', height: '14px', borderRadius: '3px', background: '#00ff00', border: 'none', cursor: 'pointer' }} />
             </div>
           )}
@@ -164,7 +164,7 @@ export default function MultimetroMiniHUD({
               onClick={onReacoplar}
               title="Re-acoplar a la plataforma principal"
               style={{
-                background: '#1e293b',
+                background: '#161920',
                 color: '#38bdf8',
                 border: 'none',
                 padding: '3px 8px',
@@ -174,7 +174,7 @@ export default function MultimetroMiniHUD({
                 cursor: 'pointer'
               }}
             >
-              🔗 ACOPLAR
+               ACOPLAR
             </button>
           )}
         </div>
@@ -194,19 +194,19 @@ export default function MultimetroMiniHUD({
             fontSize: '0.68rem',
             fontWeight: '900',
             cursor: 'pointer',
-            boxShadow: '0 0 6px rgba(217,119,6,0.3)'
+            boxShadow: 'none'
           }}
         >
-          ⚡ SELECT
+           SELECT
         </button>
 
         <button
           onClick={() => ejecutarComando('RANGE')}
           title="RANGE: Rango manual"
           style={{
-            background: ultimoCmd === 'RANGE' ? '#475569' : '#1e293b',
+            background: ultimoCmd === 'RANGE' ? '#475569' : '#161920',
             color: '#cbd5e1',
-            border: '1px solid #334155',
+            border: '1px solid #1f242d',
             padding: '2px 7px',
             borderRadius: '6px',
             fontSize: '0.65rem',
@@ -221,7 +221,7 @@ export default function MultimetroMiniHUD({
           onClick={() => ejecutarComando('AUTO')}
           title="AUTO: Auto-Rango"
           style={{
-            background: ultimoCmd === 'AUTO' ? '#0284c7' : '#0f172a',
+            background: ultimoCmd === 'AUTO' ? '#0284c7' : '#090a0c',
             color: '#38bdf8',
             border: '1px solid #1e3a8a',
             padding: '2px 7px',
@@ -238,9 +238,9 @@ export default function MultimetroMiniHUD({
           onClick={() => ejecutarComando('HZ')}
           title="Hz%: Frecuencia y Duty"
           style={{
-            background: ultimoCmd === 'HZ' ? '#0891b2' : '#1e293b',
+            background: ultimoCmd === 'HZ' ? '#0891b2' : '#161920',
             color: '#22d3ee',
-            border: '1px solid #334155',
+            border: '1px solid #1f242d',
             padding: '2px 7px',
             borderRadius: '6px',
             fontSize: '0.65rem',
@@ -255,9 +255,9 @@ export default function MultimetroMiniHUD({
           onClick={() => ejecutarComando('REL')}
           title="REL: Delta Δ"
           style={{
-            background: ultimoCmd === 'REL' ? '#059669' : '#1e293b',
+            background: ultimoCmd === 'REL' ? '#059669' : '#161920',
             color: '#34d399',
-            border: '1px solid #334155',
+            border: '1px solid #1f242d',
             padding: '2px 7px',
             borderRadius: '6px',
             fontSize: '0.65rem',
@@ -274,7 +274,7 @@ export default function MultimetroMiniHUD({
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
           <span
             style={{
-              color: esOl ? '#ff3b3b' : (conectado ? '#00ffff' : '#64748b'),
+              color: esOl ? '#ff3b3b' : (conectado ? '#38bdf8' : '#64748b'),
               fontSize: '3.0rem',
               fontWeight: '900',
               letterSpacing: '-1px',
@@ -284,7 +284,7 @@ export default function MultimetroMiniHUD({
           >
             {valor}
           </span>
-          <span style={{ color: '#00ffff', fontSize: '1.25rem', fontWeight: 'bold', opacity: 0.9 }}>
+          <span style={{ color: '#38bdf8', fontSize: '1.25rem', fontWeight: 'bold', opacity: 0.9 }}>
             {unidad}
           </span>
         </div>
@@ -317,7 +317,7 @@ export default function MultimetroMiniHUD({
 
       {/* 4. BARGRAPH ANALÓGICO DINÁMICO DE 46 SEGMENTOS */}
       <div style={{ width: '100%', marginTop: '3px' }}>
-        <div style={{ display: 'flex', gap: '1px', width: '100%', height: '5px', background: '#0a0b0f', borderRadius: '3px', padding: '1px', overflow: 'hidden', border: '1px solid #1f2937' }}>
+        <div style={{ display: 'flex', gap: '1px', width: '100%', height: '5px', background: '#0a0b0f', borderRadius: '3px', padding: '1px', overflow: 'hidden', border: '1px solid #161920' }}>
           {Array.from({ length: numSegmentos }).map((_, idx) => {
             const activo = idx < segmentosActivos;
             let colorSeg = '#10b981'; // verde
@@ -328,7 +328,7 @@ export default function MultimetroMiniHUD({
                 key={idx}
                 style={{
                   flex: 1,
-                  backgroundColor: activo ? colorSeg : '#1e293b',
+                  backgroundColor: activo ? colorSeg : '#161920',
                   borderRadius: '1px',
                   boxShadow: activo ? `0 0 3px ${colorSeg}` : 'none',
                   transition: 'background-color 0.08s ease'

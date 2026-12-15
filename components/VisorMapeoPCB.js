@@ -81,10 +81,10 @@ const TIPO_ABREVIATURAS = {
 };
 
 const ESCALAS_CONFIG = [
-  { id: 'diodo', label: '⚡ Diodo', unidad: 'V', color: '#3b82f6', border: '#60a5fa' },
-  { id: 'voltio', label: '🔌 Voltios', unidad: 'V', color: '#ef4444', border: '#f87171' },
-  { id: 'ua', label: '🔋 uA', unidad: 'uA', color: '#10b981', border: '#34d399' },
-  { id: 'ohmio', label: '🟣 Ohmios', unidad: 'Ω', color: '#a855f7', border: '#c084fc' }
+  { id: 'diodo', label: ' Diodo', unidad: 'V', color: '#3b82f6', border: '#60a5fa' },
+  { id: 'voltio', label: ' Voltios', unidad: 'V', color: '#ef4444', border: '#f87171' },
+  { id: 'ua', label: ' uA', unidad: 'uA', color: '#10b981', border: '#34d399' },
+  { id: 'ohmio', label: ' Ohmios', unidad: 'Ω', color: '#a855f7', border: '#c084fc' }
 ];
 
 // Sugerencias iniciales comunes de Net Names organizadas
@@ -95,10 +95,10 @@ const NET_NAMES_BASE = [
 ];
 
 const CATEGORIAS_NETS = {
-  todas: { id: 'todas', label: '📋 Todas las Redes', color: '#38bdf8' },
+  todas: { id: 'todas', label: ' Todas las Redes', color: '#38bdf8' },
   alimentacion: {
     id: 'alimentacion',
-    label: '⚡ Alimentación (Voltajes / Power)',
+    label: ' Alimentación (Voltajes / Power)',
     color: '#ef4444',
     items: [
       'VPH_PWR', 'PP_VDD_MAIN', 'VBAT', 'VBUS_USB', 'PP_BATT_VCC', 'PP1V8_S2', 'PP3V0_LDO', 'PP0V8_CORE',
@@ -108,7 +108,7 @@ const CATEGORIAS_NETS = {
   },
   actuadores: {
     id: 'actuadores',
-    label: '🔊 Salidas de Potencia / Actuador',
+    label: ' Salidas de Potencia / Actuador',
     color: '#f97316',
     items: [
       'AU_VOUT0_N', 'VIBR_PMU', 'SPKR_OUT_N', 'SPKR_OUT_P', 'SPK_LP', 'SPK_LN', 'RCV', 'EAR', 'RCV_P', 'RCV_N', 'EAR_P', 'EAR_N',
@@ -118,13 +118,13 @@ const CATEGORIAS_NETS = {
   },
   comunicacion: {
     id: 'comunicacion',
-    label: '📡 Comunicación (Buses / Protocolos)',
+    label: ' Comunicación (Buses / Protocolos)',
     color: '#6366f1',
     items: ['USB_DP', 'BPI_BUS10', 'TP_SPI2_SCLK', 'TP_SPI2_MOSI', 'TP_SPI2_MISO', 'TP_SPI2_CS', 'AP_TO_I2C_SDA', 'AP_TO_I2C_SCL', 'SPI_AP_MOSI', 'SPI_AP_MISO', 'SPI_AP_CLK', 'SPI_AP_CS', 'UART_TX', 'UART_RX', 'USB_HS_DP', 'USB_HS_DN', 'RFFE_DATA', 'RFFE_CLK', 'SWI_DATA', 'MIPI_DSI']
   },
   sensado: {
     id: 'sensado',
-    label: '🔬 Sensado (Térmico / ADC / Sensores)',
+    label: ' Sensado (Térmico / ADC / Sensores)',
     color: '#06b6d4',
     items: [
       'SUB_USB_TEMP', 'SAR_CS0_ANT0_MLB', 'ANT_ID', 'PA_THERM_ADC', 'AP_THERM_ADC', 'CPU_THERM', 'CHG_THERM',
@@ -134,13 +134,13 @@ const CATEGORIAS_NETS = {
   },
   generico: {
     id: 'generico',
-    label: '🟡 Pin Genérico (Sin Asignar)',
+    label: ' Pin Genérico (Sin Asignar)',
     color: '#eab308',
     items: []
   },
   control: {
     id: 'control',
-    label: '⚙️ Control y Sincronización',
+    label: ' Control y Sincronización',
     color: '#10b981',
     items: [
       'CTP_RST_X', 'LCD_RST_CONN', 'CTP_EINT_X', 'DSI_TE', 'LCM_CABC', 'ANT_MATCH_LM',
@@ -150,13 +150,13 @@ const CATEGORIAS_NETS = {
   },
   tierra: {
     id: 'tierra',
-    label: '🛡️ Tierra y Neutro (GND / NC)',
+    label: ' Tierra y Neutro (GND / NC)',
     color: '#6b7280',
     items: ['GND', 'NC']
   },
   custom: {
     id: 'custom',
-    label: '⭐ Redes Personalizadas',
+    label: ' Redes Personalizadas',
     color: '#8b5cf6',
     items: []
   }
@@ -255,33 +255,33 @@ export const deducirCategoriaDeNet = (netName, pad = null) => {
 
 export const obtenerCategoriaInfo = (tipoONet, pad = null) => {
   const val = String(tipoONet || pad?.netName || pad?.tipo || '').trim().toUpperCase();
-  if (!val) return { id: 'generico', label: '🟡 Pin Genérico (Sin Asignar)', color: '#eab308', bgPill: '#854d0e' };
-  if (val === 'GND' || val.endsWith('_GND')) return { id: 'tierra', label: '🛡️ Tierra (GND)', color: '#4b5563', bgPill: '#374151' };
-  if (val === 'NC') return { id: 'tierra', label: '⚪ No Conectado (NC)', color: '#1e3a8a', bgPill: '#1e3a8a' };
+  if (!val) return { id: 'generico', label: ' Pin Genérico (Sin Asignar)', color: '#eab308', bgPill: '#854d0e' };
+  if (val === 'GND' || val.endsWith('_GND')) return { id: 'tierra', label: ' Tierra (GND)', color: '#4b5563', bgPill: '#1f242d' };
+  if (val === 'NC') return { id: 'tierra', label: ' No Conectado (NC)', color: '#1e3a8a', bgPill: '#1e3a8a' };
 
   const catId = deducirCategoriaDeNet(val, pad) || 'generico';
   if (catId === 'alimentacion') {
-    return { id: 'alimentacion', label: '⚡ Alimentación (Voltajes / Power)', color: '#ef4444', bgPill: '#7f1d1d' };
+    return { id: 'alimentacion', label: ' Alimentación (Voltajes / Power)', color: '#ef4444', bgPill: '#7f1d1d' };
   }
   if (catId === 'actuadores') {
-    return { id: 'actuadores', label: '🔊 Salidas de Potencia / Actuador', color: '#f97316', bgPill: '#7c2d12' };
+    return { id: 'actuadores', label: ' Salidas de Potencia / Actuador', color: '#f97316', bgPill: '#7c2d12' };
   }
   if (catId === 'sensado') {
-    return { id: 'sensado', label: '🔬 Sensado (Térmico / ADC / Sensores)', color: '#06b6d4', bgPill: '#083344' };
+    return { id: 'sensado', label: ' Sensado (Térmico / ADC / Sensores)', color: '#06b6d4', bgPill: '#083344' };
   }
   if (catId === 'control') {
-    return { id: 'control', label: '⚙️ Control y Sincronización', color: '#10b981', bgPill: '#065f46' };
+    return { id: 'control', label: ' Control y Sincronización', color: '#10b981', bgPill: '#065f46' };
   }
   if (catId === 'tierra') {
-    return { id: 'tierra', label: '🛡️ Tierra (GND)', color: '#4b5563', bgPill: '#374151' };
+    return { id: 'tierra', label: ' Tierra (GND)', color: '#4b5563', bgPill: '#1f242d' };
   }
   if (catId === 'custom') {
-    return { id: 'custom', label: '⭐ Red Personalizada', color: '#8b5cf6', bgPill: '#5b21b6' };
+    return { id: 'custom', label: ' Red Personalizada', color: '#8b5cf6', bgPill: '#5b21b6' };
   }
   if (catId === 'comunicacion') {
-    return { id: 'comunicacion', label: '📡 Comunicación (Buses / Protocolos)', color: '#6366f1', bgPill: '#3730a3' };
+    return { id: 'comunicacion', label: ' Comunicación (Buses / Protocolos)', color: '#6366f1', bgPill: '#3730a3' };
   }
-  return { id: 'generico', label: '🟡 Pin Genérico (Sin Asignar)', color: '#eab308', bgPill: '#854d0e' };
+  return { id: 'generico', label: ' Pin Genérico (Sin Asignar)', color: '#eab308', bgPill: '#854d0e' };
 };
 
 const IMAGEN_PREDETERMINADA = '/pcb_motherboard_bg.png';
@@ -1214,7 +1214,7 @@ export default function VisorMapeoPCB({
     } catch (e) { }
     setAvisoHudInline({
       tipo: 'exito',
-      texto: '🧹 Mediciones de prueba limpiadas. Listo para una nueva placa.'
+      texto: ' Mediciones de prueba limpiadas. Listo para una nueva placa.'
     });
   }, [guardarSnapshotHistorial, storageDiagKey]);
 
@@ -1252,8 +1252,8 @@ export default function VisorMapeoPCB({
     setAvisoHudInline({
       tipo: 'exito',
       texto: transferidos > 0
-        ? `✅ ${transferidos} valores promovidos a Placa Buena (${activeScale.toUpperCase()}). Recuerda pulsar "Guardar Boardview".`
-        : `ℹ️ No había mediciones actuales en ${activeScale.toUpperCase()} para transferir.`
+        ? ` ${transferidos} valores promovidos a Placa Buena (${activeScale.toUpperCase()}). Recuerda pulsar "Guardar Boardview".`
+        : ` No había mediciones actuales en ${activeScale.toUpperCase()} para transferir.`
     });
   }, [puedeEditar, activeScale, guardarSnapshotHistorial, storageDiagKey]);
 
@@ -1512,14 +1512,14 @@ export default function VisorMapeoPCB({
         }
         setEstadoCargaImagen({
           tipo: 'éxito',
-          mensaje: `☁️ Foto Cara ${caraPlaca} subida a Storage: ${sizeKB} KB (original ${kbOriginal} KB, ${width}x${height}px).`
+          mensaje: ` Foto Cara ${caraPlaca} subida a Storage: ${sizeKB} KB (original ${kbOriginal} KB, ${width}x${height}px).`
         });
       } catch (errStorage) {
         console.warn('Subida a Storage no disponible, usando fallback optimizado:', errStorage);
         finalUrl = dataUrl;
         setEstadoCargaImagen({
           tipo: 'aviso',
-          mensaje: `📸 Foto Cara ${caraPlaca} optimizada: ${sizeKB} KB (original ${kbOriginal} KB, ${width}x${height}px). Lista para guardar.`
+          mensaje: ` Foto Cara ${caraPlaca} optimizada: ${sizeKB} KB (original ${kbOriginal} KB, ${width}x${height}px). Lista para guardar.`
         });
       }
 
@@ -1563,14 +1563,14 @@ export default function VisorMapeoPCB({
         }
         setEstadoCargaImagen({
           tipo: 'éxito',
-          mensaje: `☁️ Esquema subido a Storage: ${sizeKB} KB (original ${kbOriginal} KB, ${width}x${height}px).`
+          mensaje: ` Esquema subido a Storage: ${sizeKB} KB (original ${kbOriginal} KB, ${width}x${height}px).`
         });
       } catch (errStorage) {
         console.warn('Subida de esquema a Storage no disponible, usando fallback:', errStorage);
         finalUrl = dataUrl;
         setEstadoCargaImagen({
           tipo: 'aviso',
-          mensaje: `🗺️ Esquema optimizado: ${sizeKB} KB (original ${kbOriginal} KB, ${width}x${height}px). Listo para guardar.`
+          mensaje: ` Esquema optimizado: ${sizeKB} KB (original ${kbOriginal} KB, ${width}x${height}px). Listo para guardar.`
         });
       }
 
@@ -2507,7 +2507,7 @@ export default function VisorMapeoPCB({
     setTool('select');
     setAvisoHudInline({
       tipo: 'exito',
-      texto: `🔌 Conector ${nombreSugerido} (${totalPines} pines) creado. Puedes vincularlo con la Bandeja FPC.`
+      texto: ` Conector ${nombreSugerido} (${totalPines} pines) creado. Puedes vincularlo con la Bandeja FPC.`
     });
   };
 
@@ -3039,7 +3039,7 @@ export default function VisorMapeoPCB({
     } else {
       setAvisoHudInline({
         tipo: 'exito',
-        texto: '✅ ¡Todos los pads pendientes han sido medidos!'
+        texto: ' ¡Todos los pads pendientes han sido medidos!'
       });
     }
   }, [padsMediblesCaraActual, selectedCompId, selectedPadId, soloPadsPendientes]);
@@ -3301,7 +3301,7 @@ export default function VisorMapeoPCB({
     playBeep();
     setAvisoHudInline({
       tipo: 'exito',
-      texto: `⚡ Se vincularon ${resultado.coincidenciasCount} pads con el FPC seleccionado.`
+      texto: ` Se vincularon ${resultado.coincidenciasCount} pads con el FPC seleccionado.`
     });
   };
 
@@ -3671,7 +3671,7 @@ export default function VisorMapeoPCB({
       }
       return copia;
     });
-    const etiqueta = nuevoModo === 'secuencial' ? '🔢 Secuencial (1→N)' : (nuevoModo === 'mst' ? '⚡ Auto (MST)' : '✏️ Manual');
+    const etiqueta = nuevoModo === 'secuencial' ? ' Secuencial (1→N)' : (nuevoModo === 'mst' ? ' Auto (MST)' : ' Manual');
     setAvisoHudInline({
       tipo: 'exito',
       texto: `Pista ${activeNetName}: modo ${etiqueta} aplicado.`
@@ -3696,7 +3696,7 @@ export default function VisorMapeoPCB({
     });
     setAvisoHudInline({
       tipo: 'info',
-      texto: '🗑️ Tramo eliminado (los pads y mediciones siguen intactos). Ctrl+Z para deshacer.'
+      texto: ' Tramo eliminado (los pads y mediciones siguen intactos). Ctrl+Z para deshacer.'
     });
   }, [guardarSnapshotHistorial]);
 
@@ -3723,7 +3723,7 @@ export default function VisorMapeoPCB({
     setModoConectarPistas(true);
     setAvisoHudInline({
       tipo: 'info',
-      texto: `🧹 Pistas de ${activeNetName} limpiadas. Haz clic en los pads en orden (1 → 2 → 3...) para unirlos.`
+      texto: ` Pistas de ${activeNetName} limpiadas. Haz clic en los pads en orden (1 → 2 → 3...) para unirlos.`
     });
   }, [rutaNetKeyActiva, activeNetName, guardarSnapshotHistorial]);
 
@@ -3755,7 +3755,7 @@ export default function VisorMapeoPCB({
     if (!esRedPropagable(pad?.netName) || padNorm !== activeNorm) {
       setAvisoHudInline({
         tipo: 'aviso',
-        texto: `⚠️ Este pad pertenece a otra red. Selecciona un pad de ${activeNetName}.`
+        texto: ` Este pad pertenece a otra red. Selecciona un pad de ${activeNetName}.`
       });
       return true;
     }
@@ -3772,7 +3772,7 @@ export default function VisorMapeoPCB({
       setPadOrigenConexion(padInfo);
       setAvisoHudInline({
         tipo: 'info',
-        texto: `🔗 Origen fijado en ${comp.nombre}:${pad.id}. Haz clic en el siguiente pad de ${activeNetName}.`
+        texto: ` Origen fijado en ${comp.nombre}:${pad.id}. Haz clic en el siguiente pad de ${activeNetName}.`
       });
       return true;
     }
@@ -3781,7 +3781,7 @@ export default function VisorMapeoPCB({
       setPadOrigenConexion(null);
       setAvisoHudInline({
         tipo: 'info',
-        texto: '🔀 Origen liberado. Haz clic en otro pad para iniciar una nueva rama en "T".'
+        texto: ' Origen liberado. Haz clic en otro pad para iniciar una nueva rama en "T".'
       });
       return true;
     }
@@ -3808,7 +3808,7 @@ export default function VisorMapeoPCB({
       setPadOrigenConexion(padInfo);
       setAvisoHudInline({
         tipo: 'aviso',
-        texto: `ℹ️ Esos dos puntos ya están unidos (no se duplican líneas). Continuando desde ${comp.nombre}:${pad.id}.`
+        texto: ` Esos dos puntos ya están unidos (no se duplican líneas). Continuando desde ${comp.nombre}:${pad.id}.`
       });
       return true;
     }
@@ -3827,7 +3827,7 @@ export default function VisorMapeoPCB({
     setPadOrigenConexion(padInfo);
     setAvisoHudInline({
       tipo: 'exito',
-      texto: `✅ Tramo unido hacia ${comp.nombre}:${pad.id}. Sigue haciendo clic para encadenar o Esc para terminar.`
+      texto: ` Tramo unido hacia ${comp.nombre}:${pad.id}. Sigue haciendo clic para encadenar o Esc para terminar.`
     });
     return true;
   }, [modoConectarPistas, puedeEditarMapa, activeNetName, rutaNetKeyActiva, padOrigenConexion, componentesVisibles, rutasRedes, guardarSnapshotHistorial]);
@@ -4069,12 +4069,12 @@ export default function VisorMapeoPCB({
       });
       setAvisoHudInline({
         tipo: 'exito',
-        texto: `🎥 Video WebM exportado correctamente (${titulo}).`
+        texto: ` Video WebM exportado correctamente (${titulo}).`
       });
     } catch (err) {
       setAvisoHudInline({
         tipo: 'alerta',
-        texto: `⚠️ No se pudo exportar el video: ${err?.message || 'Error desconocido'}`
+        texto: ` No se pudo exportar el video: ${err?.message || 'Error desconocido'}`
       });
     } finally {
       setExportandoVideoProgreso(null);
@@ -4184,8 +4184,8 @@ export default function VisorMapeoPCB({
     setAvisoHudInline({
       tipo: 'exito',
       texto: conMismaRed
-        ? `🔗 Clon de continuidad${ejeBloqueadoLabel}: ${nombreNuevo}${redPrincipalClon ? ` (${redPrincipalClon})` : ''}`
-        : `📋 Molde limpio${ejeBloqueadoLabel}: ${nombreNuevo}`
+        ? ` Clon de continuidad${ejeBloqueadoLabel}: ${nombreNuevo}${redPrincipalClon ? ` (${redPrincipalClon})` : ''}`
+        : ` Molde limpio${ejeBloqueadoLabel}: ${nombreNuevo}`
     });
   }, [puedeEditarMapa, selectedCompId, componentes, caraPlaca, guardarSnapshotHistorial]);
 
@@ -4254,12 +4254,12 @@ export default function VisorMapeoPCB({
     if (res && res.ok) {
       setAvisoHudInline({
         tipo: 'exito',
-        texto: `☁️ Boardview guardado (${res.sector} · A: ${res.compsA} | B: ${res.compsB})`
+        texto: ` Boardview guardado (${res.sector} · A: ${res.compsA} | B: ${res.compsB})`
       });
     } else if (res && res.ok === false) {
       setAvisoHudInline({
         tipo: 'alerta',
-        texto: `⚠️ Sin nube (${res.error}). Respaldado en este navegador.`
+        texto: ` Sin nube (${res.error}). Respaldado en este navegador.`
       });
     }
   }, [onGuardar, puedeEditarMapa, guardando, sectores, sectorPlaca, imgPlacaCaraAUrl, imgPlacaCaraBUrl, imgEsquemaUrl, componentes, rutasRedes, secuencias, contornoPlaca, colorPlacaBitmap]);
@@ -5182,7 +5182,7 @@ export default function VisorMapeoPCB({
                       display: 'flex',
                       alignItems: 'center',
                       gap: '3px',
-                      background: '#1f2937',
+                      background: '#161920',
                       border: '1px solid #3b82f6',
                       color: '#60a5fa',
                       padding: '3px 7px',
@@ -5213,7 +5213,7 @@ export default function VisorMapeoPCB({
                     padding: '3px 8px',
                     borderRadius: '4px',
                     border: 'none',
-                    backgroundColor: caraPlaca === 'A' ? '#1f2937' : 'transparent',
+                    backgroundColor: caraPlaca === 'A' ? '#161920' : 'transparent',
                     color: caraPlaca === 'A' ? '#f3f4f6' : '#8b92a5',
                     fontWeight: 600,
                     fontSize: '0.71rem',
@@ -5238,7 +5238,7 @@ export default function VisorMapeoPCB({
                     padding: '3px 8px',
                     borderRadius: '4px',
                     border: 'none',
-                    backgroundColor: caraPlaca === 'B' ? '#1f2937' : 'transparent',
+                    backgroundColor: caraPlaca === 'B' ? '#161920' : 'transparent',
                     color: caraPlaca === 'B' ? '#f3f4f6' : '#8b92a5',
                     fontWeight: 600,
                     fontSize: '0.71rem',
@@ -5268,7 +5268,7 @@ export default function VisorMapeoPCB({
               }}>
                 {sectorPlaca === 'Placa Completa' ? (
                   <>
-                    <span style={{ color: '#00ffff' }}>📐 Placa Completa</span>
+                    <span style={{ color: '#38bdf8' }}> Placa Completa</span>
                     <span style={{ opacity: 0.6 }}>·</span>
                     <span style={{ color: caraPlaca === 'A' ? '#60a5fa' : '#c084fc' }}>Cara {caraPlaca} (Macro)</span>
                   </>
@@ -5276,10 +5276,10 @@ export default function VisorMapeoPCB({
                   <>
                     <span style={{ color: caraPlaca === 'A' ? '#60a5fa' : '#c084fc' }}>Cara {caraPlaca}</span>
                     <span style={{ opacity: 0.6 }}>·</span>
-                    <span style={{ color: '#00ffff' }}>🔍 {sectorPlaca}</span>
+                    <span style={{ color: '#38bdf8' }}> {sectorPlaca}</span>
                   </>
                 )}
-                <span style={{ fontSize: '0.62rem', opacity: 0.85 }}>({sectorActivoInfo.tieneDatos ? '🟢 Mapeado' : '⚪ Sin datos'})</span>
+                <span style={{ fontSize: '0.62rem', opacity: 0.85 }}>({sectorActivoInfo.tieneDatos ? ' Mapeado' : ' Sin datos'})</span>
               </span>
 
               {/* Botón Explorador Modal */}
@@ -5290,7 +5290,7 @@ export default function VisorMapeoPCB({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '4px',
-                  background: '#1f2937',
+                  background: '#161920',
                   border: '1px solid #4b5563',
                   color: '#38bdf8',
                   padding: '3px 8px',
@@ -5372,14 +5372,14 @@ export default function VisorMapeoPCB({
                   onClick={() => setModoHilos(prev => prev === 'activo' ? 'todos' : (prev === 'todos' ? 'off' : 'activo'))}
                   style={{
                     ...styles.imgBtn,
-                    backgroundColor: modoHilos === 'off' ? '#111827' : (modoHilos === 'todos' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(6, 182, 212, 0.18)'),
-                    borderColor: modoHilos === 'off' ? '#374151' : (modoHilos === 'todos' ? '#10b981' : '#06b6d4'),
+                    backgroundColor: modoHilos === 'off' ? '#111317' : (modoHilos === 'todos' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(6, 182, 212, 0.18)'),
+                    borderColor: modoHilos === 'off' ? '#1f242d' : (modoHilos === 'todos' ? '#10b981' : '#06b6d4'),
                     color: modoHilos === 'off' ? '#9ca3af' : (modoHilos === 'todos' ? '#34d399' : '#22d3ee'),
                     fontWeight: 'bold'
                   }}
                   title="Alternar Hilos Borneo (Red Activa / Todas / Off)"
                 >
-                  🔗 Hilos: {modoHilos === 'activo' ? 'Activa' : (modoHilos === 'todos' ? 'Todas' : 'Off')}
+                   Hilos: {modoHilos === 'activo' ? 'Activa' : (modoHilos === 'todos' ? 'Todas' : 'Off')}
                 </button>
                 {activeNetName && esRedPropagable(activeNetName) && (
                   <button
@@ -5387,8 +5387,8 @@ export default function VisorMapeoPCB({
                     onClick={() => (reproduccionActiva?.modo === 'red' ? setReproduccionActiva(null) : iniciarAnimacionRedActiva())}
                     style={{
                       ...styles.imgBtn,
-                      backgroundColor: reproduccionActiva?.modo === 'red' ? 'rgba(16, 185, 129, 0.25)' : '#1f2937',
-                      borderColor: reproduccionActiva?.modo === 'red' ? '#10b981' : '#374151',
+                      backgroundColor: reproduccionActiva?.modo === 'red' ? 'rgba(16, 185, 129, 0.25)' : '#161920',
+                      borderColor: reproduccionActiva?.modo === 'red' ? '#10b981' : '#1f242d',
                       color: reproduccionActiva?.modo === 'red' ? '#34d399' : '#e5e7eb',
                       fontWeight: 'bold'
                     }}
@@ -5403,14 +5403,14 @@ export default function VisorMapeoPCB({
                     onClick={() => setPanelSecuenciasAbierto(prev => !prev)}
                     style={{
                       ...styles.imgBtn,
-                      backgroundColor: panelSecuenciasAbierto ? 'rgba(245, 158, 11, 0.22)' : '#1f2937',
-                      borderColor: panelSecuenciasAbierto ? '#f59e0b' : '#374151',
+                      backgroundColor: panelSecuenciasAbierto ? 'rgba(245, 158, 11, 0.22)' : '#161920',
+                      borderColor: panelSecuenciasAbierto ? '#f59e0b' : '#1f242d',
                       color: panelSecuenciasAbierto ? '#fbbf24' : '#e5e7eb',
                       fontWeight: 'bold'
                     }}
                     title="Ver secuencias animadas de funcionamiento de este sector"
                   >
-                    🎬 Secuencias ({secuencias.length})
+                     Secuencias ({secuencias.length})
                   </button>
                 )}
                 {Boolean(imgEsquemaUrl) && (
@@ -5419,14 +5419,14 @@ export default function VisorMapeoPCB({
                     onClick={() => setCapaActiva(prev => prev === 'placa' ? 'esquema' : 'placa')}
                     style={{
                       ...styles.imgBtn,
-                      backgroundColor: capaActiva === 'esquema' ? 'rgba(139, 92, 246, 0.25)' : '#1f2937',
-                      borderColor: capaActiva === 'esquema' ? '#8b5cf6' : '#374151',
+                      backgroundColor: capaActiva === 'esquema' ? 'rgba(139, 92, 246, 0.25)' : '#161920',
+                      borderColor: capaActiva === 'esquema' ? '#8b5cf6' : '#1f242d',
                       color: capaActiva === 'esquema' ? '#c4b5fd' : '#e5e7eb',
                       fontWeight: 'bold'
                     }}
                     title="Alternar entre Foto de Placa y Diagrama Esquemático"
                   >
-                    {capaActiva === 'placa' ? '🗺️ Ver Esquema' : '📸 Ver Placa'}
+                    {capaActiva === 'placa' ? ' Ver Esquema' : ' Ver Placa'}
                   </button>
                 )}
               </div>
@@ -5434,7 +5434,7 @@ export default function VisorMapeoPCB({
 
             {/* Selector de Herramientas (Oculto en Modo Solo Ver) */}
             {!esModoVista && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '3px', background: '#111827', padding: '3px 4px', borderRadius: '8px', border: '1px solid #374151' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '3px', background: '#111317', padding: '3px 4px', borderRadius: '8px', border: '1px solid #1f242d' }}>
                 <button
                   onClick={() => { setTool('select'); setDrawingStep(0); }}
                   style={{
@@ -5524,7 +5524,7 @@ export default function VisorMapeoPCB({
                 </button>
 
                 {/* Separador sutil */}
-                <div style={{ width: '1px', height: '18px', background: '#374151', margin: '0 2px' }} />
+                <div style={{ width: '1px', height: '18px', background: '#1f242d', margin: '0 2px' }} />
 
                 {/* Botones Deshacer y Rehacer */}
                 <button
@@ -5560,7 +5560,7 @@ export default function VisorMapeoPCB({
                   <RotateCw size={13} /> <span style={{ fontSize: '0.66rem' }}>Ctrl+Y</span>
                 </button>
 
-                <div style={{ width: '1px', height: '18px', background: '#374151', margin: '0 2px' }} />
+                <div style={{ width: '1px', height: '18px', background: '#1f242d', margin: '0 2px' }} />
 
                 {/* Botón Guía Rápida y Atajos (?) */}
                 <button
@@ -5585,7 +5585,7 @@ export default function VisorMapeoPCB({
             )}
 
             {tool === 'drawSMD' && puedeEditarMapa && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', animation: 'fadeIn 0.3s', background: '#0f172a', padding: '3px 8px', borderRadius: '8px', border: '1px solid #f59e0b', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', animation: 'fadeIn 0.3s', background: '#090a0c', padding: '3px 8px', borderRadius: '8px', border: '1px solid #f59e0b', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '0.7rem', color: '#fbbf24', fontWeight: 'bold' }}>Dibujar:</span>
                 <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap' }}>
                   {[
@@ -5614,8 +5614,8 @@ export default function VisorMapeoPCB({
                         style={{
                           padding: '3px 7px',
                           borderRadius: '5px',
-                          border: isSel ? `1px solid ${item.color}` : '1px solid #334155',
-                          background: isSel ? `${item.color}22` : '#1e293b',
+                          border: isSel ? `1px solid ${item.color}` : '1px solid #1f242d',
+                          background: isSel ? `${item.color}22` : '#161920',
                           color: isSel ? item.color : '#94a3b8',
                           fontSize: '0.67rem',
                           fontWeight: isSel ? 'bold' : 'normal',
@@ -5630,7 +5630,7 @@ export default function VisorMapeoPCB({
                   })}
                 </div>
                 {tipoDrawing === 'Peine_FPC' && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '1px 6px', background: '#111827', borderRadius: '5px', border: '1px solid #0d9488' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '1px 6px', background: '#111317', borderRadius: '5px', border: '1px solid #0d9488' }}>
                     <span style={{ fontSize: '0.65rem', color: '#2dd4bf', fontWeight: 'bold' }}>Pines:</span>
                     <input
                       type="number"
@@ -5644,7 +5644,7 @@ export default function VisorMapeoPCB({
                     <select
                       value={peineFpcFilas}
                       onChange={(e) => setPeineFpcFilas(parseInt(e.target.value))}
-                      style={{ background: '#1f2937', color: '#e5e7eb', border: '1px solid #374151', borderRadius: '4px', fontSize: '0.66rem', padding: '2px 4px' }}
+                      style={{ background: '#161920', color: '#e5e7eb', border: '1px solid #1f242d', borderRadius: '4px', fontSize: '0.66rem', padding: '2px 4px' }}
                       title="Distribución en 1 o 2 filas"
                     >
                       <option value={2}>2 filas</option>
@@ -5668,7 +5668,7 @@ export default function VisorMapeoPCB({
               <>
                 <div style={styles.divider} />
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#111827', padding: '3px 4px', borderRadius: '8px', border: '1px solid #374151' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#111317', padding: '3px 4px', borderRadius: '8px', border: '1px solid #1f242d' }}>
                   <span style={{ fontSize: '0.68rem', color: '#9ca3af', fontWeight: 'bold', marginLeft: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}>
                     <Gauge size={13} /> Escala:
                   </span>
@@ -5712,9 +5712,9 @@ export default function VisorMapeoPCB({
                   onClick={() => setAutoHoldActivo(!autoHoldActivo)}
                   style={{
                     ...styles.btn,
-                    backgroundColor: autoHoldActivo ? 'rgba(16, 185, 129, 0.2)' : '#1f2937',
+                    backgroundColor: autoHoldActivo ? 'rgba(16, 185, 129, 0.2)' : '#161920',
                     color: autoHoldActivo ? '#10b981' : '#9ca3af',
-                    border: autoHoldActivo ? '1px solid #10b981' : '1px solid #374151',
+                    border: autoHoldActivo ? '1px solid #10b981' : '1px solid #1f242d',
                     boxShadow: autoHoldActivo ? '0 0 10px rgba(16,185,129,0.4)' : 'none'
                   }}
                   title="Captura automática de multímetro al estabilizar y auto-avance"
@@ -5750,7 +5750,7 @@ export default function VisorMapeoPCB({
                 }}
                 style={{
                   ...styles.btn,
-                  backgroundColor: drawerFpcAbierto ? '#0284c7' : '#1e293b',
+                  backgroundColor: drawerFpcAbierto ? '#0284c7' : '#161920',
                   color: drawerFpcAbierto ? '#ffffff' : '#38bdf8',
                   border: '1px solid #0284c7'
                 }}
@@ -5764,7 +5764,7 @@ export default function VisorMapeoPCB({
 
             {/* Buscador Rápido */}
             <div style={{ position: 'relative' }}>
-              <div style={{ display: 'flex', alignItems: 'center', backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '6px', padding: '2px 8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', backgroundColor: '#111317', border: '1px solid #1f242d', borderRadius: '6px', padding: '2px 8px' }}>
                 <Search size={14} color="#9ca3af" />
                 <input
                   type="text"
@@ -5790,7 +5790,7 @@ export default function VisorMapeoPCB({
                       style={styles.searchResultItem}
                     >
                       <div>
-                        <strong style={{ color: '#00ffff' }}>{c.nombre}</strong>
+                        <strong style={{ color: '#38bdf8' }}>{c.nombre}</strong>
                         <span style={{ fontSize: '0.7rem', color: '#9ca3af', marginLeft: '6px' }}>({c.tipo})</span>
                       </div>
                       <div style={{ fontSize: '0.65rem', color: '#6b7280' }}>
@@ -5810,10 +5810,10 @@ export default function VisorMapeoPCB({
                 <button
                   type="button"
                   onClick={limpiarMedicionesPrueba}
-                  style={{ ...styles.btn, backgroundColor: '#1f2937', color: '#f87171', border: '1px solid #374151', fontSize: '0.72rem' }}
+                  style={{ ...styles.btn, backgroundColor: '#161920', color: '#f87171', border: '1px solid #1f242d', fontSize: '0.72rem' }}
                   title="Borrar todas las mediciones de prueba de esta placa para empezar otra"
                 >
-                  🧹 Limpiar Pruebas
+                   Limpiar Pruebas
                 </button>
                 {puedeEditar && (
                   <button
@@ -5822,7 +5822,7 @@ export default function VisorMapeoPCB({
                     style={{ ...styles.btn, backgroundColor: '#0284c7', color: '#fff', fontSize: '0.72rem' }}
                     title={`Copiar las mediciones actuales de ${activeScale.toUpperCase()} como valores de Referencia (Placa Buena)`}
                   >
-                    ⬆ Pasar a Placa Buena
+                     Pasar a Placa Buena
                   </button>
                 )}
               </>
@@ -5870,20 +5870,20 @@ export default function VisorMapeoPCB({
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
 
             {/* Selector rápido Foto / Esquema */}
-            <div style={{ display: 'flex', background: '#111827', padding: '2px', borderRadius: '6px', border: '1px solid #374151' }}>
+            <div style={{ display: 'flex', background: '#111317', padding: '2px', borderRadius: '6px', border: '1px solid #1f242d' }}>
               <button
                 onClick={() => setCapaActiva('placa')}
                 style={{ ...styles.capaBtn, ...(capaActiva === 'placa' && styles.capaBtnActive) }}
                 title={`Capa de Imagen de Placa: Cara ${caraPlaca} del sector "${sectorPlaca}"`}
               >
-                📸 Foto Placa
+                 Foto Placa
               </button>
               <button
                 onClick={() => setCapaActiva('esquema')}
                 style={{ ...styles.capaBtn, ...(capaActiva === 'esquema' && styles.capaBtnActive) }}
                 title={`Capa de Diagrama Esquemático del sector "${sectorPlaca}"`}
               >
-                🗺️ Esquema
+                 Esquema
               </button>
             </div>
 
@@ -5894,8 +5894,8 @@ export default function VisorMapeoPCB({
                 onClick={() => { setPopoverCapasAbierto(prev => !prev); setPopoverMatrizAbierto(false); }}
                 style={{
                   ...styles.imgBtn,
-                  backgroundColor: popoverCapasAbierto ? '#1e3a8a' : '#1f2937',
-                  borderColor: popoverCapasAbierto ? '#3b82f6' : '#374151',
+                  backgroundColor: popoverCapasAbierto ? '#1e3a8a' : '#161920',
+                  borderColor: popoverCapasAbierto ? '#3b82f6' : '#1f242d',
                   color: popoverCapasAbierto ? '#93c5fd' : '#e5e7eb'
                 }}
                 title="Gestionar foto, esquema, opacidad y subida de imágenes"
@@ -5910,8 +5910,8 @@ export default function VisorMapeoPCB({
                   left: 0,
                   zIndex: 200,
                   width: '320px',
-                  backgroundColor: '#0f172a',
-                  border: '1px solid #334155',
+                  backgroundColor: '#090a0c',
+                  border: '1px solid #1f242d',
                   borderRadius: '10px',
                   padding: '12px',
                   boxShadow: '0 14px 35px rgba(0,0,0,0.75)',
@@ -5919,9 +5919,9 @@ export default function VisorMapeoPCB({
                   flexDirection: 'column',
                   gap: '10px'
                 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '6px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #161920', paddingBottom: '6px' }}>
                     <strong style={{ fontSize: '0.75rem', color: '#38bdf8' }}>
-                      {capaActiva === 'placa' ? `📸 Foto Placa (Cara ${caraPlaca})` : '🗺️ Capa Esquemático'}
+                      {capaActiva === 'placa' ? ` Foto Placa (Cara ${caraPlaca})` : ' Capa Esquemático'}
                     </strong>
                     <button type="button" onClick={() => setPopoverCapasAbierto(false)} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: 0 }}>
                       <X size={14} />
@@ -5978,7 +5978,7 @@ export default function VisorMapeoPCB({
 
                       {activeImgPlacaUrl && activeImgPlacaUrl !== IMAGEN_PREDETERMINADA && (
                         <div style={{ fontSize: '0.66rem', color: '#38bdf8', background: 'rgba(56,189,248,0.08)', padding: '4px 8px', borderRadius: '5px', border: '1px solid rgba(56,189,248,0.25)' }}>
-                          {esUrlFirebaseStorage(activeImgPlacaUrl) ? '☁️ Firebase Storage' : '⚡ WebP Optimizado'} · {placaSize.w}×{placaSize.h}px
+                          {esUrlFirebaseStorage(activeImgPlacaUrl) ? ' Firebase Storage' : ' WebP Optimizado'} · {placaSize.w}×{placaSize.h}px
                         </div>
                       )}
                     </>
@@ -6023,7 +6023,7 @@ export default function VisorMapeoPCB({
 
                       {Boolean(imgEsquemaUrl) && (
                         <div style={{ fontSize: '0.66rem', color: '#c084fc', background: 'rgba(168,85,247,0.08)', padding: '4px 8px', borderRadius: '5px', border: '1px solid rgba(168,85,247,0.25)' }}>
-                          {esUrlFirebaseStorage(imgEsquemaUrl) ? '☁️ Firebase Storage' : '⚡ WebP Optimizado'} · {esquemaSize.w}×{esquemaSize.h}px
+                          {esUrlFirebaseStorage(imgEsquemaUrl) ? ' Firebase Storage' : ' WebP Optimizado'} · {esquemaSize.w}×{esquemaSize.h}px
                         </div>
                       )}
                     </>
@@ -6043,14 +6043,14 @@ export default function VisorMapeoPCB({
               onClick={() => setModoHilos(prev => prev === 'activo' ? 'todos' : (prev === 'todos' ? 'off' : 'activo'))}
               style={{
                 ...styles.imgBtn,
-                backgroundColor: modoHilos === 'off' ? '#111827' : (modoHilos === 'todos' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(6, 182, 212, 0.18)'),
-                borderColor: modoHilos === 'off' ? '#374151' : (modoHilos === 'todos' ? '#10b981' : '#06b6d4'),
+                backgroundColor: modoHilos === 'off' ? '#111317' : (modoHilos === 'todos' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(6, 182, 212, 0.18)'),
+                borderColor: modoHilos === 'off' ? '#1f242d' : (modoHilos === 'todos' ? '#10b981' : '#06b6d4'),
                 color: modoHilos === 'off' ? '#9ca3af' : (modoHilos === 'todos' ? '#34d399' : '#22d3ee'),
                 fontWeight: 'bold'
               }}
               title="Hilos visuales estilo Borneo: alterna entre Red Activa, Todas las Redes o Desactivado (0 bytes extra en Firestore)"
             >
-              🔗 Hilos: {modoHilos === 'activo' ? 'Red Activa' : (modoHilos === 'todos' ? 'Todas' : 'Off')}
+               Hilos: {modoHilos === 'activo' ? 'Red Activa' : (modoHilos === 'todos' ? 'Todas' : 'Off')}
             </button>
 
             {/* Filtros de Capas Vectoriales */}
@@ -6074,8 +6074,8 @@ export default function VisorMapeoPCB({
                   onClick={() => setPanelSecuenciasAbierto(prev => !prev)}
                   style={{
                     ...styles.imgBtn,
-                    backgroundColor: panelSecuenciasAbierto ? 'rgba(245, 158, 11, 0.22)' : '#1f2937',
-                    borderColor: panelSecuenciasAbierto ? '#f59e0b' : '#374151',
+                    backgroundColor: panelSecuenciasAbierto ? 'rgba(245, 158, 11, 0.22)' : '#161920',
+                    borderColor: panelSecuenciasAbierto ? '#f59e0b' : '#1f242d',
                     color: panelSecuenciasAbierto ? '#fbbf24' : '#e5e7eb',
                     fontWeight: 'bold'
                   }}
@@ -6083,7 +6083,7 @@ export default function VisorMapeoPCB({
                     ? 'Crear secuencias multi-red, animar flujo paso a paso y exportar video WebM'
                     : 'Reproducir secuencias guardadas de este sector'}
                 >
-                  🎬 Secuencias {secuencias.length > 0 ? `(${secuencias.length})` : ''}
+                   Secuencias {secuencias.length > 0 ? `(${secuencias.length})` : ''}
                 </button>
               </>
             )}
@@ -6098,9 +6098,9 @@ export default function VisorMapeoPCB({
                     onClick={() => { setPopoverMatrizAbierto(prev => !prev); setPopoverCapasAbierto(false); }}
                     style={{
                       ...styles.imgBtn,
-                      backgroundColor: matrizActiva ? 'rgba(0,255,255,0.16)' : '#1f2937',
-                      borderColor: matrizActiva ? '#00ffff' : '#374151',
-                      color: matrizActiva ? '#00ffff' : '#9ca3af',
+                      backgroundColor: matrizActiva ? 'rgba(0,255,255,0.16)' : '#161920',
+                      borderColor: matrizActiva ? '#38bdf8' : '#1f242d',
+                      color: matrizActiva ? '#38bdf8' : '#9ca3af',
                       fontWeight: matrizActiva ? 'bold' : 'normal'
                     }}
                     title="Clonar componentes en matriz (arrastrar el nodo cyan)"
@@ -6113,8 +6113,8 @@ export default function VisorMapeoPCB({
                       top: 'calc(100% + 6px)',
                       left: 0,
                       zIndex: 200,
-                      backgroundColor: '#0f172a',
-                      border: '1px solid #334155',
+                      backgroundColor: '#090a0c',
+                      border: '1px solid #1f242d',
                       borderRadius: '8px',
                       padding: '10px 12px',
                       boxShadow: '0 12px 30px rgba(0,0,0,0.75)',
@@ -6125,7 +6125,7 @@ export default function VisorMapeoPCB({
                     }}>
                       <label style={styles.checkboxLabel}>
                         <input type="checkbox" checked={matrizActiva} onChange={(e) => setMatrizActiva(e.target.checked)} />
-                        <span style={{ color: matrizActiva ? '#00ffff' : '#e5e7eb', fontWeight: 'bold' }}>Activar Clonado Matriz</span>
+                        <span style={{ color: matrizActiva ? '#38bdf8' : '#e5e7eb', fontWeight: 'bold' }}>Activar Clonado Matriz</span>
                       </label>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Filas:</span>
@@ -6143,7 +6143,7 @@ export default function VisorMapeoPCB({
 
           {/* Indicador de Línea Activa + Controles de Topología de Pistas (1→N, Auto, Manual, Unir, Limpiar, Reset Codos) */}
           {activeNetName && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.73rem', color: '#00ffff', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.73rem', color: '#38bdf8', flexWrap: 'wrap' }}>
               <span>Línea Activa:</span>
               <strong style={{ background: 'rgba(0,255,255,0.15)', padding: '2px 8px', borderRadius: '4px', border: '1px solid rgba(0,255,255,0.3)' }}>
                 {activeNetName}
@@ -6151,7 +6151,7 @@ export default function VisorMapeoPCB({
               {puedeEditarMapa && esRedPropagable(activeNetName) && (
                 <>
                   {/* Selector compacto de modo de topología */}
-                  <div style={{ display: 'inline-flex', alignItems: 'center', background: '#0b1120', border: '1px solid #334155', borderRadius: '6px', padding: '1px', gap: '2px' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', background: '#0b1120', border: '1px solid #1f242d', borderRadius: '6px', padding: '1px', gap: '2px' }}>
                     <button
                       type="button"
                       onClick={() => cambiarModoTopologiaRed('secuencial')}
@@ -6167,7 +6167,7 @@ export default function VisorMapeoPCB({
                       }}
                       title="Conectar pads en el orden exacto en que fueron creados (1→2→3→4→5)"
                     >
-                      🔢 1→N
+                       1→N
                     </button>
                     <button
                       type="button"
@@ -6184,7 +6184,7 @@ export default function VisorMapeoPCB({
                       }}
                       title="Conectar automáticamente por cercanía (Árbol MST)"
                     >
-                      ⚡ Auto
+                       Auto
                     </button>
                     <button
                       type="button"
@@ -6201,7 +6201,7 @@ export default function VisorMapeoPCB({
                       }}
                       title="Topología manual: edita qué pads se conectan entre sí"
                     >
-                      ✏️ Manual
+                       Manual
                     </button>
                   </div>
 
@@ -6226,7 +6226,7 @@ export default function VisorMapeoPCB({
                     }}
                     title="Haz clic en Pad 1 → Pad 2 → Pad 3 para unir pistas en orden. Clic en el mismo pad abre otra rama en T. (Esc para salir)"
                   >
-                    {modoConectarPistas ? '🔗 Conectando… (Esc)' : '🔗 Unir Pistas'}
+                    {modoConectarPistas ? ' Conectando… (Esc)' : ' Unir Pistas'}
                   </button>
 
                   {/* Botón Limpiar Pistas de la red activa */}
@@ -6243,7 +6243,7 @@ export default function VisorMapeoPCB({
                     }}
                     title="Borra solo las líneas de esta red (sin borrar pads ni mediciones) y activa Unir Pistas para rehacerlas desde cero"
                   >
-                    🧹 Limpiar Pistas
+                     Limpiar Pistas
                   </button>
 
                   {/* Botón Resetear Codos Manuales */}
@@ -6378,7 +6378,7 @@ export default function VisorMapeoPCB({
               >
                 <strong style={{ color: '#38bdf8' }}>
                   {reproduccionActiva.enPuente && reproduccionActiva.compPuenteNombre
-                    ? `⚡ Cruza ${reproduccionActiva.compPuenteNombre}`
+                    ? ` Cruza ${reproduccionActiva.compPuenteNombre}`
                     : `Paso ${reproduccionActiva.pasoIdx + 1}/${reproduccionActiva.pasos.length}: ${reproduccionActiva.pasos[reproduccionActiva.pasoIdx]?.netName || ''}`}
                 </strong>
                 {reproduccionActiva.pasos[reproduccionActiva.pasoIdx]?.etiqueta && !reproduccionActiva.enPuente && (
@@ -6400,7 +6400,7 @@ export default function VisorMapeoPCB({
                     const nextVel = prev.velocidad === 1 ? 1.5 : (prev.velocidad === 1.5 ? 0.5 : 1);
                     return { ...prev, velocidad: nextVel };
                   })}
-                  style={{ background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '6px', padding: '3px 7px', cursor: 'pointer', fontSize: '0.68rem' }}
+                  style={{ background: '#161920', color: '#e2e8f0', border: '1px solid #1f242d', borderRadius: '6px', padding: '3px 7px', cursor: 'pointer', fontSize: '0.68rem' }}
                   title="Cambiar velocidad de animación"
                 >
                   {reproduccionActiva.velocidad}x
@@ -6409,9 +6409,9 @@ export default function VisorMapeoPCB({
                   type="button"
                   onClick={() => setReproduccionActiva(prev => prev ? { ...prev, loop: !prev.loop } : null)}
                   style={{
-                    background: reproduccionActiva.loop ? 'rgba(16, 185, 129, 0.2)' : '#1e293b',
+                    background: reproduccionActiva.loop ? 'rgba(16, 185, 129, 0.2)' : '#161920',
                     color: reproduccionActiva.loop ? '#34d399' : '#94a3b8',
-                    border: '1px solid #334155',
+                    border: '1px solid #1f242d',
                     borderRadius: '6px',
                     padding: '3px 7px',
                     cursor: 'pointer',
@@ -6419,7 +6419,7 @@ export default function VisorMapeoPCB({
                   }}
                   title="Alternar bucle infinito"
                 >
-                  🔁
+                  
                 </button>
                 {puedeEditarMapa && (
                   <button
@@ -6438,7 +6438,7 @@ export default function VisorMapeoPCB({
                     }}
                     title="Exportar esta secuencia animada como video .webm (100% en tu navegador)"
                   >
-                    {exportandoVideoProgreso !== null ? `⏳ ${exportandoVideoProgreso}%` : '🎥 Video'}
+                    {exportandoVideoProgreso !== null ? ` ${exportandoVideoProgreso}%` : ' Video'}
                   </button>
                 )}
                 <button
@@ -6465,7 +6465,7 @@ export default function VisorMapeoPCB({
                   width: '340px',
                   maxHeight: '80vh',
                   overflowY: 'auto',
-                  backgroundColor: '#0f172a',
+                  backgroundColor: '#090a0c',
                   border: '1.5px solid #f59e0b',
                   borderRadius: '12px',
                   padding: '14px',
@@ -6476,19 +6476,19 @@ export default function VisorMapeoPCB({
                   gap: '10px'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1e293b', paddingBottom: '8px' }}>
-                  <strong style={{ color: '#fbbf24', fontSize: '0.82rem' }}>🎬 Secuencias de Funcionamiento ({sectorPlaca})</strong>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #161920', paddingBottom: '8px' }}>
+                  <strong style={{ color: '#fbbf24', fontSize: '0.82rem' }}> Secuencias de Funcionamiento ({sectorPlaca})</strong>
                   <button type="button" onClick={() => setPanelSecuenciasAbierto(false)} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', fontWeight: 'bold' }}>✕</button>
                 </div>
 
                 {secuencias.length === 0 ? (
-                  <div style={{ fontSize: '0.74rem', color: '#94a3b8', background: '#111827', padding: '10px', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '0.74rem', color: '#94a3b8', background: '#111317', padding: '10px', borderRadius: '8px' }}>
                     No hay secuencias guardadas en este sector todavía.
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     {secuencias.map(seq => (
-                      <div key={seq.id} style={{ background: '#111827', border: '1px solid #1f2937', borderRadius: '8px', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                      <div key={seq.id} style={{ background: '#111317', border: '1px solid #161920', borderRadius: '8px', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                           <strong style={{ fontSize: '0.76rem', color: '#38bdf8' }}>{seq.nombre}</strong>
                           <span style={{ fontSize: '0.66rem', color: '#94a3b8' }}>{(seq.pasos || []).length} pasos</span>
@@ -6521,7 +6521,7 @@ export default function VisorMapeoPCB({
                                 style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '5px', padding: '3px 8px', fontSize: '0.68rem', fontWeight: 'bold', cursor: 'pointer' }}
                                 title="Exportar video .webm (exclusivo de Estudio)"
                               >
-                                {exportandoVideoProgreso !== null ? `⏳ ${exportandoVideoProgreso}%` : '🎥 Video'}
+                                {exportandoVideoProgreso !== null ? ` ${exportandoVideoProgreso}%` : ' Video'}
                               </button>
                               <button
                                 type="button"
@@ -6530,9 +6530,9 @@ export default function VisorMapeoPCB({
                                   setSecuenciaDraftNombre(seq.nombre || '');
                                   setSecuenciaDraftPasos(Array.isArray(seq.pasos) ? seq.pasos : []);
                                 }}
-                                style={{ background: '#1e293b', color: '#cbd5e1', border: '1px solid #334155', borderRadius: '5px', padding: '3px 7px', fontSize: '0.66rem', cursor: 'pointer' }}
+                                style={{ background: '#161920', color: '#cbd5e1', border: '1px solid #1f242d', borderRadius: '5px', padding: '3px 7px', fontSize: '0.66rem', cursor: 'pointer' }}
                               >
-                                ✏️
+                                
                               </button>
                               <button
                                 type="button"
@@ -6542,7 +6542,7 @@ export default function VisorMapeoPCB({
                                 }}
                                 style={{ background: 'rgba(220,38,38,0.2)', color: '#f87171', border: '1px solid rgba(220,38,38,0.4)', borderRadius: '5px', padding: '3px 7px', fontSize: '0.66rem', cursor: 'pointer' }}
                               >
-                                🗑️
+                                
                               </button>
                             </>
                           )}
@@ -6554,16 +6554,16 @@ export default function VisorMapeoPCB({
 
                 {/* Creador / Editor de Secuencias (EXCLUSIVO DE MODO ESTUDIO) */}
                 {puedeEditarMapa && (
-                  <div style={{ borderTop: '1px solid #1e293b', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                  <div style={{ borderTop: '1px solid #161920', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '7px' }}>
                     <strong style={{ fontSize: '0.74rem', color: '#34d399' }}>
-                      {secuenciaEditandoId ? '✏️ Editando Secuencia' : '➕ Nueva Secuencia Multi-Red'}
+                      {secuenciaEditandoId ? ' Editando Secuencia' : ' Nueva Secuencia Multi-Red'}
                     </strong>
                     <input
                       type="text"
                       placeholder="Ej: Ruta de Carga VBUS → OVP → VSYS"
                       value={secuenciaDraftNombre}
                       onChange={(e) => setSecuenciaDraftNombre(e.target.value)}
-                      style={{ background: '#090d16', color: '#f8fafc', border: '1px solid #334155', borderRadius: '6px', padding: '5px 8px', fontSize: '0.73rem' }}
+                      style={{ background: '#090d16', color: '#f8fafc', border: '1px solid #1f242d', borderRadius: '6px', padding: '5px 8px', fontSize: '0.73rem' }}
                     />
                     <div style={{ display: 'flex', gap: '5px' }}>
                       <select
@@ -6574,7 +6574,7 @@ export default function VisorMapeoPCB({
                           setSecuenciaDraftPasos(prev => [...prev, { netName: val, sentido: 1, etiqueta: '' }]);
                           e.target.value = '';
                         }}
-                        style={{ flex: 1, background: '#090d16', color: '#f8fafc', border: '1px solid #334155', borderRadius: '6px', padding: '4px 6px', fontSize: '0.71rem' }}
+                        style={{ flex: 1, background: '#090d16', color: '#f8fafc', border: '1px solid #1f242d', borderRadius: '6px', padding: '4px 6px', fontSize: '0.71rem' }}
                       >
                         <option value="">+ Agregar red del sector...</option>
                         {redesDisponiblesSector.map(r => (
@@ -6586,7 +6586,7 @@ export default function VisorMapeoPCB({
                     {secuenciaDraftPasos.length > 0 && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '150px', overflowY: 'auto' }}>
                         {secuenciaDraftPasos.map((paso, idx) => (
-                          <div key={`${paso.netName}_${idx}`} style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#1e293b', padding: '4px 6px', borderRadius: '6px', fontSize: '0.68rem' }}>
+                          <div key={`${paso.netName}_${idx}`} style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#161920', padding: '4px 6px', borderRadius: '6px', fontSize: '0.68rem' }}>
                             <span style={{ color: '#38bdf8', fontWeight: 'bold' }}>{idx + 1}.</span>
                             <span style={{ color: '#f8fafc', fontWeight: 'bold', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{paso.netName}</span>
                             <input
@@ -6597,12 +6597,12 @@ export default function VisorMapeoPCB({
                                 const txt = e.target.value;
                                 setSecuenciaDraftPasos(prev => prev.map((p, i) => i === idx ? { ...p, etiqueta: txt } : p));
                               }}
-                              style={{ width: '90px', background: '#090d16', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '4px', padding: '2px 4px', fontSize: '0.65rem' }}
+                              style={{ width: '90px', background: '#090d16', color: '#e2e8f0', border: '1px solid #1f242d', borderRadius: '4px', padding: '2px 4px', fontSize: '0.65rem' }}
                             />
                             <button
                               type="button"
                               onClick={() => setSecuenciaDraftPasos(prev => prev.map((p, i) => i === idx ? { ...p, sentido: p.sentido === -1 ? 1 : -1 } : p))}
-                              style={{ background: '#0f172a', color: '#38bdf8', border: '1px solid #334155', borderRadius: '4px', padding: '2px 5px', cursor: 'pointer', fontSize: '0.65rem' }}
+                              style={{ background: '#090a0c', color: '#38bdf8', border: '1px solid #1f242d', borderRadius: '4px', padding: '2px 5px', cursor: 'pointer', fontSize: '0.65rem' }}
                               title="Cambiar sentido"
                             >
                               {paso.sentido === -1 ? '←' : '→'}
@@ -6634,11 +6634,11 @@ export default function VisorMapeoPCB({
                           setSecuenciaEditandoId(null);
                           setSecuenciaDraftNombre('');
                           setSecuenciaDraftPasos([]);
-                          setAvisoHudInline({ tipo: 'exito', texto: `🎬 Secuencia "${nombreLimpio}" guardada en el sector. Pulsa Guardar Boardview para subir a la nube.` });
+                          setAvisoHudInline({ tipo: 'exito', texto: ` Secuencia "${nombreLimpio}" guardada en el sector. Pulsa Guardar Boardview para subir a la nube.` });
                         }}
                         style={{
                           flex: 1,
-                          background: (!secuenciaDraftNombre.trim() || secuenciaDraftPasos.length === 0) ? '#1f2937' : '#10b981',
+                          background: (!secuenciaDraftNombre.trim() || secuenciaDraftPasos.length === 0) ? '#161920' : '#10b981',
                           color: (!secuenciaDraftNombre.trim() || secuenciaDraftPasos.length === 0) ? '#6b7280' : '#fff',
                           border: 'none',
                           borderRadius: '6px',
@@ -6648,13 +6648,13 @@ export default function VisorMapeoPCB({
                           cursor: (!secuenciaDraftNombre.trim() || secuenciaDraftPasos.length === 0) ? 'not-allowed' : 'pointer'
                         }}
                       >
-                        {secuenciaEditandoId ? '💾 Actualizar Secuencia' : '💾 Guardar Secuencia'}
+                        {secuenciaEditandoId ? ' Actualizar Secuencia' : ' Guardar Secuencia'}
                       </button>
                       {secuenciaEditandoId && (
                         <button
                           type="button"
                           onClick={() => { setSecuenciaEditandoId(null); setSecuenciaDraftNombre(''); setSecuenciaDraftPasos([]); }}
-                          style={{ background: '#334155', color: '#e2e8f0', border: 'none', borderRadius: '6px', padding: '6px 10px', fontSize: '0.72rem', cursor: 'pointer' }}
+                          style={{ background: '#1f242d', color: '#e2e8f0', border: 'none', borderRadius: '6px', padding: '6px 10px', fontSize: '0.72rem', cursor: 'pointer' }}
                         >
                           Cancelar
                         </button>
@@ -6687,7 +6687,7 @@ export default function VisorMapeoPCB({
                 pointerEvents: 'auto'
               }}>
                 <span>
-                  🔗 Unir Pistas ({activeNetName}): Clic en Pad 1 → Pad 2 → Pad 3… (Clic en el mismo pad abre rama en &quot;T&quot;)
+                   Unir Pistas ({activeNetName}): Clic en Pad 1 → Pad 2 → Pad 3… (Clic en el mismo pad abre rama en &quot;T&quot;)
                 </span>
                 <button
                   type="button"
@@ -6720,16 +6720,16 @@ export default function VisorMapeoPCB({
                 animation: 'fadeIn 0.2s'
               }}>
                 <span>
-                  📍 <strong>Modo Estampado:</strong> Haz clic en un pad para asignarle el Pin {pinFpcActivoParaVincular.id} ({pinFpcActivoParaVincular.nombre})
+                   <strong>Modo Estampado:</strong> Haz clic en un pad para asignarle el Pin {pinFpcActivoParaVincular.id} ({pinFpcActivoParaVincular.nombre})
                 </span>
                 <button
                   type="button"
                   onClick={() => setPinFpcActivoParaVincular(null)}
                   style={{
                     padding: '3px 8px',
-                    backgroundColor: '#1f2937',
+                    backgroundColor: '#161920',
                     color: '#f87171',
-                    border: '1px solid #374151',
+                    border: '1px solid #1f242d',
                     borderRadius: '4px',
                     cursor: 'pointer',
                     fontSize: '0.7rem',
@@ -6767,9 +6767,9 @@ export default function VisorMapeoPCB({
                     onClick={retrocederPadMedicion}
                     style={{
                       padding: '4px 8px',
-                      backgroundColor: '#1f2937',
+                      backgroundColor: '#161920',
                       color: '#e5e7eb',
-                      border: '1px solid #374151',
+                      border: '1px solid #1f242d',
                       borderRadius: '4px',
                       cursor: 'pointer',
                       display: 'flex',
@@ -6788,9 +6788,9 @@ export default function VisorMapeoPCB({
                     onClick={avanzarSiguientePadMedicion}
                     style={{
                       padding: '4px 8px',
-                      backgroundColor: '#1f2937',
+                      backgroundColor: '#161920',
                       color: '#e5e7eb',
-                      border: '1px solid #374151',
+                      border: '1px solid #1f242d',
                       borderRadius: '4px',
                       cursor: 'pointer',
                       display: 'flex',
@@ -7011,7 +7011,7 @@ export default function VisorMapeoPCB({
                       fontWeight: 'bold',
                       fontFamily: 'Consolas, monospace',
                       color: lecturaEnVivo === 'OL' ? '#ef4444' :
-                        parseFloat(lecturaEnVivo) < 0.050 ? '#ef4444' : '#00ffff',
+                        parseFloat(lecturaEnVivo) < 0.050 ? '#ef4444' : '#38bdf8',
                       textShadow: '0 0 10px rgba(0,255,255,0.3)'
                     }}
                   >
@@ -7041,7 +7041,7 @@ export default function VisorMapeoPCB({
 
                 {padActivo && (
                   <div style={{ fontSize: '0.7rem', color: '#aaa', marginTop: '4px' }}>
-                    Pad: <strong style={{ color: '#00ffff' }}>{compActivo?.nombre} / Pin {padActivo.id}</strong> ({padActivo.netName})
+                    Pad: <strong style={{ color: '#38bdf8' }}>{compActivo?.nombre} / Pin {padActivo.id}</strong> ({padActivo.netName})
                   </div>
                 )}
               </div>
@@ -7067,8 +7067,8 @@ export default function VisorMapeoPCB({
                   right: '16px',
                   zIndex: 35,
                   backgroundColor: 'rgba(17, 24, 39, 0.95)',
-                  color: '#00ffff',
-                  border: '1.5px solid #374151',
+                  color: '#38bdf8',
+                  border: '1.5px solid #1f242d',
                   borderRadius: '8px',
                   padding: '6px 12px',
                   fontSize: '0.75rem',
@@ -7106,7 +7106,7 @@ export default function VisorMapeoPCB({
                 maxWidth: '92%'
               }}>
                 <span style={{ fontSize: '0.76rem', color: '#fef3c7' }}>
-                  💡 ¿Esta foto o área mapeada es de una sección específica (como Backlight)?
+                   ¿Esta foto o área mapeada es de una sección específica (como Backlight)?
                 </span>
                 <button
                   type="button"
@@ -7124,7 +7124,7 @@ export default function VisorMapeoPCB({
                   }}
                   title="Mover foto y componentes inmediatamente a 'Backlight / Pantalla LCD' sin perder nada"
                 >
-                  💡 Reasignar a Backlight LCD
+                   Reasignar a Backlight LCD
                 </button>
                 <button
                   type="button"
@@ -7135,7 +7135,7 @@ export default function VisorMapeoPCB({
                   }}
                   style={{
                     padding: '4px 8px',
-                    backgroundColor: '#374151',
+                    backgroundColor: '#1f242d',
                     color: '#ffffff',
                     border: 'none',
                     borderRadius: '5px',
@@ -7175,7 +7175,7 @@ export default function VisorMapeoPCB({
                 left: '50%',
                 transform: 'translateX(-50%)',
                 backgroundColor: 'rgba(17, 24, 39, 0.94)',
-                border: '1px solid #374151',
+                border: '1px solid #1f242d',
                 borderRadius: '12px',
                 padding: '10px 18px',
                 display: 'flex',
@@ -7186,9 +7186,9 @@ export default function VisorMapeoPCB({
                 zIndex: 30,
                 maxWidth: '90%'
               }}>
-                <Map size={18} color="#00ffff" style={{ flexShrink: 0 }} />
+                <Map size={18} color="#38bdf8" style={{ flexShrink: 0 }} />
                 <span style={{ fontSize: '0.78rem', color: '#e5e7eb' }}>
-                  Mapeando <strong>Cara {caraPlaca} · Sector "{sectorPlaca}"</strong>. Sube una foto de esta área usando <strong>"Subir Foto"</strong> o usa <strong style={{ color: '#00ffff' }}>+ Dibujar SMD</strong> para trazar componentes.
+                  Mapeando <strong>Cara {caraPlaca} · Sector "{sectorPlaca}"</strong>. Sube una foto de esta área usando <strong>"Subir Foto"</strong> o usa <strong style={{ color: '#38bdf8' }}>+ Dibujar SMD</strong> para trazar componentes.
                 </span>
                 <button
                   type="button"
@@ -7409,7 +7409,7 @@ export default function VisorMapeoPCB({
                     onClick={() => { setTool('select'); setDrawingStep(0); setPad1Temp(null); setPad2Temp(null); }}
                     style={{
                       padding: '4px 10px',
-                      backgroundColor: '#374151',
+                      backgroundColor: '#1f242d',
                       border: '1px solid #4b5563',
                       color: '#f3f4f6',
                       borderRadius: '6px',
@@ -7465,7 +7465,7 @@ export default function VisorMapeoPCB({
             >
               <defs>
                 <pattern id="gridPattern" width="30" height="30" patternUnits="userSpaceOnUse">
-                  <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#1f2937" strokeWidth="0.5" />
+                  <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#161920" strokeWidth="0.5" />
                 </pattern>
                 <style>{`
                 @keyframes pulseDrawBtn {
@@ -7483,7 +7483,7 @@ export default function VisorMapeoPCB({
                 }
                 @keyframes laserPulseGlow {
                   0% { filter: drop-shadow(0 0 3px #10b981); opacity: 0.9; }
-                  50% { filter: drop-shadow(0 0 8px #00ffff); opacity: 1; }
+                  50% { filter: drop-shadow(0 0 8px #38bdf8); opacity: 1; }
                   100% { filter: drop-shadow(0 0 3px #10b981); opacity: 0.9; }
                 }
                 @keyframes radarWave {
@@ -7496,9 +7496,9 @@ export default function VisorMapeoPCB({
                   100% { r: 18; opacity: 0; stroke-width: 0.3px; }
                 }
                 @keyframes pinGlowBreathing {
-                  0% { filter: drop-shadow(0 0 2px #00ffff); opacity: 0.9; }
-                  50% { filter: drop-shadow(0 0 8px #00ffff); opacity: 1; }
-                  100% { filter: drop-shadow(0 0 2px #00ffff); opacity: 0.9; }
+                  0% { filter: drop-shadow(0 0 2px #38bdf8); opacity: 0.9; }
+                  50% { filter: drop-shadow(0 0 8px #38bdf8); opacity: 1; }
+                  100% { filter: drop-shadow(0 0 2px #38bdf8); opacity: 0.9; }
                 }
                 .laser-measuring-rect {
                   stroke-dasharray: 6, 4;
@@ -7862,7 +7862,7 @@ export default function VisorMapeoPCB({
                                     cx={padX + pad.w / 2}
                                     cy={padY + pad.h / 2}
                                     fill="none"
-                                    stroke="#00ffff"
+                                    stroke="#38bdf8"
                                     vectorEffect="non-scaling-stroke"
                                   />
                                   {/* Marco con respiración luminosa cian (Neon Glow) EXTERIOR, sin alterar el interior del pin */}
@@ -7875,7 +7875,7 @@ export default function VisorMapeoPCB({
                                     rx="4"
                                     ry="4"
                                     fill="none"
-                                    stroke="#00ffff"
+                                    stroke="#38bdf8"
                                     strokeWidth="2"
                                     vectorEffect="non-scaling-stroke"
                                   />
@@ -7908,7 +7908,7 @@ export default function VisorMapeoPCB({
                                   rx="3"
                                   ry="3"
                                   fill="rgba(0, 255, 255, 0.08)"
-                                  stroke="#00e5ff"
+                                  stroke="#38bdf8"
                                   strokeWidth="1.5"
                                   vectorEffect="non-scaling-stroke"
                                   style={{ pointerEvents: 'none', filter: 'drop-shadow(0 0 3px rgba(0,255,255,0.4))' }}
@@ -7943,7 +7943,7 @@ export default function VisorMapeoPCB({
                               rx={(pad.forma === 'circle' || comp.tipo === 'TestPoint') ? Math.min(pad.w, pad.h) / 2 : 2}
                               ry={(pad.forma === 'circle' || comp.tipo === 'TestPoint') ? Math.min(pad.w, pad.h) / 2 : 2}
                               fill={obtenerColorDePad(pad, comp.id)}
-                              stroke={isPadSelected ? '#ffffff' : (isNetMatch ? (esModoVista ? '#ef4444' : '#00ffff') : (isHoveredFpcMatch ? '#f59e0b' : '#000000'))}
+                              stroke={isPadSelected ? '#ffffff' : (isNetMatch ? (esModoVista ? '#ef4444' : '#38bdf8') : (isHoveredFpcMatch ? '#f59e0b' : '#000000'))}
                               strokeWidth={isPadSelected ? '2' : (isNetMatch ? '1.5' : '1')}
                               vectorEffect="non-scaling-stroke"
                               style={{ cursor: (pinFpcActivoParaVincular || modoConectarPistas) ? 'crosshair' : 'pointer', transition: 'fill 0.2s' }}
@@ -7985,7 +7985,7 @@ export default function VisorMapeoPCB({
                               x={padX + pad.w / 2}
                               y={padY + pad.h / 2 + Math.min(pad.h * 0.35, 3.5)}
                               textAnchor="middle"
-                              fill={pad.tipo === 'GND' ? '#d1d5db' : (isPadSelected ? '#ffffff' : '#111827')}
+                              fill={pad.tipo === 'GND' ? '#d1d5db' : (isPadSelected ? '#ffffff' : '#111317')}
                               style={{
                                 fontFamily: 'Consolas, monospace',
                                 fontSize: `${Math.max(3.5, Math.min(8, Math.min(pad.w, pad.h) * 0.62))}px`,
@@ -8032,7 +8032,7 @@ export default function VisorMapeoPCB({
                           cx={comp.x + comp.w}
                           cy={comp.y + comp.h / 2}
                           r="6"
-                          fill="#00ffff"
+                          fill="#38bdf8"
                           stroke="#ffffff"
                           strokeWidth="1.5"
                           vectorEffect="non-scaling-stroke"
@@ -8110,7 +8110,7 @@ export default function VisorMapeoPCB({
                       width={clone.w}
                       height={clone.h}
                       fill="transparent"
-                      stroke="#00ffff"
+                      stroke="#38bdf8"
                       strokeWidth="1"
                       strokeDasharray="4, 4"
                       vectorEffect="non-scaling-stroke"
@@ -8134,7 +8134,7 @@ export default function VisorMapeoPCB({
                       x={clone.x + clone.w / 2}
                       y={clone.y + clone.h / 2 + 3}
                       textAnchor="middle"
-                      style={{ fontFamily: 'Consolas, monospace', fontSize: '9px', fill: '#00ffff' }}
+                      style={{ fontFamily: 'Consolas, monospace', fontSize: '9px', fill: '#38bdf8' }}
                     >
                       {clone.nombre}
                     </text>
@@ -8219,7 +8219,7 @@ export default function VisorMapeoPCB({
                             y1={p1y}
                             x2={p2x}
                             y2={p2y}
-                            stroke={pad2Temp.lockedAxis ? '#00ffff' : '#f59e0b'}
+                            stroke={pad2Temp.lockedAxis ? '#38bdf8' : '#f59e0b'}
                             strokeWidth="1.5"
                             strokeDasharray="3, 3"
                             vectorEffect="non-scaling-stroke"
@@ -8232,8 +8232,8 @@ export default function VisorMapeoPCB({
                               width="72"
                               height="16"
                               rx="4"
-                              fill="#111827"
-                              stroke={pad2Temp.lockedAxis ? '#00ffff' : '#f59e0b'}
+                              fill="#111317"
+                              stroke={pad2Temp.lockedAxis ? '#38bdf8' : '#f59e0b'}
                               strokeWidth="1"
                               opacity="0.92"
                             />
@@ -8258,7 +8258,7 @@ export default function VisorMapeoPCB({
                         width={pad2Temp.w}
                         height={pad2Temp.h}
                         fill="rgba(212, 175, 55, 0.4)"
-                        stroke={pad2Temp.lockedAxis ? '#00ffff' : '#d4af37'}
+                        stroke={pad2Temp.lockedAxis ? '#38bdf8' : '#d4af37'}
                         strokeWidth="1.5"
                         strokeDasharray="2, 2"
                         vectorEffect="non-scaling-stroke"
@@ -8309,15 +8309,15 @@ export default function VisorMapeoPCB({
                   const numSano = parseFloat(valSano);
                   if (!isNaN(numAct)) {
                     if (activeScale === 'diodo') {
-                      if (numAct < 0.050) badgeInfo = { texto: '🔴 CORTO DETECTADO', color: '#ef4444', bg: 'rgba(239,68,68,0.2)', border: '#ef4444' };
-                      else if (!isNaN(numSano) && Math.abs(numAct - numSano) <= 0.040) badgeInfo = { texto: '🟢 VALOR SANO / NORMAL', color: '#10b981', bg: 'rgba(16,185,129,0.2)', border: '#10b981' };
-                      else badgeInfo = { texto: '🟡 VALOR ALTERADO', color: '#eab308', bg: 'rgba(234,179,8,0.2)', border: '#eab308' };
+                      if (numAct < 0.050) badgeInfo = { texto: ' CORTO DETECTADO', color: '#ef4444', bg: 'rgba(239,68,68,0.2)', border: '#ef4444' };
+                      else if (!isNaN(numSano) && Math.abs(numAct - numSano) <= 0.040) badgeInfo = { texto: ' VALOR SANO / NORMAL', color: '#10b981', bg: 'rgba(16,185,129,0.2)', border: '#10b981' };
+                      else badgeInfo = { texto: ' VALOR ALTERADO', color: '#eab308', bg: 'rgba(234,179,8,0.2)', border: '#eab308' };
                     } else if (activeScale === 'ua') {
-                      if (numAct > 2000) badgeInfo = { texto: '🔴 CONSUMO ALTO / FUGA', color: '#ef4444', bg: 'rgba(239,68,68,0.2)', border: '#ef4444' };
-                      else if (!isNaN(numSano) && Math.abs(numAct - numSano) <= 50) badgeInfo = { texto: '🟢 CONSUMO NORMAL', color: '#10b981', bg: 'rgba(16,185,129,0.2)', border: '#10b981' };
-                      else badgeInfo = { texto: '🟡 CONSUMO ALTERADO', color: '#eab308', bg: 'rgba(234,179,8,0.2)', border: '#eab308' };
+                      if (numAct > 2000) badgeInfo = { texto: ' CONSUMO ALTO / FUGA', color: '#ef4444', bg: 'rgba(239,68,68,0.2)', border: '#ef4444' };
+                      else if (!isNaN(numSano) && Math.abs(numAct - numSano) <= 50) badgeInfo = { texto: ' CONSUMO NORMAL', color: '#10b981', bg: 'rgba(16,185,129,0.2)', border: '#10b981' };
+                      else badgeInfo = { texto: ' CONSUMO ALTERADO', color: '#eab308', bg: 'rgba(234,179,8,0.2)', border: '#eab308' };
                     } else {
-                      badgeInfo = { texto: `MEDIDO: ${valAct}`, color: '#00ffff', bg: 'rgba(0,255,255,0.15)', border: '#00ffff' };
+                      badgeInfo = { texto: `MEDIDO: ${valAct}`, color: '#38bdf8', bg: 'rgba(0,255,255,0.15)', border: '#38bdf8' };
                     }
                   }
                 }
@@ -8335,12 +8335,12 @@ export default function VisorMapeoPCB({
                     top: `${hoveredCoords.y}px`
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #374151', paddingBottom: '6px', marginBottom: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1f242d', paddingBottom: '6px', marginBottom: '8px' }}>
                     <div>
-                      <span style={{ color: '#00ffff', fontWeight: 'bold', fontSize: '0.9rem' }}>{comp.nombre}</span>
+                      <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '0.9rem' }}>{comp.nombre}</span>
                       <span style={{ fontSize: '0.7rem', color: '#9ca3af', marginLeft: '6px' }}>({comp.tipo})</span>
                     </div>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: '#1f2937', color: '#e5e7eb', padding: '2px 7px', borderRadius: '5px', border: '1px solid #374151' }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: '#161920', color: '#e5e7eb', padding: '2px 7px', borderRadius: '5px', border: '1px solid #1f242d' }}>
                       Pin {pad.id}
                     </span>
                   </div>
@@ -8348,7 +8348,7 @@ export default function VisorMapeoPCB({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Pista / Net:</span>
-                      <strong style={{ fontSize: '0.72rem', color: '#00ffff', background: 'rgba(0,255,255,0.1)', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(0,255,255,0.25)' }}>
+                      <strong style={{ fontSize: '0.72rem', color: '#38bdf8', background: 'rgba(0,255,255,0.1)', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(0,255,255,0.25)' }}>
                         {pad.netName || 'NC'}
                       </strong>
                     </div>
@@ -8394,30 +8394,30 @@ export default function VisorMapeoPCB({
                     {/* Conectados a la misma pista */}
                     {totalPadsEnLinea > 1 && (
                       <div style={{ fontSize: '0.65rem', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-                        <span>🔗 Conectado a <strong>{totalPadsEnLinea} pads</strong> en esta línea</span>
+                        <span> Conectado a <strong>{totalPadsEnLinea} pads</strong> en esta línea</span>
                       </div>
                     )}
 
                     {/* Tabla 4 escalas */}
-                    <div style={{ marginTop: '4px', borderTop: '1px dashed #374151', paddingTop: '6px' }}>
+                    <div style={{ marginTop: '4px', borderTop: '1px dashed #1f242d', paddingTop: '6px' }}>
                       <div style={{ fontSize: '0.65rem', color: '#9ca3af', marginBottom: '4px', fontWeight: 'bold' }}>Valores Sano vs Actual:</div>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px', textAlign: 'center' }}>
-                        <div style={{ background: activeScale === 'diodo' ? 'rgba(59,130,246,0.2)' : '#111827', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'diodo' ? '1px solid #3b82f6' : '1px solid #1f2937' }}>
+                        <div style={{ background: activeScale === 'diodo' ? 'rgba(59,130,246,0.2)' : '#111317', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'diodo' ? '1px solid #3b82f6' : '1px solid #161920' }}>
                           <div style={{ fontSize: '0.6rem', color: '#60a5fa', fontWeight: 'bold' }}>Diodo</div>
                           <div style={{ fontSize: '0.68rem', color: '#10b981', fontWeight: 'bold' }}>{pad.valorSanoDiodo || '---'}</div>
                           <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualDiodo || '---'}</div>
                         </div>
-                        <div style={{ background: activeScale === 'voltio' ? 'rgba(239,68,68,0.2)' : '#111827', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'voltio' ? '1px solid #ef4444' : '1px solid #1f2937' }}>
+                        <div style={{ background: activeScale === 'voltio' ? 'rgba(239,68,68,0.2)' : '#111317', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'voltio' ? '1px solid #ef4444' : '1px solid #161920' }}>
                           <div style={{ fontSize: '0.6rem', color: '#f87171', fontWeight: 'bold' }}>Voltio</div>
                           <div style={{ fontSize: '0.68rem', color: '#3b82f6', fontWeight: 'bold' }}>{pad.valorSanoVoltio || '---'}</div>
                           <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualVoltio || '---'}</div>
                         </div>
-                        <div style={{ background: activeScale === 'ua' ? 'rgba(16,185,129,0.2)' : '#111827', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'ua' ? '1px solid #10b981' : '1px solid #1f2937' }}>
+                        <div style={{ background: activeScale === 'ua' ? 'rgba(16,185,129,0.2)' : '#111317', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'ua' ? '1px solid #10b981' : '1px solid #161920' }}>
                           <div style={{ fontSize: '0.6rem', color: '#34d399', fontWeight: 'bold' }}>uA</div>
                           <div style={{ fontSize: '0.68rem', color: '#eab308', fontWeight: 'bold' }}>{pad.valorSanoUa || '---'}</div>
                           <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualUa || '---'}</div>
                         </div>
-                        <div style={{ background: activeScale === 'ohmio' ? 'rgba(168,85,247,0.2)' : '#111827', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'ohmio' ? '1px solid #a855f7' : '1px solid #1f2937' }}>
+                        <div style={{ background: activeScale === 'ohmio' ? 'rgba(168,85,247,0.2)' : '#111317', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'ohmio' ? '1px solid #a855f7' : '1px solid #161920' }}>
                           <div style={{ fontSize: '0.6rem', color: '#c084fc', fontWeight: 'bold' }}>Ohmios</div>
                           <div style={{ fontSize: '0.68rem', color: '#a855f7', fontWeight: 'bold' }}>{pad.valorSanoOhmio || '---'}</div>
                           <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualOhmio || '---'}</div>
@@ -8703,7 +8703,7 @@ export default function VisorMapeoPCB({
             minWidth: `${sidebarAncho}px`
           }}>
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #374151', paddingBottom: '6px', marginBottom: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1f242d', paddingBottom: '6px', marginBottom: '10px' }}>
                 <h3 style={styles.sidebarTitle}>Detalles de Selección</h3>
                 <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
                   <button
@@ -8711,7 +8711,7 @@ export default function VisorMapeoPCB({
                     onClick={() => setSidebarAncho(prev => prev === 390 ? 450 : 390)}
                     style={{
                       background: sidebarAncho === 450 ? 'rgba(59, 130, 246, 0.25)' : 'rgba(255, 255, 255, 0.08)',
-                      border: sidebarAncho === 450 ? '1px solid #3b82f6' : '1px solid #374151',
+                      border: sidebarAncho === 450 ? '1px solid #3b82f6' : '1px solid #1f242d',
                       color: sidebarAncho === 450 ? '#60a5fa' : '#9ca3af',
                       cursor: 'pointer',
                       padding: '3px 6px',
@@ -8749,7 +8749,7 @@ export default function VisorMapeoPCB({
                     onClick={() => setSidebarAbierto(false)}
                     style={{
                       background: 'rgba(255, 255, 255, 0.08)',
-                      border: '1px solid #374151',
+                      border: '1px solid #1f242d',
                       color: '#9ca3af',
                       cursor: 'pointer',
                       padding: '3px 6px',
@@ -8798,7 +8798,7 @@ export default function VisorMapeoPCB({
                           renombrarComponente(compActivo.id, e.target.value);
                         }}
                         onBlur={() => { if (puedeEditarMapa) guardarSnapshotHistorial(); }}
-                        style={{ ...styles.inputDark, width: '120px', fontWeight: 'bold', fontSize: '0.9rem', color: '#00ffff', opacity: puedeEditarMapa ? 1 : 0.7 }}
+                        style={{ ...styles.inputDark, width: '120px', fontWeight: 'bold', fontSize: '0.9rem', color: '#38bdf8', opacity: puedeEditarMapa ? 1 : 0.7 }}
                         title={puedeEditarMapa ? "Editar nombre/número del componente (actualiza automáticamente sus pines P1 y P2)" : "Cambiar a Modo 1. Placa Buena para renombrar"}
                       />
                       <select
@@ -8905,7 +8905,7 @@ export default function VisorMapeoPCB({
                     {puedeEditarMapa && (
                       <>
                         {/* Selector de Cara para el Componente Activo */}
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #1f2937' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #161920' }}>
                           <span style={{ fontSize: '0.7rem', color: '#9ca3af', fontWeight: 'bold' }}>Cara en "{sectorPlaca}":</span>
                           <div style={{ display: 'flex', gap: '4px' }}>
                             <button
@@ -8915,7 +8915,7 @@ export default function VisorMapeoPCB({
                                 padding: '3px 8px',
                                 borderRadius: '4px',
                                 border: 'none',
-                                background: (compActivo.cara || 'A') === 'A' ? '#2563eb' : '#1f2937',
+                                background: (compActivo.cara || 'A') === 'A' ? '#2563eb' : '#161920',
                                 color: (compActivo.cara || 'A') === 'A' ? '#fff' : '#9ca3af',
                                 fontSize: '0.68rem',
                                 fontWeight: 'bold',
@@ -8931,7 +8931,7 @@ export default function VisorMapeoPCB({
                                 padding: '3px 8px',
                                 borderRadius: '4px',
                                 border: 'none',
-                                background: compActivo.cara === 'B' ? '#7c3aed' : '#1f2937',
+                                background: compActivo.cara === 'B' ? '#7c3aed' : '#161920',
                                 color: compActivo.cara === 'B' ? '#fff' : '#9ca3af',
                                 fontSize: '0.68rem',
                                 fontWeight: 'bold',
@@ -8947,7 +8947,7 @@ export default function VisorMapeoPCB({
                         {compActivo.pads.length > 1 ? (() => {
                           const tienePinGnd = compActivo.pads.some(p => p.id === '2' && (p.tipo === 'GND' || p.netName === 'GND'));
                           return (
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #1f2937' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #161920' }}>
                               <span style={{ fontSize: '0.7rem', color: '#9ca3af', fontWeight: 'bold' }}>Circuito:</span>
                               <div style={{ display: 'flex', gap: '4px' }}>
                                 <button
@@ -8956,8 +8956,8 @@ export default function VisorMapeoPCB({
                                   style={{
                                     padding: '3px 8px',
                                     borderRadius: '4px',
-                                    border: !tienePinGnd ? '1px solid #10b981' : '1px solid #374151',
-                                    background: !tienePinGnd ? 'rgba(16, 185, 129, 0.2)' : '#1f2937',
+                                    border: !tienePinGnd ? '1px solid #10b981' : '1px solid #1f242d',
+                                    background: !tienePinGnd ? 'rgba(16, 185, 129, 0.2)' : '#161920',
                                     color: !tienePinGnd ? '#10b981' : '#9ca3af',
                                     fontSize: '0.68rem',
                                     fontWeight: 'bold',
@@ -8965,7 +8965,7 @@ export default function VisorMapeoPCB({
                                   }}
                                   title="Ambos pines en serie (paso de línea activa sin masa GND, típico en Bobinas L, Diodos D y Resistencias R)"
                                 >
-                                  ⚡ En Serie (Paso)
+                                   En Serie (Paso)
                                 </button>
                                 <button
                                   type="button"
@@ -8973,8 +8973,8 @@ export default function VisorMapeoPCB({
                                   style={{
                                     padding: '3px 8px',
                                     borderRadius: '4px',
-                                    border: tienePinGnd ? '1px solid #6b7280' : '1px solid #374151',
-                                    background: tienePinGnd ? 'rgba(107, 114, 128, 0.3)' : '#1f2937',
+                                    border: tienePinGnd ? '1px solid #6b7280' : '1px solid #1f242d',
+                                    background: tienePinGnd ? 'rgba(107, 114, 128, 0.3)' : '#161920',
                                     color: tienePinGnd ? '#f3f4f6' : '#9ca3af',
                                     fontSize: '0.68rem',
                                     fontWeight: 'bold',
@@ -8982,13 +8982,13 @@ export default function VisorMapeoPCB({
                                   }}
                                   title="Pin 2 conectado a tierra GND (típico en Capacitores de filtro o bobinas de voltaje negativo AMOLED)"
                                 >
-                                  🛡️ A Tierra (GND)
+                                   A Tierra (GND)
                                 </button>
                               </div>
                             </div>
                           );
                         })() : (
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #1f2937' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #161920' }}>
                             <span style={{ fontSize: '0.7rem', color: '#9ca3af', fontWeight: 'bold' }}>Función del Pin:</span>
                             <div style={{ display: 'flex', gap: '4px' }}>
                               <button
@@ -9004,15 +9004,15 @@ export default function VisorMapeoPCB({
                                 style={{
                                   padding: '3px 8px',
                                   borderRadius: '4px',
-                                  border: compActivo.pads[0]?.tipo !== 'GND' && compActivo.pads[0]?.netName !== 'GND' ? '1px solid #06b6d4' : '1px solid #374151',
-                                  background: compActivo.pads[0]?.tipo !== 'GND' && compActivo.pads[0]?.netName !== 'GND' ? 'rgba(6, 182, 212, 0.2)' : '#1f2937',
+                                  border: compActivo.pads[0]?.tipo !== 'GND' && compActivo.pads[0]?.netName !== 'GND' ? '1px solid #06b6d4' : '1px solid #1f242d',
+                                  background: compActivo.pads[0]?.tipo !== 'GND' && compActivo.pads[0]?.netName !== 'GND' ? 'rgba(6, 182, 212, 0.2)' : '#161920',
                                   color: compActivo.pads[0]?.tipo !== 'GND' && compActivo.pads[0]?.netName !== 'GND' ? '#22d3ee' : '#9ca3af',
                                   fontSize: '0.68rem',
                                   fontWeight: 'bold',
                                   cursor: 'pointer'
                                 }}
                               >
-                                ⚡ Línea / Señal
+                                 Línea / Señal
                               </button>
                               <button
                                 type="button"
@@ -9025,15 +9025,15 @@ export default function VisorMapeoPCB({
                                 style={{
                                   padding: '3px 8px',
                                   borderRadius: '4px',
-                                  border: compActivo.pads[0]?.tipo === 'GND' || compActivo.pads[0]?.netName === 'GND' ? '1px solid #6b7280' : '1px solid #374151',
-                                  background: compActivo.pads[0]?.tipo === 'GND' || compActivo.pads[0]?.netName === 'GND' ? 'rgba(107, 114, 128, 0.3)' : '#1f2937',
+                                  border: compActivo.pads[0]?.tipo === 'GND' || compActivo.pads[0]?.netName === 'GND' ? '1px solid #6b7280' : '1px solid #1f242d',
+                                  background: compActivo.pads[0]?.tipo === 'GND' || compActivo.pads[0]?.netName === 'GND' ? 'rgba(107, 114, 128, 0.3)' : '#161920',
                                   color: compActivo.pads[0]?.tipo === 'GND' || compActivo.pads[0]?.netName === 'GND' ? '#f3f4f6' : '#9ca3af',
                                   fontSize: '0.68rem',
                                   fontWeight: 'bold',
                                   cursor: 'pointer'
                                 }}
                               >
-                                🛡️ Tierra (GND)
+                                 Tierra (GND)
                               </button>
                             </div>
                           </div>
@@ -9140,9 +9140,9 @@ export default function VisorMapeoPCB({
                           const isSelected = selectedPadId === p.id;
                           let labelPin = `Pin ${p.id}`;
                           if (compActivo.tipo === 'Diodo') {
-                            labelPin = p.id === '1' ? '🔺 Ánodo' : '⚡ Cátodo';
+                            labelPin = p.id === '1' ? ' Ánodo' : ' Cátodo';
                           } else if (compActivo.tipo === 'Bobina') {
-                            labelPin = p.id === '1' ? '🌀 In' : '🌀 Out';
+                            labelPin = p.id === '1' ? ' In' : ' Out';
                           } else if (compActivo.tipo === 'Transistor') {
                             labelPin = p.id === '1' ? 'B (Base)' : (p.id === '2' ? 'E (Emisor)' : (p.id === '3' ? 'C (Colector)' : `P${p.id}`));
                           } else if (compActivo.tipo === 'TestPoint') {
@@ -9266,13 +9266,13 @@ export default function VisorMapeoPCB({
                                 actualizarPropiedadPad(padActivo.id, 'netName', e.target.value);
                               }}
                               placeholder="Ej: PP_VDD_MAIN"
-                              style={{ ...styles.inputDark, flex: 1, color: '#00ffff', fontWeight: 'bold', opacity: puedeEditarMapa ? 1 : 0.7 }}
+                              style={{ ...styles.inputDark, flex: 1, color: '#38bdf8', fontWeight: 'bold', opacity: puedeEditarMapa ? 1 : 0.7 }}
                             />
                             {puedeEditarMapa && (
                               <button
                                 type="button"
                                 onClick={() => agregarNetNamePersonalizado(padActivo.netName, padActivo.categoria || deducirCategoriaDeNet(padActivo.netName))}
-                                style={{ ...styles.btn, backgroundColor: '#374151', color: '#00ffff', padding: '4px 8px', fontSize: '0.7rem' }}
+                                style={{ ...styles.btn, backgroundColor: '#1f242d', color: '#38bdf8', padding: '4px 8px', fontSize: '0.7rem' }}
                                 title="Guardar este nombre en la lista de sugerencias de Net Names"
                               >
                                 + Guardar Net
@@ -9299,7 +9299,7 @@ export default function VisorMapeoPCB({
                                   onChange={(e) => setCategoriaNetFiltro(e.target.value)}
                                   style={{
                                     width: '100%',
-                                    background: '#111827',
+                                    background: '#111317',
                                     color: '#38bdf8',
                                     border: '1px solid #3b82f6',
                                     borderRadius: '6px',
@@ -9336,7 +9336,7 @@ export default function VisorMapeoPCB({
                                   disabled={!nuevoNetInput.trim()}
                                   style={{
                                     ...styles.btn,
-                                    backgroundColor: nuevoNetInput.trim() ? '#0284c7' : '#374151',
+                                    backgroundColor: nuevoNetInput.trim() ? '#0284c7' : '#1f242d',
                                     color: 'white',
                                     padding: '4px 8px',
                                     fontSize: '0.68rem',
@@ -9345,7 +9345,7 @@ export default function VisorMapeoPCB({
                                   }}
                                   title="Guardar en esta categoría localmente para reusar siempre"
                                 >
-                                  💾 Guardar
+                                   Guardar
                                 </button>
                               </div>
 
@@ -9362,8 +9362,8 @@ export default function VisorMapeoPCB({
                                           display: 'flex',
                                           alignItems: 'center',
                                           justifyContent: 'space-between',
-                                          background: isSelected ? 'rgba(0,255,255,0.18)' : '#111827',
-                                          border: isSelected ? '1px solid #00ffff' : '1px solid #374151',
+                                          background: isSelected ? 'rgba(0,255,255,0.18)' : '#111317',
+                                          border: isSelected ? '1px solid #38bdf8' : '1px solid #1f242d',
                                           borderRadius: '5px',
                                           padding: '5px 8px',
                                           cursor: 'pointer',
@@ -9373,14 +9373,14 @@ export default function VisorMapeoPCB({
                                           const cat = (categoriaNetFiltro && categoriaNetFiltro !== 'todas') ? categoriaNetFiltro : deducirCategoriaDeNet(net);
                                           actualizarPropiedadPad(padActivo.id, 'netName', net, cat);
                                         }}
-                                        onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = '#1f2937'; }}
-                                        onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = '#111827'; }}
+                                        onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = '#161920'; }}
+                                        onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = '#111317'; }}
                                       >
                                         <span
                                           style={{
                                             fontWeight: 'bold',
                                             fontSize: '0.74rem',
-                                            color: isSelected ? '#00ffff' : '#f3f4f6',
+                                            color: isSelected ? '#38bdf8' : '#f3f4f6',
                                             whiteSpace: 'nowrap',
                                             overflow: 'hidden',
                                             textOverflow: 'ellipsis'
@@ -9423,11 +9423,11 @@ export default function VisorMapeoPCB({
                         padding: '7px 10px',
                         backgroundColor: '#0c0f18',
                         borderRadius: '6px',
-                        border: '1px solid #1f2937'
+                        border: '1px solid #161920'
                       }}>
                         <div>
                           <div style={{ fontSize: '0.62rem', color: '#9ca3af' }}>Pista / Señal (Net):</div>
-                          <strong style={{ fontSize: '0.82rem', color: '#00ffff' }}>{padActivo.netName || 'Sin Net'}</strong>
+                          <strong style={{ fontSize: '0.82rem', color: '#38bdf8' }}>{padActivo.netName || 'Sin Net'}</strong>
                         </div>
                         {(() => {
                           const catInfo = obtenerCategoriaInfo(padActivo.netName || padActivo.tipo, padActivo);
@@ -9464,7 +9464,7 @@ export default function VisorMapeoPCB({
                             padding: '2px 6px',
                             borderRadius: '4px',
                             border: 'none',
-                            backgroundColor: autoHoldActivo ? '#10b981' : '#374151',
+                            backgroundColor: autoHoldActivo ? '#10b981' : '#1f242d',
                             color: '#fff',
                             cursor: 'pointer'
                           }}
@@ -9515,15 +9515,15 @@ export default function VisorMapeoPCB({
                       <div style={{
                         marginTop: '10px',
                         padding: '8px 10px',
-                        backgroundColor: '#111827',
+                        backgroundColor: '#111317',
                         borderRadius: '8px',
-                        border: '1px solid #1f2937',
+                        border: '1px solid #161920',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '6px'
                       }}>
                         <div style={{ fontSize: '0.7rem', color: '#9ca3af', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span>Red: <strong style={{ color: '#00ffff' }}>{activeNetName}</strong></span>
+                          <span>Red: <strong style={{ color: '#38bdf8' }}>{activeNetName}</strong></span>
                           <span style={{ color: '#38bdf8', fontWeight: 'bold' }}>{padsMismaRed.length} puntos en placa</span>
                         </div>
                         <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -9637,7 +9637,7 @@ export default function VisorMapeoPCB({
                                   style={{
                                     width: '100%',
                                     padding: '8px',
-                                    backgroundColor: '#111827',
+                                    backgroundColor: '#111317',
                                     border: `1px solid ${cfgEscalaActiva.border}`,
                                     borderRadius: '6px',
                                     color: '#fff',
@@ -9661,7 +9661,7 @@ export default function VisorMapeoPCB({
                                       width: '100%',
                                       padding: '8px',
                                       backgroundColor: '#090d16',
-                                      border: '1px solid #374151',
+                                      border: '1px solid #1f242d',
                                       borderRadius: '6px',
                                       color: '#10b981',
                                       fontWeight: 'bold',
@@ -9723,7 +9723,7 @@ export default function VisorMapeoPCB({
                                     style={{
                                       width: '100%',
                                       padding: '8px',
-                                      backgroundColor: '#111827',
+                                      backgroundColor: '#111317',
                                       border: `1px solid ${obtenerColorDePad(padActivo, compActivo.id)}`,
                                       borderRadius: '6px',
                                       color: obtenerColorDePad(padActivo, compActivo.id),
@@ -9751,7 +9751,7 @@ export default function VisorMapeoPCB({
                                 alignItems: 'center'
                               }}>
                                 <span style={{ fontSize: '0.68rem', color: '#34d399' }}>
-                                  💡 En FPC ({pinFpcCoincidente.nombre}): <strong>{valorFpcDisponible} {cfgEscalaActiva.unidad}</strong>
+                                   En FPC ({pinFpcCoincidente.nombre}): <strong>{valorFpcDisponible} {cfgEscalaActiva.unidad}</strong>
                                 </span>
                                 <button
                                   type="button"
@@ -9783,7 +9783,7 @@ export default function VisorMapeoPCB({
 
                           {/* Vista Expandible de Todas las Escalas Secundarias */}
                           {mostrarTodasEscalas && (
-                            <div style={{ marginTop: '8px', padding: '10px', backgroundColor: '#0c0f18', borderRadius: '8px', border: '1px solid #1f2937', animation: 'fadeIn 0.2s' }}>
+                            <div style={{ marginTop: '8px', padding: '10px', backgroundColor: '#0c0f18', borderRadius: '8px', border: '1px solid #161920', animation: 'fadeIn 0.2s' }}>
                               <div style={{ fontSize: '0.68rem', color: '#9ca3af', fontWeight: 'bold', marginBottom: '6px' }}>
                                 Otras Escalas Secundarias
                               </div>
@@ -9795,7 +9795,7 @@ export default function VisorMapeoPCB({
                                   const vA = padActivo[propA];
 
                                   return (
-                                    <div key={esc.id} style={{ backgroundColor: '#111827', padding: '6px', borderRadius: '6px', border: '1px solid #27303f' }}>
+                                    <div key={esc.id} style={{ backgroundColor: '#111317', padding: '6px', borderRadius: '6px', border: '1px solid #27303f' }}>
                                       <div style={{ fontSize: '0.65rem', color: esc.border, fontWeight: 'bold' }}>{esc.label}</div>
                                       {puedeEditarMapa ? (
                                         <input
@@ -9841,12 +9841,12 @@ export default function VisorMapeoPCB({
             </div>
 
             {/* Lista Resumen de Componentes en Orden de Creación (Filtrada por Cara Activa) */}
-            <div style={{ marginTop: 'auto', borderTop: '1px solid #374151', paddingTop: '12px' }}>
+            <div style={{ marginTop: 'auto', borderTop: '1px solid #1f242d', paddingTop: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                 <h4 style={{ ...styles.sectionTitle }}>
                   {sectorPlaca === 'Placa Completa'
-                    ? `Cara ${caraPlaca} · 📐 Placa Completa (${componentesVisibles.length})`
-                    : `Cara ${caraPlaca} · 🔍 ${sectorPlaca} (${componentesVisibles.length})`}
+                    ? `Cara ${caraPlaca} ·  Placa Completa (${componentesVisibles.length})`
+                    : `Cara ${caraPlaca} ·  ${sectorPlaca} (${componentesVisibles.length})`}
                   <span style={{ fontSize: '0.65rem', color: '#6b7280', fontWeight: 'normal', marginLeft: '6px' }}>Total Sector: {componentes.length}</span>
                 </h4>
                 <span style={{ fontSize: '0.65rem', color: '#9ca3af' }}>Orden Creación</span>
@@ -9858,7 +9858,7 @@ export default function VisorMapeoPCB({
                     onClick={() => { setSelectedCompId(c.id); setSelectedPadId('1'); }}
                     style={{
                       ...styles.compListItem,
-                      backgroundColor: selectedCompId === c.id ? '#3b82f6' : '#111827',
+                      backgroundColor: selectedCompId === c.id ? '#3b82f6' : '#111317',
                       color: selectedCompId === c.id ? '#fff' : '#d1d5db'
                     }}
                   >
@@ -9913,8 +9913,8 @@ export default function VisorMapeoPCB({
           padding: '20px'
         }}>
           <div style={{
-            backgroundColor: '#111827',
-            border: '1.5px solid #374151',
+            backgroundColor: '#111317',
+            border: '1.5px solid #1f242d',
             borderRadius: '12px',
             padding: '20px',
             width: '100%',
@@ -9924,7 +9924,7 @@ export default function VisorMapeoPCB({
             flexDirection: 'column',
             gap: '12px'
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #374151', paddingBottom: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1f242d', paddingBottom: '10px' }}>
               <span style={{ fontSize: '0.95rem', fontWeight: 'bold', color: '#60a5fa', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Link size={18} /> {modalUrlConfig.tipo === 'placa' ? `URL Imagen: Cara ${caraPlaca} · ${sectorPlaca}` : `URL Esquema: ${sectorPlaca}`}
               </span>
@@ -9937,7 +9937,7 @@ export default function VisorMapeoPCB({
             </div>
 
             <p style={{ fontSize: '0.75rem', color: '#9ca3af', margin: 0, lineHeight: 1.4 }}>
-              Pega el enlace directo de la imagen (ej: <code style={{ color: '#00ffff' }}>https://i.postimg.cc/...</code>).
+              Pega el enlace directo de la imagen (ej: <code style={{ color: '#38bdf8' }}>https://i.postimg.cc/...</code>).
               Al usar enlaces directos de <strong>PostImages.org</strong>, no consumes espacio en la base de datos.
             </p>
 
@@ -9960,14 +9960,14 @@ export default function VisorMapeoPCB({
                     alert('No se pudo acceder al portapapeles. Pega manualmente con Ctrl + V.');
                   }
                 }}
-                style={{ ...styles.btn, backgroundColor: '#374151', color: '#e5e7eb', whiteSpace: 'nowrap' }}
+                style={{ ...styles.btn, backgroundColor: '#1f242d', color: '#e5e7eb', whiteSpace: 'nowrap' }}
               >
                 <Clipboard size={14} /> Pegar
               </button>
             </div>
 
             {modalUrlConfig.urlInput && (
-              <div style={{ backgroundColor: '#0a0d16', borderRadius: '8px', padding: '8px', textAlign: 'center', border: '1px solid #1f2937' }}>
+              <div style={{ backgroundColor: '#0a0d16', borderRadius: '8px', padding: '8px', textAlign: 'center', border: '1px solid #161920' }}>
                 <div style={{ fontSize: '0.65rem', color: '#6b7280', marginBottom: '4px' }}>Previsualización:</div>
                 <img
                   src={modalUrlConfig.urlInput}
@@ -9982,7 +9982,7 @@ export default function VisorMapeoPCB({
               <button
                 type="button"
                 onClick={() => setModalUrlConfig({ abierto: false, tipo: 'placa', urlInput: '' })}
-                style={{ ...styles.btn, backgroundColor: '#1f2937', color: '#9ca3af' }}
+                style={{ ...styles.btn, backgroundColor: '#161920', color: '#9ca3af' }}
               >
                 Cancelar
               </button>
@@ -10015,8 +10015,8 @@ export default function VisorMapeoPCB({
           padding: '20px'
         }}>
           <div style={{
-            backgroundColor: '#111827',
-            border: '1px solid #374151',
+            backgroundColor: '#111317',
+            border: '1px solid #1f242d',
             borderRadius: '14px',
             width: '100%',
             maxWidth: '680px',
@@ -10029,11 +10029,11 @@ export default function VisorMapeoPCB({
             {/* Encabezado del Explorador */}
             <div style={{
               padding: '16px 20px',
-              borderBottom: '1px solid #1f2937',
+              borderBottom: '1px solid #161920',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              backgroundColor: '#0f172a'
+              backgroundColor: '#090a0c'
             }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -10043,7 +10043,7 @@ export default function VisorMapeoPCB({
                   </h3>
                 </div>
                 <p style={{ margin: '4px 0 0 0', color: '#9ca3af', fontSize: '0.74rem' }}>
-                  Modelo: <strong style={{ color: '#38bdf8' }}>{nombreModelo ? nombreModelo.toUpperCase() : 'PLACA ACTIVA'}</strong> · Vista en pantalla: <strong style={{ color: '#00ffff' }}>Cara {caraPlaca} · {sectorPlaca}</strong>
+                  Modelo: <strong style={{ color: '#38bdf8' }}>{nombreModelo ? nombreModelo.toUpperCase() : 'PLACA ACTIVA'}</strong> · Vista en pantalla: <strong style={{ color: '#38bdf8' }}>Cara {caraPlaca} · {sectorPlaca}</strong>
                 </p>
               </div>
               <button
@@ -10075,8 +10075,8 @@ export default function VisorMapeoPCB({
                     <div
                       key={sec.nombre}
                       style={{
-                        backgroundColor: sec.esActual ? 'rgba(56, 189, 248, 0.08)' : '#1f2937',
-                        border: sec.esActual ? '1px solid #38bdf8' : '1px solid #374151',
+                        backgroundColor: sec.esActual ? 'rgba(56, 189, 248, 0.08)' : '#161920',
+                        border: sec.esActual ? '1px solid #38bdf8' : '1px solid #1f242d',
                         borderRadius: '10px',
                         padding: '12px 16px',
                         display: 'flex',
@@ -10097,13 +10097,13 @@ export default function VisorMapeoPCB({
                         </div>
                         <div style={{ display: 'flex', gap: '10px', fontSize: '0.72rem', color: '#9ca3af', flexWrap: 'wrap' }}>
                           <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <span style={{ color: sec.compsA > 0 ? '#60a5fa' : '#6b7280', fontWeight: 'bold' }}>🅰️ Cara A:</span>
-                            {sec.compsA} SMD {sec.hasImgA ? '· 📷 Foto' : '· ✕ Sin foto'}
+                            <span style={{ color: sec.compsA > 0 ? '#60a5fa' : '#6b7280', fontWeight: 'bold' }}> Cara A:</span>
+                            {sec.compsA} SMD {sec.hasImgA ? '·  Foto' : '· ✕ Sin foto'}
                           </span>
                           <span>•</span>
                           <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <span style={{ color: sec.compsB > 0 ? '#a78bfa' : '#6b7280', fontWeight: 'bold' }}>🅱️ Cara B:</span>
-                            {sec.compsB} SMD {sec.hasImgB ? '· 📷 Foto' : '· ✕ Sin foto'}
+                            <span style={{ color: sec.compsB > 0 ? '#a78bfa' : '#6b7280', fontWeight: 'bold' }}> Cara B:</span>
+                            {sec.compsB} SMD {sec.hasImgB ? '·  Foto' : '· ✕ Sin foto'}
                           </span>
                         </div>
                       </div>
@@ -10119,7 +10119,7 @@ export default function VisorMapeoPCB({
                             padding: '6px 12px',
                             borderRadius: '6px',
                             border: 'none',
-                            background: sec.esActual && caraPlaca === 'A' ? '#2563eb' : '#374151',
+                            background: sec.esActual && caraPlaca === 'A' ? '#2563eb' : '#1f242d',
                             color: '#ffffff',
                             fontSize: '0.74rem',
                             fontWeight: 'bold',
@@ -10131,7 +10131,7 @@ export default function VisorMapeoPCB({
                           }}
                           title={`Cargar Cara A del sector "${sec.nombre}"`}
                         >
-                          🅰️ Cara A · {sec.nombre}
+                           Cara A · {sec.nombre}
                         </button>
                         <button
                           type="button"
@@ -10143,7 +10143,7 @@ export default function VisorMapeoPCB({
                             padding: '6px 12px',
                             borderRadius: '6px',
                             border: 'none',
-                            background: sec.esActual && caraPlaca === 'B' ? '#7c3aed' : '#374151',
+                            background: sec.esActual && caraPlaca === 'B' ? '#7c3aed' : '#1f242d',
                             color: '#ffffff',
                             fontSize: '0.74rem',
                             fontWeight: 'bold',
@@ -10155,7 +10155,7 @@ export default function VisorMapeoPCB({
                           }}
                           title={`Cargar Cara B del sector "${sec.nombre}"`}
                         >
-                          🅱️ Cara B · {sec.nombre}
+                           Cara B · {sec.nombre}
                         </button>
                         <button
                           type="button"
@@ -10207,7 +10207,7 @@ export default function VisorMapeoPCB({
               </div>
 
               {/* Sección 2: Mapear una Nueva Zona / Sector */}
-              <div style={{ borderTop: '1px solid #1f2937', paddingTop: '16px' }}>
+              <div style={{ borderTop: '1px solid #161920', paddingTop: '16px' }}>
                 <span style={{ fontSize: '0.8rem', fontWeight: 'bold', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
                   <Plus size={16} /> CREAR O MAPEAR OTRO SECTOR DE LA PLACA
                 </span>
@@ -10228,7 +10228,7 @@ export default function VisorMapeoPCB({
                           setModalExploradorSectores(false);
                         }}
                         style={{
-                          background: '#1f2937',
+                          background: '#161920',
                           border: '1px dashed #4b5563',
                           color: '#d1d5db',
                           padding: '6px 12px',
@@ -10255,7 +10255,7 @@ export default function VisorMapeoPCB({
                     style={{
                       flex: 1,
                       backgroundColor: '#0b0f19',
-                      border: '1px solid #374151',
+                      border: '1px solid #1f242d',
                       color: '#ffffff',
                       padding: '8px 12px',
                       borderRadius: '6px',
@@ -10300,8 +10300,8 @@ export default function VisorMapeoPCB({
             {/* Footer del Modal */}
             <div style={{
               padding: '12px 20px',
-              borderTop: '1px solid #1f2937',
-              backgroundColor: '#0f172a',
+              borderTop: '1px solid #161920',
+              backgroundColor: '#090a0c',
               display: 'flex',
               justifyContent: 'flex-end'
             }}>
@@ -10310,7 +10310,7 @@ export default function VisorMapeoPCB({
                 onClick={() => setModalExploradorSectores(false)}
                 style={{
                   padding: '6px 16px',
-                  backgroundColor: '#374151',
+                  backgroundColor: '#1f242d',
                   color: '#ffffff',
                   border: 'none',
                   borderRadius: '6px',
@@ -10341,7 +10341,7 @@ export default function VisorMapeoPCB({
           padding: '20px'
         }}>
           <div style={{
-            backgroundColor: '#111827',
+            backgroundColor: '#111317',
             border: '1.5px solid #38bdf8',
             borderRadius: '14px',
             width: '100%',
@@ -10351,8 +10351,8 @@ export default function VisorMapeoPCB({
           }}>
             <div style={{
               padding: '14px 18px',
-              borderBottom: '1px solid #1f2937',
-              backgroundColor: '#0f172a',
+              borderBottom: '1px solid #161920',
+              backgroundColor: '#090a0c',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center'
@@ -10373,8 +10373,8 @@ export default function VisorMapeoPCB({
             </div>
 
             <div style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ background: '#1f2937', padding: '12px 14px', borderRadius: '8px', border: '1px solid #374151', fontSize: '0.78rem', color: '#d1d5db' }}>
-                <div>Sector origen a reasignar: <strong style={{ color: '#00ffff' }}>{sectorModalOrigen || sectorPlaca}</strong></div>
+              <div style={{ background: '#161920', padding: '12px 14px', borderRadius: '8px', border: '1px solid #1f242d', fontSize: '0.78rem', color: '#d1d5db' }}>
+                <div>Sector origen a reasignar: <strong style={{ color: '#38bdf8' }}>{sectorModalOrigen || sectorPlaca}</strong></div>
                 <div style={{ fontSize: '0.72rem', color: '#9ca3af', marginTop: '4px' }}>
                   Se transferirá la foto de la placa (Cara A y B) y los <strong>{componentes.length}</strong> componentes SMD mapeados a la nueva sección sin perder nada.
                 </div>
@@ -10403,16 +10403,16 @@ export default function VisorMapeoPCB({
                       style={{
                         padding: '6px 10px',
                         borderRadius: '6px',
-                        border: sectorDestinoInput === sec ? '1.5px solid #00ffff' : '1px solid #374151',
-                        background: sectorDestinoInput === sec ? 'rgba(0, 255, 255, 0.15)' : '#1f2937',
-                        color: sectorDestinoInput === sec ? '#00ffff' : '#d1d5db',
+                        border: sectorDestinoInput === sec ? '1.5px solid #38bdf8' : '1px solid #1f242d',
+                        background: sectorDestinoInput === sec ? 'rgba(0, 255, 255, 0.15)' : '#161920',
+                        color: sectorDestinoInput === sec ? '#38bdf8' : '#d1d5db',
                         fontSize: '0.72rem',
                         fontWeight: sectorDestinoInput === sec ? 'bold' : 'normal',
                         cursor: 'pointer'
                       }}
                     >
-                      {sec === 'Backlight / Pantalla LCD' ? '💡 ' : ''}
-                      {sec === 'Placa Completa' ? '📐 ' : ''}
+                      {sec === 'Backlight / Pantalla LCD' ? ' ' : ''}
+                      {sec === 'Placa Completa' ? ' ' : ''}
                       {sec}
                     </button>
                   ))}
@@ -10431,7 +10431,7 @@ export default function VisorMapeoPCB({
                   style={{
                     width: '100%',
                     backgroundColor: '#0b0f19',
-                    border: '1px solid #374151',
+                    border: '1px solid #1f242d',
                     borderRadius: '6px',
                     padding: '8px 12px',
                     color: '#fff',
@@ -10454,7 +10454,7 @@ export default function VisorMapeoPCB({
                   style={{
                     padding: '7px 14px',
                     borderRadius: '6px',
-                    border: '1px solid #374151',
+                    border: '1px solid #1f242d',
                     background: 'transparent',
                     color: '#9ca3af',
                     fontSize: '0.75rem',
@@ -10471,7 +10471,7 @@ export default function VisorMapeoPCB({
                     padding: '7px 16px',
                     borderRadius: '6px',
                     border: 'none',
-                    background: sectorDestinoInput.trim() ? '#2563eb' : '#374151',
+                    background: sectorDestinoInput.trim() ? '#2563eb' : '#1f242d',
                     color: '#fff',
                     fontSize: '0.75rem',
                     fontWeight: 'bold',
@@ -10543,7 +10543,7 @@ export default function VisorMapeoPCB({
 // --- ESTILOS EN JAVASCRIPT INLINE (Dark High-Tech UI) ---
 const styles = {
   container: {
-    backgroundColor: '#111827',
+    backgroundColor: '#111317',
     color: '#f3f4f6',
     fontFamily: 'Consolas, monospace, system-ui',
     display: 'flex',
@@ -10551,7 +10551,7 @@ const styles = {
     height: '100%',
     width: '100%',
     borderRadius: '12px',
-    border: '2px solid #374151',
+    border: '2px solid #1f242d',
     overflow: 'hidden',
     boxSizing: 'border-box',
     boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.4)'
@@ -10561,8 +10561,8 @@ const styles = {
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: '8px 15px',
-    backgroundColor: '#1f2937',
-    borderBottom: '2px solid #374151',
+    backgroundColor: '#161920',
+    borderBottom: '2px solid #1f242d',
     flexWrap: 'wrap',
     gap: '8px'
   },
@@ -10571,15 +10571,15 @@ const styles = {
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: '6px 15px',
-    backgroundColor: '#111827',
-    borderBottom: '1.5px solid #1f2937',
+    backgroundColor: '#111317',
+    borderBottom: '1.5px solid #161920',
     flexWrap: 'wrap',
     gap: '8px'
   },
   divider: {
     width: '1px',
     height: '22px',
-    backgroundColor: '#374151',
+    backgroundColor: '#1f242d',
     alignSelf: 'center'
   },
   btn: {
@@ -10607,8 +10607,8 @@ const styles = {
     transition: 'all 0.15s'
   },
   toolBtnActive: {
-    color: '#00ffff',
-    backgroundColor: '#1f2937',
+    color: '#38bdf8',
+    backgroundColor: '#161920',
     boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.5)'
   },
   capaBtn: {
@@ -10624,11 +10624,11 @@ const styles = {
   },
   capaBtnActive: {
     color: '#ffffff',
-    backgroundColor: '#374151'
+    backgroundColor: '#1f242d'
   },
   selectDark: {
-    backgroundColor: '#111827',
-    border: '1px solid #374151',
+    backgroundColor: '#111317',
+    border: '1px solid #1f242d',
     color: 'white',
     borderRadius: '6px',
     padding: '4px 8px',
@@ -10637,9 +10637,9 @@ const styles = {
     outline: 'none'
   },
   numInput: {
-    backgroundColor: '#111827',
-    border: '1px solid #374151',
-    color: '#00ffff',
+    backgroundColor: '#111317',
+    border: '1px solid #1f242d',
+    color: '#38bdf8',
     borderRadius: '6px',
     padding: '4px',
     width: '36px',
@@ -10671,8 +10671,8 @@ const styles = {
     left: 0,
     marginTop: '4px',
     width: '240px',
-    backgroundColor: '#1f2937',
-    border: '1.5px solid #374151',
+    backgroundColor: '#161920',
+    border: '1.5px solid #1f242d',
     borderRadius: '6px',
     boxShadow: '0 10px 15px -3px rgba(0,0,0,0.6)',
     zIndex: 9999,
@@ -10682,7 +10682,7 @@ const styles = {
   searchResultItem: {
     padding: '6px 10px',
     cursor: 'pointer',
-    borderBottom: '1px solid #374151',
+    borderBottom: '1px solid #1f242d',
     transition: 'background-color 0.15s'
   },
   canvasContainer: {
@@ -10700,8 +10700,8 @@ const styles = {
     gap: '4px',
     padding: '3px 7px',
     borderRadius: '4px',
-    border: '1px solid #374151',
-    backgroundColor: '#1f2937',
+    border: '1px solid #1f242d',
+    backgroundColor: '#161920',
     color: '#e5e7eb',
     cursor: 'pointer',
     fontSize: '0.65rem',
@@ -10716,8 +10716,8 @@ const styles = {
     padding: '3px 6px',
     borderRadius: '4px',
     border: '1px solid #4b5563',
-    backgroundColor: '#374151',
-    color: '#00ffff',
+    backgroundColor: '#1f242d',
+    color: '#38bdf8',
     cursor: 'pointer',
     fontSize: '0.65rem',
     fontWeight: 'bold',
@@ -10727,8 +10727,8 @@ const styles = {
   padSelectorBtn: {
     padding: '2px 8px',
     borderRadius: '4px',
-    border: '1px solid #374151',
-    backgroundColor: '#1f2937',
+    border: '1px solid #1f242d',
+    backgroundColor: '#161920',
     color: '#9ca3af',
     cursor: 'pointer',
     fontSize: '0.65rem',
@@ -10743,7 +10743,7 @@ const styles = {
     width: '32px',
     height: '32px',
     borderRadius: '6px',
-    border: '1px solid #374151',
+    border: '1px solid #1f242d',
     backgroundColor: 'rgba(239, 68, 68, 0.15)',
     color: '#f87171',
     cursor: 'pointer',
@@ -10766,7 +10766,7 @@ const styles = {
     width: '32px',
     height: '32px',
     borderRadius: '6px',
-    border: '1px solid #374151',
+    border: '1px solid #1f242d',
     backgroundColor: 'rgba(31, 41, 55, 0.85)',
     color: '#ffffff',
     cursor: 'pointer',
@@ -10783,7 +10783,7 @@ const styles = {
     padding: '10px 14px',
     borderRadius: '8px',
     backgroundColor: 'rgba(17, 24, 39, 0.9)',
-    border: '2px solid #374151',
+    border: '2px solid #1f242d',
     boxShadow: '0 10px 15px -3px rgba(0,0,0,0.5)',
     zIndex: 10,
     minWidth: '200px',
@@ -10837,7 +10837,7 @@ const styles = {
     pointerEvents: 'none',
     backgroundColor: 'rgba(17, 24, 39, 0.96)',
     backdropFilter: 'blur(10px)',
-    border: '1.5px solid #374151',
+    border: '1.5px solid #1f242d',
     borderRadius: '10px',
     padding: '12px 14px',
     zIndex: 999,
@@ -10850,8 +10850,8 @@ const styles = {
   sidebar: {
     width: '390px',
     minWidth: '390px',
-    borderLeft: '2px solid #374151',
-    backgroundColor: '#1f2937',
+    borderLeft: '2px solid #1f242d',
+    backgroundColor: '#161920',
     padding: '12px',
     overflowY: 'auto',
     display: 'flex',
@@ -10868,16 +10868,16 @@ const styles = {
     margin: 0
   },
   infoCard: {
-    backgroundColor: '#111827',
+    backgroundColor: '#111317',
     padding: '10px',
     borderRadius: '8px',
-    border: '1.5px solid #374151'
+    border: '1.5px solid #1f242d'
   },
   editSection: {
-    backgroundColor: '#111827',
+    backgroundColor: '#111317',
     padding: '10px',
     borderRadius: '8px',
-    border: '1.5px solid #374151',
+    border: '1.5px solid #1f242d',
     display: 'flex',
     flexDirection: 'column',
     gap: '8px'
@@ -10905,8 +10905,8 @@ const styles = {
     display: 'block'
   },
   inputDark: {
-    backgroundColor: '#1f2937',
-    border: '1px solid #374151',
+    backgroundColor: '#161920',
+    border: '1px solid #1f242d',
     color: 'white',
     borderRadius: '6px',
     padding: '5px 8px',
@@ -10916,8 +10916,8 @@ const styles = {
     boxSizing: 'border-box'
   },
   smallInput: {
-    backgroundColor: '#1f2937',
-    border: '1px solid #374151',
+    backgroundColor: '#161920',
+    border: '1px solid #1f242d',
     color: '#10b981',
     borderRadius: '4px',
     padding: '4px',
@@ -10928,7 +10928,7 @@ const styles = {
     outline: 'none'
   },
   liveRecordBox: {
-    backgroundColor: '#1f2937',
+    backgroundColor: '#161920',
     padding: '8px',
     borderRadius: '6px',
     border: '1px dashed #4b5563'
@@ -10941,7 +10941,7 @@ const styles = {
   },
   registrosContainer: {
     marginTop: '6px',
-    borderTop: '1px dashed #374151',
+    borderTop: '1px dashed #1f242d',
     paddingTop: '6px'
   },
   gridRegistros: {
@@ -10952,8 +10952,8 @@ const styles = {
     color: '#9ca3af'
   },
   gestorNetsCard: {
-    backgroundColor: '#0f172a',
-    border: '1px solid #334155',
+    backgroundColor: '#090a0c',
+    border: '1px solid #1f242d',
     borderRadius: '6px',
     padding: '8px',
     marginTop: '4px',
@@ -10965,7 +10965,7 @@ const styles = {
     gap: '3px',
     maxHeight: '160px',
     overflowY: 'auto',
-    border: '1px solid #374151',
+    border: '1px solid #1f242d',
     borderRadius: '6px',
     padding: '4px'
   },

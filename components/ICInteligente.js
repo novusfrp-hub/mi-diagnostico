@@ -52,11 +52,11 @@ export default function ICInteligente({
   };
 
   const obtenerColorPad = (pad) => {
-    if (!pad) return '#374151'; // color por defecto si no existe
+    if (!pad) return '#1f242d'; // color por defecto si no existe
     const colorBase = pad.colorCustom || '#d4af37';
 
     if (modo === 'crear') {
-      if (String(padActivo) === String(pad.id)) return '#00ffff';
+      if (String(padActivo) === String(pad.id)) return '#38bdf8';
       if (pad.tipo === 'GND') return '#4b5563';
       if (pad.tipo === 'NC') return '#1e3a8a';
       if (pad.tipo === 'VCC') return '#7f1d1d';
@@ -148,7 +148,7 @@ export default function ICInteligente({
       height: size,
       borderRadius: '50%',
       backgroundColor: '#f59e0b',
-      boxShadow: '0 0 10px #f59e0b',
+      boxShadow: 'none',
       zIndex: 10,
       border: '2px solid #000'
     };
@@ -465,7 +465,7 @@ export default function ICInteligente({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
           <div style={{ flex: '1 1 auto' }}>
-            <span style={{ color: '#00ffff', fontWeight: 'bold', fontSize: '1.1rem' }}>
+            <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '1.1rem' }}>
               PAD {padActivo}
             </span>
 
@@ -522,7 +522,7 @@ export default function ICInteligente({
                 <span style={{ color: '#fff', fontSize: '0.85rem', fontWeight: 'bold' }}>
                   {padActualInfo.nombre || 'Línea sin nombre'}
                 </span>
-                <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: '4px', background: '#374151', color: 'white', fontWeight: 'bold' }}>
+                <span style={{ fontSize: '0.7rem', padding: '2px 6px', borderRadius: '4px', background: '#1f242d', color: 'white', fontWeight: 'bold' }}>
                   {padActualInfo.tipo || 'DATA'}
                 </span>
                 <button

@@ -176,7 +176,7 @@ export default function MarshallSuiteDualHUD({
       >
         {/* DMM Lectura */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ color: '#00e5ff', fontWeight: '900', fontSize: '0.8rem' }}>DMM</span>
+          <span style={{ color: '#38bdf8', fontWeight: '900', fontSize: '0.8rem' }}>DMM</span>
           <span style={{ color: usbConectado ? '#10b981' : '#ef4444', fontSize: '10px' }}>●</span>
           <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '0.9rem' }}>
             {lecturaUsb.prefijo ? `${lecturaUsb.prefijo} ` : ''}{lecturaUsb.valor} {lecturaUsb.unidad}
@@ -188,7 +188,7 @@ export default function MarshallSuiteDualHUD({
 
         {/* MC-Meter Lectura */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ color: '#00e5ff', fontWeight: '900', fontSize: '0.8rem' }}>MC</span>
+          <span style={{ color: '#38bdf8', fontWeight: '900', fontSize: '0.8rem' }}>MC</span>
           <span style={{ color: mcConectado ? '#10b981' : '#ef4444', fontSize: '10px' }}>●</span>
           <span style={{ color: '#ff4444', fontWeight: 'bold', fontSize: '0.9rem' }}>
             {mcConectado ? `${vbus.toFixed(3)}V` : '--V'}
@@ -207,9 +207,9 @@ export default function MarshallSuiteDualHUD({
             onClick={resetTamanoOriginal}
             title="Restablecer tamaño original (680x210)"
             style={{
-              background: '#1e293b',
+              background: '#161920',
               color: '#38bdf8',
-              border: '1px solid #334155',
+              border: '1px solid #1f242d',
               padding: '3px 7px',
               borderRadius: '5px',
               fontSize: '0.65rem',
@@ -286,10 +286,10 @@ export default function MarshallSuiteDualHUD({
       {/* CABECERA SUITE UNIFICADA */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: colorFondo === 'transparent' ? '1px solid rgba(0, 229, 255, 0.2)' : '1px solid rgba(255,255,255,0.08)', paddingBottom: '6px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '0.8rem', fontWeight: '900', color: '#00e5ff', letterSpacing: '0.5px' }}>
-            ⚡ MARSHALL HARDWARE SUITE (DUAL HUD)
+          <span style={{ fontSize: '0.8rem', fontWeight: '900', color: '#38bdf8', letterSpacing: '0.5px' }}>
+             MARSHALL HARDWARE SUITE (DUAL HUD)
           </span>
-          <span style={{ fontSize: '0.65rem', background: '#1e293b', color: '#94a3b8', padding: '1px 6px', borderRadius: '4px' }}>
+          <span style={{ fontSize: '0.65rem', background: '#161920', color: '#94a3b8', padding: '1px 6px', borderRadius: '4px' }}>
             1/3 COMPACT
           </span>
         </div>
@@ -300,7 +300,7 @@ export default function MarshallSuiteDualHUD({
             onClick={copiarLinkObsDual}
             title="Copiar URL para OBS Studio (Fuente Navegador con transparencia real 100%)"
             style={{
-              background: copiado ? '#065f46' : '#1e293b',
+              background: copiado ? '#065f46' : '#161920',
               color: copiado ? '#34d399' : '#38bdf8',
               border: 'none',
               padding: '3px 8px',
@@ -319,26 +319,26 @@ export default function MarshallSuiteDualHUD({
 
           {/* Selectores de Fondo Croma en Popout */}
           {isPopout && (
-            <div style={{ display: 'flex', gap: '3px', background: '#0f172a', padding: '2px 4px', borderRadius: '6px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '3px', background: '#090a0c', padding: '2px 4px', borderRadius: '6px', alignItems: 'center' }}>
               <button
                 onClick={() => setColorFondo('dark')}
                 title="Fondo Oscuro (Recomendado para Escritorio Windows)"
-                style={{ width: '13px', height: '13px', borderRadius: '2px', background: '#070b12', border: colorFondo === 'dark' ? '2px solid #00e5ff' : '1px solid #334155', cursor: 'pointer' }}
+                style={{ width: '13px', height: '13px', borderRadius: '2px', background: '#070b12', border: colorFondo === 'dark' ? '2px solid #38bdf8' : '1px solid #1f242d', cursor: 'pointer' }}
               />
               <button
                 onClick={() => setColorFondo('black')}
                 title="Fondo Negro (Para filtro Color Key / Screen en OBS)"
-                style={{ width: '13px', height: '13px', borderRadius: '2px', background: '#000000', border: colorFondo === 'black' ? '2px solid #00e5ff' : '1px solid #334155', cursor: 'pointer' }}
+                style={{ width: '13px', height: '13px', borderRadius: '2px', background: '#000000', border: colorFondo === 'black' ? '2px solid #38bdf8' : '1px solid #1f242d', cursor: 'pointer' }}
               />
               <button
                 onClick={() => setColorFondo('green')}
                 title="Fondo Verde (Para filtro Chroma Key en OBS)"
-                style={{ width: '13px', height: '13px', borderRadius: '2px', background: '#00ff00', border: colorFondo === 'green' ? '2px solid #00e5ff' : 'none', cursor: 'pointer' }}
+                style={{ width: '13px', height: '13px', borderRadius: '2px', background: '#00ff00', border: colorFondo === 'green' ? '2px solid #38bdf8' : 'none', cursor: 'pointer' }}
               />
               <button
                 onClick={() => setColorFondo('transparent')}
                 title="Transparente (Para OBS Browser Source / Fuente Navegador)"
-                style={{ width: '13px', height: '13px', borderRadius: '2px', background: 'transparent', border: colorFondo === 'transparent' ? '2px solid #00e5ff' : '1px dashed #64748b', cursor: 'pointer' }}
+                style={{ width: '13px', height: '13px', borderRadius: '2px', background: 'transparent', border: colorFondo === 'transparent' ? '2px solid #38bdf8' : '1px dashed #64748b', cursor: 'pointer' }}
               />
             </div>
           )}
@@ -349,9 +349,9 @@ export default function MarshallSuiteDualHUD({
               onClick={resetTamanoOriginal}
               title="Restablecer tamaño original por defecto (680 x 210 px)"
               style={{
-                background: '#1e293b',
+                background: '#161920',
                 color: '#38bdf8',
-                border: '1px solid #334155',
+                border: '1px solid #1f242d',
                 padding: '3px 7px',
                 borderRadius: '6px',
                 fontSize: '0.65rem',
@@ -372,7 +372,7 @@ export default function MarshallSuiteDualHUD({
               onClick={toggleMinimizar}
               title={isMinimized ? "Restaurar ventana completa" : "Minimizar a barra delgada flotante (no tapa esquemáticos)"}
               style={{
-                background: isMinimized ? '#0284c7' : '#1e293b',
+                background: isMinimized ? '#0284c7' : '#161920',
                 color: isMinimized ? '#ffffff' : '#fbbf24',
                 border: `1px solid ${isMinimized ? '#38bdf8' : '#78350f'}`,
                 padding: '3px 7px',
@@ -406,7 +406,7 @@ export default function MarshallSuiteDualHUD({
                 cursor: 'pointer'
               }}
             >
-              🔗 ACOPLAR
+               ACOPLAR
             </button>
           )}
         </div>
@@ -457,7 +457,7 @@ export default function MarshallSuiteDualHUD({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ color: mcConectado ? '#10b981' : '#ef4444', fontSize: '11px' }}>●</span>
-              <span style={{ fontSize: '0.72rem', fontWeight: 'bold', color: '#00e5ff' }}>MC-METER PRO</span>
+              <span style={{ fontSize: '0.72rem', fontWeight: 'bold', color: '#38bdf8' }}>MC-METER PRO</span>
               <span style={{ fontSize: '0.6rem', color: '#fbbf24', background: '#172554', padding: '1px 4px', borderRadius: '3px' }}>{sps || '-- SPS'}</span>
             </div>
             {onAbrirOscilograma && (
@@ -490,7 +490,7 @@ export default function MarshallSuiteDualHUD({
           {/* Watts y Pines USB-C */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem' }}>
             <span style={{ color: '#e2e8f0', fontWeight: 'bold' }}>
-              ⚡ {mcConectado ? `${watts.toFixed(2)} W` : '0.00 W'}
+               {mcConectado ? `${watts.toFixed(2)} W` : '0.00 W'}
             </span>
             <div style={{ display: 'flex', gap: '6px', fontSize: '0.62rem', color: '#94a3b8' }}>
               <span style={{ color: cc1Activo ? '#10b981' : '#64748b' }}>CC1: {mcConectado ? cc1.toFixed(2) : '0.0'}V</span>

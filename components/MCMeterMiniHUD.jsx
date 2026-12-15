@@ -247,20 +247,20 @@ export default function MCMeterMiniHUD({
               justifyContent: 'space-between',
               backgroundColor: '#0a0f1d',
               padding: '3px 8px',
-              borderBottom: '1px solid #1e293b'
+              borderBottom: '1px solid #161920'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ color: conectado ? '#10b981' : '#ef4444', fontSize: '10px' }}>●</span>
-              <span style={{ color: '#00e5ff', fontSize: '0.72rem', fontWeight: 800 }}>MC-METER PRO</span>
+              <span style={{ color: '#38bdf8', fontSize: '0.72rem', fontWeight: 800 }}>MC-METER PRO</span>
               <span style={{ color: '#fbbf24', fontSize: '0.65rem', fontWeight: 700 }}>{sps}</span>
             </div>
             <button
               onClick={() => setOcultarBarra(false)}
               title="Mostrar Barra de Herramientas"
               style={{
-                background: '#1e293b',
-                border: '1px solid #334155',
+                background: '#161920',
+                border: '1px solid #1f242d',
                 borderRadius: '4px',
                 color: '#38bdf8',
                 padding: '2px 6px',
@@ -282,9 +282,9 @@ export default function MCMeterMiniHUD({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              backgroundColor: '#0f172a',
+              backgroundColor: '#090a0c',
               padding: '6px 10px',
-              borderBottom: '1px solid #1e293b',
+              borderBottom: '1px solid #161920',
               cursor: isPopout || anclado ? 'default' : 'grab'
             }}
           >
@@ -298,7 +298,7 @@ export default function MCMeterMiniHUD({
               >
                 ●
               </span>
-              <span style={{ color: '#00e5ff', fontWeight: 800, fontSize: '0.8rem', letterSpacing: '0.5px' }}>
+              <span style={{ color: '#38bdf8', fontWeight: 800, fontSize: '0.8rem', letterSpacing: '0.5px' }}>
                 MC-METER PRO
               </span>
               <span
@@ -325,7 +325,7 @@ export default function MCMeterMiniHUD({
                     border: isPip ? '1px solid #10b981' : '1px solid #9333ea'
                   }}
                 >
-                  {isPip ? '📌 ESCRITORIO' : 'OBS'}
+                  {isPip ? ' ESCRITORIO' : 'OBS'}
                 </span>
               )}
             </div>
@@ -340,7 +340,7 @@ export default function MCMeterMiniHUD({
                     }}
                     title="Fondo para OBS: 100% Transparente / Oscuro / Negro Puro / Verde Chroma"
                     style={{
-                      background: colorFondoObs === 'transparent' ? 'transparent' : (colorFondoObs === 'green' ? '#00ff00' : (colorFondoObs === 'black' ? '#000000' : '#1e293b')),
+                      background: colorFondoObs === 'transparent' ? 'transparent' : (colorFondoObs === 'green' ? '#00ff00' : (colorFondoObs === 'black' ? '#000000' : '#161920')),
                       color: colorFondoObs === 'green' ? '#000000' : (colorFondoObs === 'transparent' ? '#34d399' : '#38bdf8'),
                       border: colorFondoObs === 'transparent' ? '1px dashed #34d399' : '1px solid #38bdf8',
                       borderRadius: '4px',
@@ -350,16 +350,16 @@ export default function MCMeterMiniHUD({
                       fontWeight: 800
                     }}
                   >
-                    🎨 {colorFondoObs === 'transparent' ? 'TRANSP' : (colorFondoObs === 'green' ? 'CHROMA' : (colorFondoObs === 'black' ? 'NEGRO' : 'DARK'))}
+                     {colorFondoObs === 'transparent' ? 'TRANSP' : (colorFondoObs === 'green' ? 'CHROMA' : (colorFondoObs === 'black' ? 'NEGRO' : 'DARK'))}
                   </button>
 
                   <button
                     onClick={copiarLinkObsMc}
                     title="Copiar URL para Fuente Navegador en OBS Studio (Transparencia 100% Nativa)"
                     style={{
-                      background: copiadoObs ? '#065f46' : '#1e293b',
+                      background: copiadoObs ? '#065f46' : '#161920',
                       color: copiadoObs ? '#34d399' : '#38bdf8',
-                      border: '1px solid #334155',
+                      border: '1px solid #1f242d',
                       borderRadius: '4px',
                       padding: '3px 6px',
                       cursor: 'pointer',
@@ -376,16 +376,16 @@ export default function MCMeterMiniHUD({
                 </>
               )}
 
-              {/* Botón Re-Acoplar a Hardware Suite 🔗 */}
+              {/* Botón Re-Acoplar a Hardware Suite  */}
               {onReacoplar && (
                 <button
                   onClick={onReacoplar}
                   title="Re-acoplar en Marshall Hardware Suite"
                   style={{
-                    background: '#1e293b',
-                    border: '1px solid #00e5ff',
+                    background: '#161920',
+                    border: '1px solid #38bdf8',
                     borderRadius: '4px',
-                    color: '#00e5ff',
+                    color: '#38bdf8',
                     padding: '3px 6px',
                     cursor: 'pointer',
                     fontSize: '10px',
@@ -395,7 +395,7 @@ export default function MCMeterMiniHUD({
                     gap: '2px'
                   }}
                 >
-                  🔗 Acoplar
+                   Acoplar
                 </button>
               )}
 
@@ -405,7 +405,7 @@ export default function MCMeterMiniHUD({
                   onClick={() => setAnclado(!anclado)}
                   title={anclado ? 'Desanclar (Arrastrable)' : 'Anclar (Fijo)'}
                   style={{
-                    background: '#1e293b',
+                    background: '#161920',
                     border: 'none',
                     borderRadius: '4px',
                     color: anclado ? '#10b981' : '#64748b',
@@ -419,33 +419,33 @@ export default function MCMeterMiniHUD({
                 </button>
               )}
 
-              {/* Botón Modo Avanzado 🔬 */}
+              {/* Botón Modo Avanzado  */}
               <button
                 onClick={() => setModoAvanzado(!modoAvanzado)}
                 title="Alternar Modo Avanzado (Micro-dígitos de 6 decimales)"
                 style={{
-                  background: modoAvanzado ? '#1e3a8a' : '#1e293b',
+                  background: modoAvanzado ? '#1e3a8a' : '#161920',
                   border: 'none',
                   borderRadius: '4px',
-                  color: modoAvanzado ? '#00e5ff' : '#64748b',
+                  color: modoAvanzado ? '#38bdf8' : '#64748b',
                   padding: '3px 6px',
                   cursor: 'pointer',
                   fontSize: '11px',
                   fontWeight: 700
                 }}
               >
-                🔬
+                
               </button>
 
-              {/* Botón Sparkline 📈 */}
+              {/* Botón Sparkline  */}
               <button
                 onClick={() => setMostrarMiniGrafico(!mostrarMiniGrafico)}
                 title="Mini-Gráfico Sparkline integrado"
                 style={{
-                  background: mostrarMiniGrafico ? '#1e3a8a' : '#1e293b',
+                  background: mostrarMiniGrafico ? '#1e3a8a' : '#161920',
                   border: 'none',
                   borderRadius: '4px',
-                  color: mostrarMiniGrafico ? '#00e5ff' : '#94a3b8',
+                  color: mostrarMiniGrafico ? '#38bdf8' : '#94a3b8',
                   padding: '3px 6px',
                   cursor: 'pointer',
                   display: 'flex',
@@ -479,10 +479,10 @@ export default function MCMeterMiniHUD({
                 onClick={() => setExpandido(!expandido)}
                 title="Expandir / Contraer Pines y Potencia"
                 style={{
-                  background: '#1e293b',
+                  background: '#161920',
                   border: 'none',
                   borderRadius: '4px',
-                  color: '#00e5ff',
+                  color: '#38bdf8',
                   padding: '3px 6px',
                   cursor: 'pointer',
                   display: 'flex',
@@ -498,7 +498,7 @@ export default function MCMeterMiniHUD({
                   onClick={() => setOcultarBarra(true)}
                   title="Ocultar barra de herramientas para captura 100% limpia en OBS"
                   style={{
-                    background: '#1e293b',
+                    background: '#161920',
                     border: 'none',
                     borderRadius: '4px',
                     color: '#94a3b8',
@@ -543,7 +543,7 @@ export default function MCMeterMiniHUD({
           <div
             style={{
               backgroundColor: '#0c1424',
-              border: '1px solid #1e293b',
+              border: '1px solid #161920',
               borderRadius: '8px',
               padding: '6px 8px'
             }}
@@ -570,7 +570,7 @@ export default function MCMeterMiniHUD({
           <div
             style={{
               backgroundColor: '#0c1424',
-              border: '1px solid #1e293b',
+              border: '1px solid #161920',
               borderRadius: '8px',
               padding: '6px 8px'
             }}
@@ -605,7 +605,7 @@ export default function MCMeterMiniHUD({
                 backgroundColor: '#0c1424',
                 padding: '3px 8px',
                 borderRadius: '6px 6px 0 0',
-                border: '1px solid #1e293b',
+                border: '1px solid #161920',
                 borderBottom: 'none'
               }}
             >
@@ -616,7 +616,7 @@ export default function MCMeterMiniHUD({
                 <button
                   onClick={resetPeak}
                   style={{
-                    background: '#1e293b',
+                    background: '#161920',
                     border: 'none',
                     color: '#cbd5e1',
                     borderRadius: '3px',
@@ -656,7 +656,7 @@ export default function MCMeterMiniHUD({
                 width: '100%',
                 height: '85px',
                 backgroundColor: '#04070d',
-                border: '1px solid #1e293b',
+                border: '1px solid #161920',
                 borderRadius: '0 0 6px 6px'
               }}
             />
@@ -673,7 +673,7 @@ export default function MCMeterMiniHUD({
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 backgroundColor: '#0c1424',
-                border: '1px solid #1e293b',
+                border: '1px solid #161920',
                 borderRadius: '8px',
                 padding: '6px 10px',
                 marginBottom: '6px'

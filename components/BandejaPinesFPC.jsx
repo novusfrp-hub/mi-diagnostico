@@ -141,7 +141,7 @@ export default function BandejaPinesFPC({
         width: '380px',
         maxWidth: '90vw',
         backgroundColor: '#0c0f18',
-        borderLeft: '1px solid #1f2937',
+        borderLeft: '1px solid #161920',
         boxShadow: '-8px 0 25px rgba(0,0,0,0.6)',
         zIndex: 120,
         display: 'flex',
@@ -152,10 +152,10 @@ export default function BandejaPinesFPC({
       }}
     >
       {/* 1. CABECERA PRINCIPAL */}
-      <div style={{ padding: '12px 14px', borderBottom: '1px solid #1f2937', backgroundColor: '#111827' }}>
+      <div style={{ padding: '12px 14px', borderBottom: '1px solid #161920', backgroundColor: '#111317' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Layers size={17} color="#00ffff" />
+            <Layers size={17} color="#38bdf8" />
             <strong style={{ fontSize: '0.85rem', color: '#fff' }}>Bandeja de Pines FPC</strong>
           </div>
           <button
@@ -178,7 +178,7 @@ export default function BandejaPinesFPC({
                 padding: '6px 8px',
                 backgroundColor: '#090d16',
                 color: '#38bdf8',
-                border: '1px solid #374151',
+                border: '1px solid #1f242d',
                 borderRadius: '6px',
                 fontSize: '0.78rem',
                 fontWeight: 'bold',
@@ -187,13 +187,13 @@ export default function BandejaPinesFPC({
             >
               {conectoresFpc.map(c => (
                 <option key={c.id} value={c.id}>
-                  {c.tipoOrigen === 'fpc_bateria' ? '🔋' : '🔌'} {c.nombre} ({c.pines?.length || 0} pines)
+                  {c.tipoOrigen === 'fpc_bateria' ? '' : ''} {c.nombre} ({c.pines?.length || 0} pines)
                 </option>
               ))}
             </select>
           </div>
         ) : (
-          <div style={{ fontSize: '0.75rem', color: '#9ca3af', padding: '6px', backgroundColor: '#1f2937', borderRadius: '4px' }}>
+          <div style={{ fontSize: '0.75rem', color: '#9ca3af', padding: '6px', backgroundColor: '#161920', borderRadius: '4px' }}>
             No hay conectores FPC guardados en este modelo.
           </div>
         )}
@@ -201,7 +201,7 @@ export default function BandejaPinesFPC({
 
       {/* 2. SELECTOR DE DESTINO Y MODO AUTO-MATCH */}
       {conectorActivo && (
-        <div style={{ padding: '10px 14px', borderBottom: '1px solid #1f2937', backgroundColor: '#0f1422' }}>
+        <div style={{ padding: '10px 14px', borderBottom: '1px solid #161920', backgroundColor: '#0f1422' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
             <span style={{ fontSize: '0.7rem', color: '#9ca3af', fontWeight: 'bold' }}>Destino de Transferencia:</span>
             <div style={{ display: 'flex', gap: '4px' }}>
@@ -216,8 +216,8 @@ export default function BandejaPinesFPC({
                   style={{
                     padding: '2px 7px',
                     borderRadius: '4px',
-                    border: destinoTransferencia === dest.id ? '1px solid #3b82f6' : '1px solid #374151',
-                    backgroundColor: destinoTransferencia === dest.id ? '#1e3a8a' : '#1f2937',
+                    border: destinoTransferencia === dest.id ? '1px solid #3b82f6' : '1px solid #1f242d',
+                    backgroundColor: destinoTransferencia === dest.id ? '#1e3a8a' : '#161920',
                     color: destinoTransferencia === dest.id ? '#93c5fd' : '#9ca3af',
                     fontSize: '0.68rem',
                     cursor: 'pointer',
@@ -237,7 +237,7 @@ export default function BandejaPinesFPC({
               style={{
                 width: '100%',
                 padding: '7px 10px',
-                backgroundColor: '#1e293b',
+                backgroundColor: '#161920',
                 color: '#38bdf8',
                 border: '1px solid #0284c7',
                 borderRadius: '6px',
@@ -253,7 +253,7 @@ export default function BandejaPinesFPC({
               title="Vincular automáticamente pines FPC con pads que compartan el mismo Net Name"
             >
               <Zap size={14} color="#38bdf8" />
-              ⚡ Enlazar Coincidencias ({resumenAutoMatch.coincidenciasCount} listas)
+               Enlazar Coincidencias ({resumenAutoMatch.coincidenciasCount} listas)
             </button>
           ) : (
             <div style={{ marginTop: '6px', padding: '8px', backgroundColor: '#131d2e', border: '1px solid #1e3a8a', borderRadius: '6px' }}>
@@ -312,8 +312,8 @@ export default function BandejaPinesFPC({
       )}
 
       {/* 3. BARRA DE BUSQUEDA Y FILTROS DENTRO DE LA BANDEJA */}
-      <div style={{ padding: '8px 14px', borderBottom: '1px solid #1f2937', display: 'flex', gap: '8px', alignItems: 'center' }}>
-        <div style={{ display: 'flex', flex: 1, alignItems: 'center', backgroundColor: '#090d16', border: '1px solid #374151', borderRadius: '5px', padding: '3px 8px' }}>
+      <div style={{ padding: '8px 14px', borderBottom: '1px solid #161920', display: 'flex', gap: '8px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', flex: 1, alignItems: 'center', backgroundColor: '#090d16', border: '1px solid #1f242d', borderRadius: '5px', padding: '3px 8px' }}>
           <Search size={13} color="#9ca3af" />
           <input
             type="text"
@@ -341,9 +341,9 @@ export default function BandejaPinesFPC({
           onClick={() => setSoloSinVincular(!soloSinVincular)}
           style={{
             padding: '4px 8px',
-            backgroundColor: soloSinVincular ? '#0369a1' : '#1f2937',
+            backgroundColor: soloSinVincular ? '#0369a1' : '#161920',
             color: soloSinVincular ? '#fff' : '#9ca3af',
-            border: '1px solid #374151',
+            border: '1px solid #1f242d',
             borderRadius: '5px',
             fontSize: '0.68rem',
             cursor: 'pointer',
@@ -356,14 +356,14 @@ export default function BandejaPinesFPC({
       </div>
 
       {/* 4. MODO ESTAMPADO: INSTRUCCIONES */}
-      <div style={{ padding: '6px 14px', backgroundColor: pinFpcActivoParaVincular ? '#042f2e' : '#080c14', borderBottom: '1px solid #1f2937' }}>
+      <div style={{ padding: '6px 14px', backgroundColor: pinFpcActivoParaVincular ? '#042f2e' : '#080c14', borderBottom: '1px solid #161920' }}>
         <div style={{ fontSize: '0.68rem', color: pinFpcActivoParaVincular ? '#2dd4bf' : '#9ca3af', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           {pinFpcActivoParaVincular ? (
             <span>
-              📍 <strong>Estampando Pin {pinFpcActivoParaVincular.id} ({pinFpcActivoParaVincular.nombre})</strong>. Haz clic en un pad de la placa para asignarlo.
+               <strong>Estampando Pin {pinFpcActivoParaVincular.id} ({pinFpcActivoParaVincular.nombre})</strong>. Haz clic en un pad de la placa para asignarlo.
             </span>
           ) : (
-            <span>💡 <em>Toca un pin para activarlo y estamparlo directamente sobre un pad del Boardview.</em></span>
+            <span> <em>Toca un pin para activarlo y estamparlo directamente sobre un pad del Boardview.</em></span>
           )}
           {pinFpcActivoParaVincular && (
             <button
@@ -412,10 +412,10 @@ export default function BandejaPinesFPC({
                   style={{
                     padding: '8px 10px',
                     borderRadius: '6px',
-                    backgroundColor: esActivoParaEstampar ? '#064e3b' : (pin.estaVinculado ? '#111827' : '#0c101a'),
+                    backgroundColor: esActivoParaEstampar ? '#064e3b' : (pin.estaVinculado ? '#111317' : '#0c101a'),
                     border: esActivoParaEstampar
                       ? '1px solid #10b981'
-                      : (pin.estaVinculado ? '1px solid #10b98144' : '1px solid #1f2937'),
+                      : (pin.estaVinculado ? '1px solid #10b98144' : '1px solid #161920'),
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -433,7 +433,7 @@ export default function BandejaPinesFPC({
                       width: '24px',
                       height: '24px',
                       borderRadius: '4px',
-                      backgroundColor: pin.tipo === 'GND' ? '#374151' : (pin.tipo === 'NC' ? '#1e3a8a' : '#1e293b'),
+                      backgroundColor: pin.tipo === 'GND' ? '#1f242d' : (pin.tipo === 'NC' ? '#1e3a8a' : '#161920'),
                       color: pin.tipo === 'GND' ? '#fff' : '#38bdf8',
                       fontSize: '0.72rem',
                       fontWeight: 'bold'
@@ -481,7 +481,7 @@ export default function BandejaPinesFPC({
       </div>
 
       {/* 6. PIE DE BANDEJA */}
-      <div style={{ padding: '8px 14px', borderTop: '1px solid #1f2937', backgroundColor: '#111827', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ padding: '8px 14px', borderTop: '1px solid #161920', backgroundColor: '#111317', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>
           Pines vinculados: <strong style={{ color: '#10b981' }}>{pinesConEstado.filter(p => p.estaVinculado).length}</strong> de {pinesConEstado.length}
         </span>
@@ -489,9 +489,9 @@ export default function BandejaPinesFPC({
           onClick={onCerrar}
           style={{
             padding: '4px 10px',
-            backgroundColor: '#1f2937',
+            backgroundColor: '#161920',
             color: '#e5e7eb',
-            border: '1px solid #374151',
+            border: '1px solid #1f242d',
             borderRadius: '4px',
             fontSize: '0.72rem',
             cursor: 'pointer'

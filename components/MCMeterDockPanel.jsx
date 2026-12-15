@@ -24,7 +24,7 @@ export default function MCMeterDockPanel({
     resetPeak
   } = mcMeter;
 
-  // Formateadores numéricos según modo avanzado (🔬)
+  // Formateadores numéricos según modo avanzado ()
   const fmtVbus = (val) => {
     if (!conectado) return { ent: '0.000', micro: '', unit: 'V' };
     const s = val.toFixed(6).split('.');
@@ -101,7 +101,7 @@ export default function MCMeterDockPanel({
           >
             ●
           </span>
-          <span style={{ color: '#00e5ff', fontSize: '0.8rem', fontWeight: 'bold' }}>
+          <span style={{ color: '#38bdf8', fontSize: '0.8rem', fontWeight: 'bold' }}>
             MARSHALL MC-METER PRO
           </span>
           <span
@@ -139,13 +139,13 @@ export default function MCMeterDockPanel({
             <LinkIcon size={12} /> {conectado ? 'DESCONECTAR' : 'CONECTAR USB'}
           </button>
 
-          {/* Modo Avanzado 🔬 */}
+          {/* Modo Avanzado  */}
           <button
             onClick={() => setModoAvanzado(!modoAvanzado)}
             title="Alternar Micro-Dígitos de 6 decimales"
             style={{
               background: modoAvanzado ? '#1e3a8a' : '#333',
-              color: modoAvanzado ? '#00e5ff' : 'white',
+              color: modoAvanzado ? '#38bdf8' : 'white',
               border: 'none',
               padding: '6px 10px',
               borderRadius: '20px',
@@ -154,7 +154,7 @@ export default function MCMeterDockPanel({
               cursor: 'pointer'
             }}
           >
-            🔬 {modoAvanzado ? '6 DIG' : '3 DIG'}
+             {modoAvanzado ? '6 DIG' : '3 DIG'}
           </button>
 
           {/* Botón Oscilograma Amperios */}
@@ -172,13 +172,13 @@ export default function MCMeterDockPanel({
               display: 'flex',
               alignItems: 'center',
               gap: '4px',
-              boxShadow: '0 0 10px rgba(6,182,212,0.3)'
+              boxShadow: 'none'
             }}
           >
             <Activity size={12} /> OSCILOGRAMA
           </button>
 
-          {/* Botón Escritorio Persistente (Picture-in-Picture) 📌 */}
+          {/* Botón Escritorio Persistente (Picture-in-Picture)  */}
           <button
             onClick={() => onDesacoplar && onDesacoplar('pip')}
             title="Ventana en el Escritorio (Siempre Visible / Always-on-Top). Permanece abierta y visible sobre tus esquemáticos (ZXW/Borneo) aunque minimices la plataforma."
@@ -194,13 +194,13 @@ export default function MCMeterDockPanel({
               display: 'flex',
               alignItems: 'center',
               gap: '4px',
-              boxShadow: '0 0 10px rgba(16, 185, 129, 0.3)'
+              boxShadow: 'none'
             }}
           >
             <Pin size={12} /> ESCRITORIO
           </button>
 
-          {/* Botón Ventana Externa OBS 🎥 */}
+          {/* Botón Ventana Externa OBS  */}
           <button
             onClick={() => onDesacoplar && onDesacoplar('popout')}
             title="Abrir ventana externa para streaming / grabación con fondos Croma y Transparencia en OBS Studio ('Captura de Ventana')"
@@ -216,10 +216,10 @@ export default function MCMeterDockPanel({
               display: 'flex',
               alignItems: 'center',
               gap: '4px',
-              boxShadow: '0 0 10px rgba(2, 132, 199, 0.4)'
+              boxShadow: 'none'
             }}
           >
-            🎥 OBS
+             OBS
           </button>
 
           {/* Botón Desacoplar Flotante In-App 🗗 */}
@@ -227,7 +227,7 @@ export default function MCMeterDockPanel({
             onClick={() => onDesacoplar && onDesacoplar('inapp')}
             title="Desacoplar a tarjeta flotante arrastrable dentro de esta pestaña"
             style={{
-              background: '#1e293b',
+              background: '#161920',
               color: '#38bdf8',
               border: '1px solid #0284c7',
               padding: '6px 9px',
@@ -259,7 +259,7 @@ export default function MCMeterDockPanel({
         <div
           style={{
             backgroundColor: '#0c1424',
-            border: '1px solid #1e293b',
+            border: '1px solid #161920',
             borderRadius: '10px',
             padding: '10px 14px'
           }}
@@ -284,7 +284,7 @@ export default function MCMeterDockPanel({
         <div
           style={{
             backgroundColor: '#0c1424',
-            border: '1px solid #1e293b',
+            border: '1px solid #161920',
             borderRadius: '10px',
             padding: '10px 14px'
           }}
@@ -313,7 +313,7 @@ export default function MCMeterDockPanel({
           justifyContent: 'space-between',
           alignItems: 'center',
           backgroundColor: '#0c1424',
-          border: '1px solid #1e293b',
+          border: '1px solid #161920',
           borderRadius: '8px',
           padding: '6px 12px',
           flexWrap: 'wrap',
@@ -331,7 +331,7 @@ export default function MCMeterDockPanel({
             onClick={resetPeak}
             title="Resetear pico de corriente"
             style={{
-              background: '#1e293b',
+              background: '#161920',
               border: 'none',
               color: '#94a3b8',
               borderRadius: '3px',

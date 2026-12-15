@@ -86,9 +86,9 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
       if (usuarioSeleccionado && (usuarioSeleccionado.id === uid || usuarioSeleccionado.uid === uid)) {
         setUsuarioSeleccionado(prev => ({ ...prev, estado: nuevoEstado }));
       }
-      notificar(`✅ Estado actualizado a: ${nuevoEstado.toUpperCase()}`);
+      notificar(` Estado actualizado a: ${nuevoEstado.toUpperCase()}`);
     } catch (err) {
-      notificar('❌ Error al actualizar estado');
+      notificar(' Error al actualizar estado');
     }
   };
 
@@ -99,9 +99,9 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
       if (usuarioSeleccionado && (usuarioSeleccionado.id === uid || usuarioSeleccionado.uid === uid)) {
         setUsuarioSeleccionado(prev => ({ ...prev, rol: nuevoRol }));
       }
-      notificar(`✅ Rol actualizado a: ${nuevoRol.toUpperCase()}`);
+      notificar(` Rol actualizado a: ${nuevoRol.toUpperCase()}`);
     } catch (err) {
-      notificar('❌ Error al actualizar rol');
+      notificar(' Error al actualizar rol');
     }
   };
 
@@ -117,9 +117,9 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
         if (usuarioSeleccionado && (usuarioSeleccionado.id === uid || usuarioSeleccionado.uid === uid)) {
           setUsuarioSeleccionado(null);
         }
-        notificar('🗑️ Usuario eliminado de la base de datos.');
+        notificar(' Usuario eliminado de la base de datos.');
       } catch (err) {
-        notificar('❌ Error al eliminar');
+        notificar(' Error al eliminar');
       }
     }
   };
@@ -222,7 +222,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
       setMostrarFormNuevo(false);
 
       await cargarUsuarios();
-      notificar(`✅ ¡Técnico ${nuevoPerfil.nombre} creado con rol ${nuevoPerfil.rol.toUpperCase()}!`);
+      notificar(` ¡Técnico ${nuevoPerfil.nombre} creado con rol ${nuevoPerfil.rol.toUpperCase()}!`);
     } catch (err) {
       console.error(err);
       if (err.code === 'auth/email-already-in-use') {
@@ -236,7 +236,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
   };
 
   const copiarCredenciales = (u) => {
-    const texto = `📱 *MARSHALL HARDWARE SUITE™ (MHS PRO)*\n\nHola ${u.nombre}, tu cuenta ha sido creada:\n📧 *Correo:* ${u.email}\n🔑 *Contraseña:* ${u.password}\n🛡️ *Rol:* ${u.rol.toUpperCase()}\n\n🔗 Acceso: ${window.location.origin}`;
+    const texto = ` *MARSHALL HARDWARE SUITE (MHS PRO)*\n\nHola ${u.nombre}, tu cuenta ha sido creada:\n *Correo:* ${u.email}\n *Contraseña:* ${u.password}\n *Rol:* ${u.rol.toUpperCase()}\n\n Acceso: ${window.location.origin}`;
     navigator.clipboard.writeText(texto);
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2500);
@@ -272,8 +272,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
           width: '100%',
           maxWidth: '940px',
           height: '88vh',
-          backgroundColor: '#111827',
-          border: '1px solid #374151',
+          backgroundColor: '#111317',
+          border: '1px solid #1f242d',
           borderRadius: '1.25rem',
           display: 'flex',
           flexDirection: 'column',
@@ -285,11 +285,11 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
         {/* Header */}
         <div style={{
           padding: '16px 24px',
-          borderBottom: '1px solid #1f2937',
+          borderBottom: '1px solid #161920',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          background: 'linear-gradient(180deg, rgba(139, 92, 246, 0.12) 0%, rgba(17, 24, 39, 0) 100%)',
+          background: '#111317',
           flexWrap: 'wrap',
           gap: '12px'
         }}>
@@ -302,7 +302,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 0 15px rgba(245, 158, 11, 0.3)'
+              boxShadow: 'none'
             }}>
               <Users size={20} color="#000000" />
             </div>
@@ -311,7 +311,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                 PANEL SUPER ADMIN • GESTIÓN DE USUARIOS
               </h2>
               <span style={{ fontSize: '0.75rem', color: '#a78bfa', fontWeight: 600 }}>
-                Marshall Hardware Suite™ (MHS Pro) • Control de Accesos y Roles
+                Marshall Hardware Suite (MHS Pro) • Control de Accesos y Roles
               </span>
             </div>
           </div>
@@ -323,7 +323,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                 setErrorNuevoUser('');
               }}
               style={{
-                background: mostrarFormNuevo ? '#374151' : 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
+                background: mostrarFormNuevo ? '#1f242d' : '#162032',
                 border: 'none',
                 borderRadius: '8px',
                 padding: '8px 14px',
@@ -344,8 +344,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
             <button
               onClick={cargarUsuarios}
               style={{
-                background: '#1f2937',
-                border: '1px solid #374151',
+                background: '#161920',
+                border: '1px solid #1f242d',
                 borderRadius: '8px',
                 padding: '8px 12px',
                 color: '#9ca3af',
@@ -433,8 +433,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               style={{
-                backgroundColor: '#0f172a',
-                borderBottom: '1px solid #374151',
+                backgroundColor: '#090a0c',
+                borderBottom: '1px solid #1f242d',
                 padding: '18px 24px',
                 overflow: 'hidden'
               }}
@@ -478,8 +478,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                       style={{
                         width: '100%',
                         padding: '8px 12px',
-                        backgroundColor: '#1e293b',
-                        border: '1px solid #334155',
+                        backgroundColor: '#161920',
+                        border: '1px solid #1f242d',
                         borderRadius: '6px',
                         color: '#fff',
                         fontSize: '0.82rem',
@@ -501,8 +501,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                       style={{
                         width: '100%',
                         padding: '8px 12px',
-                        backgroundColor: '#1e293b',
-                        border: '1px solid #334155',
+                        backgroundColor: '#161920',
+                        border: '1px solid #1f242d',
                         borderRadius: '6px',
                         color: '#fff',
                         fontSize: '0.82rem',
@@ -521,8 +521,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         value={nuevoPrefijoPais}
                         onChange={(e) => setNuevoPrefijoPais(e.target.value)}
                         style={{
-                          backgroundColor: '#1e293b',
-                          border: '1px solid #334155',
+                          backgroundColor: '#161920',
+                          border: '1px solid #1f242d',
                           borderRadius: '6px',
                           color: nuevoPrefijoPais ? '#fff' : '#94a3b8',
                           fontSize: '0.78rem',
@@ -533,7 +533,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         }}
                         title="Selecciona el prefijo internacional si lo deseas"
                       >
-                        <option value="">🌐 País...</option>
+                        <option value=""> País...</option>
                         {PREFIJOS_PAISES.map(p => (
                           <option key={p.codigo} value={p.codigo}>
                             {p.bandera} {p.codigo}
@@ -548,8 +548,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         style={{
                           flex: 1,
                           padding: '8px 12px',
-                          backgroundColor: '#1e293b',
-                          border: '1px solid #334155',
+                          backgroundColor: '#161920',
+                          border: '1px solid #1f242d',
                           borderRadius: '6px',
                           color: '#fff',
                           fontSize: '0.82rem',
@@ -575,8 +575,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                       style={{
                         width: '100%',
                         padding: '8px 12px',
-                        backgroundColor: '#1e293b',
-                        border: '1px solid #334155',
+                        backgroundColor: '#161920',
+                        border: '1px solid #1f242d',
                         borderRadius: '6px',
                         color: '#fff',
                         fontSize: '0.82rem',
@@ -609,7 +609,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         title="Generar automáticamente una contraseña con mayúsculas, números y símbolos"
                       >
                         <Key size={12} />
-                        <span>⚡ Generar Segura</span>
+                        <span> Generar Segura</span>
                       </button>
                     </div>
                     <input
@@ -621,8 +621,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                       style={{
                         width: '100%',
                         padding: '8px 12px',
-                        backgroundColor: '#1e293b',
-                        border: '1px solid #334155',
+                        backgroundColor: '#161920',
+                        border: '1px solid #1f242d',
                         borderRadius: '6px',
                         color: '#fff',
                         fontSize: '0.82rem',
@@ -686,8 +686,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                       style={{
                         width: '100%',
                         padding: '8px 12px',
-                        backgroundColor: '#1e293b',
-                        border: '1px solid #334155',
+                        backgroundColor: '#161920',
+                        border: '1px solid #1f242d',
                         borderRadius: '6px',
                         color: nuevoRol === 'super_admin' ? '#f59e0b' : (nuevoRol === 'editor' ? '#c084fc' : '#38bdf8'),
                         fontSize: '0.82rem',
@@ -697,9 +697,9 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         cursor: 'pointer'
                       }}
                     >
-                      <option value="tecnico">⚡ Técnico (Diagnóstico y Medición)</option>
-                      <option value="editor">🛠️ Editor (Modelos y Boardviews)</option>
-                      <option value="super_admin">👑 Super Admin (Control Total)</option>
+                      <option value="tecnico"> Técnico (Diagnóstico y Medición)</option>
+                      <option value="editor"> Editor (Modelos y Boardviews)</option>
+                      <option value="super_admin"> Super Admin (Control Total)</option>
                     </select>
                   </div>
                 </div>
@@ -752,7 +752,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
         <div style={{
           padding: '12px 24px',
           backgroundColor: '#0d131f',
-          borderBottom: '1px solid #1f2937',
+          borderBottom: '1px solid #161920',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -769,8 +769,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
               style={{
                 width: '100%',
                 padding: '8px 12px 8px 36px',
-                backgroundColor: '#1f2937',
-                border: '1px solid #374151',
+                backgroundColor: '#161920',
+                border: '1px solid #1f242d',
                 borderRadius: '8px',
                 color: '#ffffff',
                 fontSize: '0.82rem',
@@ -850,17 +850,17 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         {/* Estado Badge */}
                         {esPendiente && (
                           <span style={{ fontSize: '0.68rem', padding: '2px 8px', borderRadius: '12px', backgroundColor: 'rgba(245, 158, 11, 0.2)', color: '#f59e0b', fontWeight: 700, border: '1px solid #f59e0b' }}>
-                            🟡 PENDIENTE DE ACTIVACIÓN
+                             PENDIENTE DE ACTIVACIÓN
                           </span>
                         )}
                         {esActivo && (
                           <span style={{ fontSize: '0.68rem', padding: '2px 8px', borderRadius: '12px', backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#10b981', fontWeight: 700, border: '1px solid #10b981' }}>
-                            🟢 ACTIVO
+                             ACTIVO
                           </span>
                         )}
                         {esBloqueado && (
                           <span style={{ fontSize: '0.68rem', padding: '2px 8px', borderRadius: '12px', backgroundColor: 'rgba(239, 68, 68, 0.2)', color: '#ef4444', fontWeight: 700, border: '1px solid #ef4444' }}>
-                            🔴 BLOQUEADO
+                             BLOQUEADO
                           </span>
                         )}
                       </div>
@@ -944,9 +944,9 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                           value={u.rol || 'tecnico'}
                           onChange={(e) => cambiarRol(u.id, e.target.value)}
                           style={{
-                            backgroundColor: '#111827',
+                            backgroundColor: '#111317',
                             color: u.rol === 'super_admin' ? '#f59e0b' : (u.rol === 'editor' ? '#a78bfa' : '#38bdf8'),
-                            border: '1px solid #374151',
+                            border: '1px solid #1f242d',
                             borderRadius: '6px',
                             padding: '5px 8px',
                             fontSize: '0.78rem',
@@ -955,9 +955,9 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                             outline: 'none'
                           }}
                         >
-                          <option value="super_admin">👑 Super Admin</option>
-                          <option value="editor">🛠️ Editor</option>
-                          <option value="tecnico">⚡ Técnico</option>
+                          <option value="super_admin"> Super Admin</option>
+                          <option value="editor"> Editor</option>
+                          <option value="tecnico"> Técnico</option>
                         </select>
                       </div>
 
@@ -1075,8 +1075,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                   maxWidth: '560px',
                   maxHeight: '92vh',
                   overflowY: 'auto',
-                  backgroundColor: '#111827',
-                  border: '1px solid #374151',
+                  backgroundColor: '#111317',
+                  border: '1px solid #1f242d',
                   borderRadius: '1.25rem',
                   boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.9), 0 0 40px rgba(139, 92, 246, 0.25)',
                   color: '#f3f4f6',
@@ -1087,11 +1087,11 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                 {/* Header de la Ficha */}
                 <div style={{
                   padding: '18px 24px',
-                  borderBottom: '1px solid #1f2937',
+                  borderBottom: '1px solid #161920',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  background: 'linear-gradient(180deg, rgba(139, 92, 246, 0.12) 0%, rgba(17, 24, 39, 0) 100%)'
+                  background: '#111317'
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <div style={{
@@ -1102,7 +1102,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      boxShadow: '0 0 15px rgba(139, 92, 246, 0.4)'
+                      boxShadow: 'none'
                     }}>
                       <BadgeCheck size={22} color="#ffffff" />
                     </div>
@@ -1111,7 +1111,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         FICHA TÉCNICA DE USUARIO
                       </h3>
                       <span style={{ fontSize: '0.74rem', color: '#a78bfa', fontWeight: 600 }}>
-                        Marshall Hardware Suite™ (MHS Pro) • Expediente Técnico
+                        Marshall Hardware Suite (MHS Pro) • Expediente Técnico
                       </span>
                     </div>
                   </div>
@@ -1136,8 +1136,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                   <div style={{
                     padding: '16px',
                     borderRadius: '12px',
-                    backgroundColor: '#1e293b',
-                    border: '1px solid #334155',
+                    backgroundColor: '#161920',
+                    border: '1px solid #1f242d',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -1180,7 +1180,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         fontWeight: 800,
                         border: '1px solid currentColor'
                       }}>
-                        {usuarioSeleccionado.rol === 'super_admin' ? '👑 SUPER ADMIN' : (usuarioSeleccionado.rol === 'editor' ? '🛠️ EDITOR' : '⚡ TÉCNICO')}
+                        {usuarioSeleccionado.rol === 'super_admin' ? ' SUPER ADMIN' : (usuarioSeleccionado.rol === 'editor' ? ' EDITOR' : ' TÉCNICO')}
                       </span>
                       {/* Badge Estado */}
                       <span style={{
@@ -1192,7 +1192,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         fontWeight: 800,
                         border: '1px solid currentColor'
                       }}>
-                        {usuarioSeleccionado.estado === 'activo' ? '🟢 ACTIVO' : (usuarioSeleccionado.estado === 'pendiente' ? '🟡 PENDIENTE' : '🔴 BLOQUEADO')}
+                        {usuarioSeleccionado.estado === 'activo' ? ' ACTIVO' : (usuarioSeleccionado.estado === 'pendiente' ? ' PENDIENTE' : ' BLOQUEADO')}
                       </span>
                     </div>
                   </div>
@@ -1268,7 +1268,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                   {/* Cuadrícula de Detalles */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
                     {/* Correo */}
-                    <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#1e293b', border: '1px solid #334155' }}>
+                    <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#161920', border: '1px solid #1f242d' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                         <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>CORREO ELECTRÓNICO</span>
                         <button
@@ -1286,7 +1286,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                     </div>
 
                     {/* Taller / Laboratorio */}
-                    <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#1e293b', border: '1px solid #334155' }}>
+                    <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#161920', border: '1px solid #1f242d' }}>
                       <span style={{ display: 'block', fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, marginBottom: '4px' }}>TALLER / LAB</span>
                       <div style={{ fontSize: '0.85rem', color: '#ffffff', fontWeight: 600 }}>
                         {usuarioSeleccionado.taller || 'No especificado'}
@@ -1294,7 +1294,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                     </div>
 
                     {/* Fecha de Registro */}
-                    <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#1e293b', border: '1px solid #334155' }}>
+                    <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#161920', border: '1px solid #1f242d' }}>
                       <span style={{ display: 'block', fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, marginBottom: '4px' }}>FECHA DE REGISTRO</span>
                       <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
                         {usuarioSeleccionado.fechaRegistro ? new Date(usuarioSeleccionado.fechaRegistro).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) : 'No registrada'}
@@ -1302,16 +1302,16 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                     </div>
 
                     {/* Origen / Creador */}
-                    <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#1e293b', border: '1px solid #334155' }}>
+                    <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#161920', border: '1px solid #1f242d' }}>
                       <span style={{ display: 'block', fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, marginBottom: '4px' }}>ORIGEN DE CUENTA</span>
                       <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
-                        {usuarioSeleccionado.creadoPor === 'super_admin_directo' ? '👑 Creado por Super Admin' : '🌐 Solicitud Web Pública'}
+                        {usuarioSeleccionado.creadoPor === 'super_admin_directo' ? ' Creado por Super Admin' : ' Solicitud Web Pública'}
                       </div>
                     </div>
                   </div>
 
                   {/* UID Firebase */}
-                  <div style={{ padding: '10px 14px', borderRadius: '8px', backgroundColor: '#0d131f', border: '1px solid #1f2937', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ padding: '10px 14px', borderRadius: '8px', backgroundColor: '#0d131f', border: '1px solid #161920', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: '0.72rem', color: '#64748b' }}>UID Firebase: <code>{usuarioSeleccionado.id || usuarioSeleccionado.uid}</code></span>
                     <button
                       type="button"
@@ -1327,8 +1327,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                   <div style={{
                     padding: '16px',
                     borderRadius: '10px',
-                    backgroundColor: '#1f2937',
-                    border: '1px solid #374151',
+                    backgroundColor: '#161920',
+                    border: '1px solid #1f242d',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '12px'
@@ -1344,7 +1344,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                           value={usuarioSeleccionado.rol || 'tecnico'}
                           onChange={(e) => cambiarRol(usuarioSeleccionado.id, e.target.value)}
                           style={{
-                            backgroundColor: '#111827',
+                            backgroundColor: '#111317',
                             color: usuarioSeleccionado.rol === 'super_admin' ? '#f59e0b' : (usuarioSeleccionado.rol === 'editor' ? '#a78bfa' : '#38bdf8'),
                             border: '1px solid #4b5563',
                             borderRadius: '6px',
@@ -1355,9 +1355,9 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                             outline: 'none'
                           }}
                         >
-                          <option value="super_admin">👑 Super Admin</option>
-                          <option value="editor">🛠️ Editor</option>
-                          <option value="tecnico">⚡ Técnico</option>
+                          <option value="super_admin"> Super Admin</option>
+                          <option value="editor"> Editor</option>
+                          <option value="tecnico"> Técnico</option>
                         </select>
                       </div>
 
@@ -1419,7 +1419,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                       </div>
                     </div>
 
-                    <div style={{ borderTop: '1px solid #374151', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ borderTop: '1px solid #1f242d', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <button
                         onClick={() => eliminarUsuario(usuarioSeleccionado.id, usuarioSeleccionado.email)}
                         style={{
@@ -1442,7 +1442,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         onClick={() => setUsuarioSeleccionado(null)}
                         style={{
                           padding: '6px 16px',
-                          backgroundColor: '#374151',
+                          backgroundColor: '#1f242d',
                           color: '#ffffff',
                           border: 'none',
                           borderRadius: '6px',
