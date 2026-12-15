@@ -12,6 +12,7 @@ import BandejaPinesFPC from './BandejaPinesFPC';
 import ModalColoresLineas from './boardview/ModalColoresLineas';
 import InspectorConsultaPro from './boardview/InspectorConsultaPro';
 import BarraSelloSMD from './boardview/BarraSelloSMD';
+import VisorDocumentoSplit from './boardview/VisorDocumentoSplit';
 import {
   esTipoSelloSmd,
   extraerDimensionesDesdeComponente,
@@ -8692,50 +8693,15 @@ export default function VisorMapeoPCB({
           </div>
         )}
 
-        {/* PANEL DE DOCUMENTO / ESQUEMÁTICO DIVIDIDO (Solo Modo Consulta IDE) */}
+        {/* PANEL DE DOCUMENTO / ESQUEMÁTICO DIVIDIDO (Solo Modo Consulta IDE: PDF local o imagen vinculada) */}
         {esModoVista && (layoutConsulta === 'placa_esquema' || layoutConsulta === 'esquema') && (
-          <div
-            style={{
-              flex: layoutConsulta === 'esquema' ? 1 : '0 0 42%',
-              height: '100%',
-              backgroundColor: '#0b0d11',
-              borderLeft: layoutConsulta === 'placa_esquema' ? '1px solid #1f242d' : 'none',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden'
-            }}
-          >
-            <div style={{
-              height: '32px',
-              padding: '0 12px',
-              borderBottom: '1px solid #1f242d',
-              backgroundColor: '#111317',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              fontSize: '0.73rem',
-              color: '#cbd5e1',
-              fontWeight: 600
-            }}>
-              <span>Documento</span>
-              <span style={{ fontSize: '0.67rem', color: imgEsquemaUrl ? '#34d399' : '#6b7280' }}>
-                {imgEsquemaUrl ? 'Esquema vinculado' : 'Sin vínculo exacto'}
-              </span>
-            </div>
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'auto', padding: '16px' }}>
-              {imgEsquemaUrl ? (
-                <img
-                  src={imgEsquemaUrl}
-                  alt={`Esquemático ${sectorPlaca}`}
-                  style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: '4px' }}
-                />
-              ) : (
-                <div style={{ textAlign: 'center', color: '#6b7280', fontSize: '0.78rem' }}>
-                  Este sector todavía no tiene un esquemático vinculado.
-                </div>
-              )}
-            </div>
-          </div>
+          <VisorDocumentoSplit
+            layoutConsulta={layoutConsulta}
+            imgEsquemaUrl={imgEsquemaUrl}
+            sectorPlaca={sectorPlaca}
+            activeNetName={activeNetName}
+            selectedCompName={compActivo?.nombre || null}
+          />
         )}
 
         {/* INSPECTOR TÉCNICO DERECHO DE SOLO LECTURA (Modo Consulta IDE) */}
