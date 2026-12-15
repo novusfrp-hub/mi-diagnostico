@@ -1441,6 +1441,12 @@ export default function VisorMapeoPCB({
     const handleWheel = (e) => {
       if (!e.target.closest('#svg-boardview')) return;
       e.preventDefault();
+      // Alt + Rueda en Sello SMD 1-Clic: ajusta el tamaño del fantasma en vivo sobre la foto
+      if (e.altKey && toolRef.current === 'drawSMD' && modoSelloSmdRef.current && esTipoSelloSmd(tipoDrawingRef.current)) {
+        const delta = e.deltaY < 0 ? 0.1 : -0.1;
+        setSelloEscala(prev => Math.max(0.3, Math.min(6.0, Number((prev + delta).toFixed(1)))));
+        return;
+      }
       const svg = svgRef.current;
       if (!svg) return;
       const rect = svg.getBoundingClientRect();
@@ -2059,7 +2065,20 @@ export default function VisorMapeoPCB({
 
     if (tool === 'drawOutline' && e.button === 0) {
       e.preventDefault();
-      const pt = { x: Math.round(coords.x), y: Math.round(coords.y) };
+      const prevPt = outlineTemp.length > 0 ? outlineTemp[outlineTemp.length - 1] : null;
+      let pt = { x: Math.round(coords.x), y: Math.round(coords.y) };
+      if ((e.shiftKey || isShiftDown) && prevPt) {
+        const dx = coords.x - prevPt.x;
+        const dy = coords.y - prevPt.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= 1) {
+          const angSnap = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+          pt = {
+            x: Math.round(prevPt.x + Math.cos(angSnap) * dist),
+            y: Math.round(prevPt.y + Math.sin(angSnap) * dist)
+          };
+        }
+      }
       if (outlineTemp.length >= 3) {
         const p0 = outlineTemp[0];
         if (Math.hypot(pt.x - p0.x, pt.y - p0.y) <= Math.max(10, 14 / zoomRef.current)) {
@@ -2124,7 +2143,23 @@ export default function VisorMapeoPCB({
       statusCoordsRef.current.textContent = `x ${coords.x.toFixed(1)} · y ${coords.y.toFixed(1)}`;
     }
     if (tool === 'drawOutline') {
-      setOutlineCursor({ x: Math.round(coords.x), y: Math.round(coords.y) });
+      const prevPt = outlineTemp.length > 0 ? outlineTemp[outlineTemp.length - 1] : null;
+      if ((e.shiftKey || isShiftDown) && prevPt) {
+        const dx = coords.x - prevPt.x;
+        const dy = coords.y - prevPt.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= 1) {
+          const angSnap = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+          setOutlineCursor({
+            x: Math.round(prevPt.x + Math.cos(angSnap) * dist),
+            y: Math.round(prevPt.y + Math.sin(angSnap) * dist)
+          });
+        } else {
+          setOutlineCursor({ x: Math.round(coords.x), y: Math.round(coords.y) });
+        }
+      } else {
+        setOutlineCursor({ x: Math.round(coords.x), y: Math.round(coords.y) });
+      }
     }
     if (selloGhostGroupRef.current) {
       if (tool === 'drawSMD' && modoSelloSmd && esTipoSelloSmd(tipoDrawing) && !isPanning) {
@@ -7248,7 +7283,7 @@ export default function VisorMapeoPCB({
                   Contorno PCB ({outlineTemp.length} pts):
                 </span>
                 <span style={{ color: '#8b92a5' }}>
-                  Clic en esquinas de la placa y cierra en el punto verde (o Enter).
+                  Clic en esquinas (Shift: 0°/45°/90°) y cierra en el punto verde o Enter.
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', paddingLeft: '6px', borderLeft: '1px solid #1f242d' }}>
                   {[
@@ -7313,44 +7348,51 @@ export default function VisorMapeoPCB({
 
             {/* Banner Flotante HUD cuando la herramienta Dibujar SMD está activa */}
             {tool === 'drawSMD' && (
-              esTipoSelloSmd(tipoDrawing) ? (
-                <BarraSelloSMD
-                  tipoDrawing={tipoDrawing}
-                  modoSelloSmd={modoSelloSmd}
-                  onToggleModoSello={(activar) => {
-                    setModoSelloSmd(activar);
-                    setDrawingStep(0);
-                    setPad1Temp(null);
-                    setPad2Temp(null);
-                  }}
-                  selloPreset={selloPreset}
-                  onSeleccionarPreset={(p) => setSelloPreset(p)}
-                  selloEscala={selloEscala}
-                  onCambiarEscala={(delta) => setSelloEscala(prev => Math.max(0.4, Math.min(2.5, Number((prev + delta).toFixed(1)))))}
-                  selloRotado90={selloRotado90}
-                  onToggleRotar={() => setSelloRotado90(prev => !prev)}
-                  selloDimsCustom={selloDimsCustom}
-                  puedeCalibrarDesdeSeleccion={Boolean(extraerDimensionesDesdeComponente(compActivo))}
-                  onCalibrarDesdeSeleccion={() => {
-                    const dims = extraerDimensionesDesdeComponente(compActivo);
-                    if (!dims) return;
-                    setSelloDimsCustom({ w: dims.w, h: dims.h, padFrac: dims.padFrac });
-                    setSelloPreset('custom');
-                    setSelloRotado90(Boolean(dims.rotadoInicial));
-                  }}
-                  dibujoContinuo={dibujoContinuo}
-                  onToggleContinuo={(v) => setDibujoContinuo(v)}
-                  drawingStep={drawingStep}
-                  isShiftDown={isShiftDown}
-                  onSalir={() => {
-                    setTool('select');
-                    setDrawingStep(0);
-                    setPad1Temp(null);
-                    setPad2Temp(null);
-                    if (selloGhostGroupRef.current) selloGhostGroupRef.current.style.display = 'none';
-                  }}
-                />
-              ) : (
+              esTipoSelloSmd(tipoDrawing) ? (() => {
+                const compRefCalib = extraerDimensionesDesdeComponente(compActivo)
+                  ? compActivo
+                  : ([...componentes].reverse().find(c => extraerDimensionesDesdeComponente(c)) || null);
+                return (
+                  <BarraSelloSMD
+                    tipoDrawing={tipoDrawing}
+                    modoSelloSmd={modoSelloSmd}
+                    onToggleModoSello={(activar) => {
+                      setModoSelloSmd(activar);
+                      setDrawingStep(0);
+                      setPad1Temp(null);
+                      setPad2Temp(null);
+                    }}
+                    selloPreset={selloPreset}
+                    onSeleccionarPreset={(p) => setSelloPreset(p)}
+                    selloEscala={selloEscala}
+                    onCambiarEscala={(delta) => setSelloEscala(prev => Math.max(0.3, Math.min(6.0, Number((prev + delta).toFixed(1)))))}
+                    selloRotado90={selloRotado90}
+                    onToggleRotar={() => setSelloRotado90(prev => !prev)}
+                    selloDimsCustom={selloDimsCustom}
+                    nombreCompCalibracion={compRefCalib?.nombre || null}
+                    puedeCalibrarDesdeSeleccion={Boolean(compRefCalib)}
+                    onCalibrarDesdeSeleccion={() => {
+                      const dims = extraerDimensionesDesdeComponente(compRefCalib);
+                      if (!dims) return;
+                      setSelloDimsCustom({ w: dims.w, h: dims.h, padFrac: dims.padFrac });
+                      setSelloPreset('custom');
+                      setSelloEscala(1.0);
+                      setSelloRotado90(Boolean(dims.rotadoInicial));
+                    }}
+                    dibujoContinuo={dibujoContinuo}
+                    onToggleContinuo={(v) => setDibujoContinuo(v)}
+                    drawingStep={drawingStep}
+                    isShiftDown={isShiftDown}
+                    onSalir={() => {
+                      setTool('select');
+                      setDrawingStep(0);
+                      setPad1Temp(null);
+                      setPad2Temp(null);
+                      if (selloGhostGroupRef.current) selloGhostGroupRef.current.style.display = 'none';
+                    }}
+                  />
+                );
+              })() : (
                 <div style={{
                   position: 'absolute',
                   top: '16px',

@@ -7,7 +7,8 @@ export const SMD_STAMP_PRESETS = {
   '0201': { label: '0201', w: 20, h: 11, padFrac: 0.34 },
   '0402': { label: '0402', w: 30, h: 16, padFrac: 0.33 },
   '0603': { label: '0603', w: 46, h: 24, padFrac: 0.32 },
-  '0805': { label: '0805', w: 62, h: 36, padFrac: 0.30 }
+  '0805': { label: '0805', w: 62, h: 36, padFrac: 0.30 },
+  '1206': { label: '1206', w: 84, h: 46, padFrac: 0.28 }
 };
 
 export const TIPOS_SELLO_SMD = ['Capacitor', 'Resistencia', 'Bobina', 'Diodo'];
@@ -54,7 +55,7 @@ export function calcularGeometriaSello({
     ? dimsCustom
     : (SMD_STAMP_PRESETS[preset] || SMD_STAMP_PRESETS['0402']);
 
-  const factor = (preset === 'custom' && dimsCustom) ? 1 : Math.max(0.4, Math.min(3.0, Number(escala) || 1));
+  const factor = Math.max(0.3, Math.min(6.0, Number(escala) || 1));
   const largo = Math.max(10, Math.round(base.w * factor));
   const ancho = Math.max(6, Math.round(base.h * factor));
   const padLong = Math.max(4, Math.round(largo * (base.padFrac || 0.33)));

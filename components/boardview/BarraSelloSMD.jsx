@@ -15,6 +15,7 @@ export default function BarraSelloSMD({
   selloRotado90,
   onToggleRotar,
   selloDimsCustom,
+  nombreCompCalibracion = null,
   puedeCalibrarDesdeSeleccion,
   onCalibrarDesdeSeleccion,
   dibujoContinuo,
@@ -143,35 +144,36 @@ export default function BarraSelloSMD({
             )}
           </div>
 
-          {selloPreset !== 'custom' && (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', backgroundColor: '#090a0c', border: '1px solid #1f242d', borderRadius: '4px', padding: '1px 4px' }}>
-              <button
-                type="button"
-                onClick={() => onCambiarEscala(-0.1)}
-                title="Reducir tamaño del sello"
-                style={{ background: 'transparent', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: '2px', display: 'inline-flex' }}
-              >
-                <Minus size={11} />
-              </button>
-              <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.68rem', color: '#cbd5e1', minWidth: '34px', textAlign: 'center' }}>
-                {selloEscala.toFixed(1)}×
-              </span>
-              <button
-                type="button"
-                onClick={() => onCambiarEscala(0.1)}
-                title="Ampliar tamaño del sello"
-                style={{ background: 'transparent', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: '2px', display: 'inline-flex' }}
-              >
-                <Plus size={11} />
-              </button>
-            </div>
-          )}
+          <div
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', backgroundColor: '#090a0c', border: '1px solid #1f242d', borderRadius: '4px', padding: '1px 4px' }}
+            title="Ajusta el tamaño del sello (también puedes girar Alt + Rueda del mouse sobre la foto)"
+          >
+            <button
+              type="button"
+              onClick={() => onCambiarEscala(-0.1)}
+              title="Reducir tamaño del sello (Alt + Rueda abajo)"
+              style={{ background: 'transparent', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: '2px', display: 'inline-flex' }}
+            >
+              <Minus size={11} />
+            </button>
+            <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.68rem', color: '#cbd5e1', minWidth: '34px', textAlign: 'center' }}>
+              {selloEscala.toFixed(1)}×
+            </span>
+            <button
+              type="button"
+              onClick={() => onCambiarEscala(0.1)}
+              title="Ampliar tamaño del sello (Alt + Rueda arriba)"
+              style={{ background: 'transparent', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: '2px', display: 'inline-flex' }}
+            >
+              <Plus size={11} />
+            </button>
+          </div>
 
           <button
             type="button"
             disabled={!puedeCalibrarDesdeSeleccion}
             onClick={onCalibrarDesdeSeleccion}
-            title={puedeCalibrarDesdeSeleccion ? 'Copiar tamaño del componente SMD seleccionado' : 'Selecciona primero un capacitor/resistencia de 2 pines para copiar su tamaño'}
+            title={puedeCalibrarDesdeSeleccion ? `Copiar tamaño exacto de ${nombreCompCalibracion}` : 'Dibuja primero un componente de 2 pines para copiar su tamaño'}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -185,7 +187,7 @@ export default function BarraSelloSMD({
               cursor: puedeCalibrarDesdeSeleccion ? 'pointer' : 'not-allowed'
             }}
           >
-            <Pipette size={11} /> Tomar tamaño
+            <Pipette size={11} /> {nombreCompCalibracion ? `Tomar ${nombreCompCalibracion}` : 'Tomar tamaño'}
           </button>
 
           <button
@@ -232,7 +234,7 @@ export default function BarraSelloSMD({
           </label>
 
           <span style={{ color: '#8b92a5', fontSize: '0.68rem' }}>
-            Clic en placa para plantar {tipoDrawing}
+            Alt+Rueda: tamaño · Clic: plantar {tipoDrawing}
           </span>
         </>
       )}

@@ -703,11 +703,11 @@ export default function BoardviewRatsnest({
                     d={arista.pathD}
                     fill="none"
                     stroke={COLOR_RIEL_EXTERIOR}
-                    strokeWidth={ruta.esActiva ? 5.4 : 3.4}
+                    strokeWidth={ruta.esActiva ? 3.8 : 2.6}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     vectorEffect="non-scaling-stroke"
-                    opacity={ruta.esActiva ? 0.94 : 0.72}
+                    opacity={ruta.esActiva ? 0.92 : 0.72}
                   />
 
                   {/* 2. Cuerpo continuo de la pista con el color real de su red/categoría */}
@@ -715,7 +715,7 @@ export default function BoardviewRatsnest({
                     d={arista.pathD}
                     fill="none"
                     stroke={strokeColor}
-                    strokeWidth={ruta.esActiva ? 3.1 : 1.7}
+                    strokeWidth={ruta.esActiva ? 2.2 : 1.4}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     vectorEffect="non-scaling-stroke"
@@ -727,7 +727,7 @@ export default function BoardviewRatsnest({
                       d={arista.pathFlujoD}
                       fill="none"
                       stroke={COLOR_PULSO_ACTIVO}
-                      strokeWidth={2.0}
+                      strokeWidth={1.35}
                       strokeLinecap="butt"
                       strokeLinejoin="round"
                       vectorEffect="non-scaling-stroke"
