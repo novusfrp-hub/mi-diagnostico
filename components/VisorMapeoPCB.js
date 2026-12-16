@@ -12,8 +12,11 @@ import BandejaPinesFPC from './BandejaPinesFPC';
 import ModalColoresLineas from './boardview/ModalColoresLineas';
 import InspectorConsultaPro from './boardview/InspectorConsultaPro';
 import BarraSelloSMD from './boardview/BarraSelloSMD';
+import ModalGeneradorIC from './boardview/ModalGeneradorIC';
 import VisorDocumentoSplit from './boardview/VisorDocumentoSplit';
 import ModalAyudaDocs from './boardview/ModalAyudaDocs';
+import { recalcularPosicionPadsIC } from '../utils/icMatrixGenerator';
+import { FPC_CONNECTOR_PRESETS, construirConectorDesdePreset } from '../utils/fpcConnectorPresets';
 import {
   esTipoSelloSmd,
   extraerDimensionesDesdeComponente,
@@ -455,6 +458,8 @@ export default function VisorMapeoPCB({
   const [dibujoContinuo, setDibujoContinuo] = useState(true);
   const [peineFpcPines, setPeineFpcPines] = useState(20);
   const [peineFpcFilas, setPeineFpcFilas] = useState(2);
+  const [conectorPreset, setConectorPreset] = useState('fpc_bateria_hibrido');
+  const [conectorNumPines, setConectorNumPines] = useState(8);
   const [popoverCapasAbierto, setPopoverCapasAbierto] = useState(false);
   const [popoverMatrizAbierto, setPopoverMatrizAbierto] = useState(false);
 
@@ -695,6 +700,11 @@ export default function VisorMapeoPCB({
   // Configuración de visualización de vectores (por defecto limpio sin cajas que estorben)
   const [showHitbox, setShowHitbox] = useState(false);
   const [showComponentNames, setShowComponentNames] = useState(true);
+  const [modoVistaIC, setModoVistaIC] = useState('rayos_x'); // 'rayos_x' | 'solido' | 'solo_pads'
+  const [modalGeneradorIcAbierto, setModalGeneradorIcAbierto] = useState(false);
+  const [icPreviewConfig, setIcPreviewConfig] = useState(null);
+  const modalGeneradorIcAbiertoRef = useRef(modalGeneradorIcAbierto);
+  useEffect(() => { modalGeneradorIcAbiertoRef.current = modalGeneradorIcAbierto; }, [modalGeneradorIcAbierto]);
 
   // Herramientas: 'select' | 'pan' | 'drawSMD'
   const [tool, setTool] = useState('select');
@@ -1077,7 +1087,10 @@ export default function VisorMapeoPCB({
       }
       // ESC: Cancela modal ayuda, modo fusión, contorno PCB, modo conectar pistas, estampado, medición guiada, bandeja FPC o dibujo
       if (e.key === 'Escape') {
-        if (toolRef.current === 'drawOutline') {
+        if (modalGeneradorIcAbiertoRef.current) {
+          setModalGeneradorIcAbierto(false);
+          setIcPreviewConfig(null);
+        } else if (toolRef.current === 'drawOutline') {
           setOutlineTemp([]);
           setOutlineCursor(null);
           setTool('select');
@@ -1272,9 +1285,10 @@ export default function VisorMapeoPCB({
       contorno: contornoPlaca,
       colorBitmap: colorPlacaBitmap,
       comps: (componentes || []).map(c => ({
-        id: c.id, nombre: c.nombre, tipo: c.tipo, cara: c.cara || 'A', x: c.x, y: c.y, w: c.w, h: c.h,
+        id: c.id, nombre: c.nombre, tipo: c.tipo, subtipo: c.subtipo || null, cara: c.cara || 'A', x: c.x, y: c.y, w: c.w, h: c.h,
+        esquinaGuia: c.esquinaGuia || null, bgaConfig: c.bgaConfig || null,
         pads: (c.pads || []).map(p => ({
-          id: p.id, netName: p.netName, tipo: p.tipo, categoria: p.categoria, forma: p.forma,
+          id: p.id, netName: p.netName, tipo: p.tipo, categoria: p.categoria, forma: p.forma, rol: p.rol || null,
           x_rel: p.x_rel, y_rel: p.y_rel, w: p.w, h: p.h, fpcRef: p.fpcRef || null,
           sD: p.valorSanoDiodo, sV: p.valorSanoVoltio, sU: p.valorSanoUa, sO: p.valorSanoOhmio
         }))
@@ -1820,21 +1834,45 @@ export default function VisorMapeoPCB({
   // Rotar Componente (90°)
   const rotarComponente = (id) => {
     guardarSnapshotHistorial();
+    const rotEsquinaCW = { TL: 'TR', TR: 'BR', BR: 'BL', BL: 'TL' };
     setComponentes(prev => prev.map(comp => {
       if (comp.id !== id) return comp;
       const newW = comp.h;
       const newH = comp.w;
-      const newPads = comp.pads.map(p => ({
-        ...p,
-        x_rel: p.y_rel,
-        y_rel: p.x_rel,
-        w: p.h,
-        h: p.w
-      }));
+      const tieneGuia = Boolean(comp.esquinaGuia || comp.tipo === 'IC');
+      const newPads = comp.pads.map(p => (
+        tieneGuia
+          ? {
+              ...p,
+              x_rel: Number((comp.h - (p.y_rel + p.h)).toFixed(1)),
+              y_rel: p.x_rel,
+              w: p.h,
+              h: p.w
+            }
+          : {
+              ...p,
+              x_rel: p.y_rel,
+              y_rel: p.x_rel,
+              w: p.h,
+              h: p.w
+            }
+      ));
+      const nuevaEsquina = comp.esquinaGuia ? (rotEsquinaCW[comp.esquinaGuia] || 'TL') : undefined;
+      const nuevoBgaConfig = comp.bgaConfig
+        ? {
+            ...comp.bgaConfig,
+            filas: comp.bgaConfig.cols,
+            cols: comp.bgaConfig.filas,
+            margenX: comp.bgaConfig.margenY,
+            margenY: comp.bgaConfig.margenX
+          }
+        : undefined;
       return {
         ...comp,
         w: newW,
         h: newH,
+        ...(nuevaEsquina ? { esquinaGuia: nuevaEsquina } : {}),
+        ...(nuevoBgaConfig ? { bgaConfig: nuevoBgaConfig } : {}),
         pads: newPads
       };
     }));
@@ -2205,6 +2243,24 @@ export default function VisorMapeoPCB({
       const factorX = newW / resizeInitialComp.w;
       const factorY = newH / resizeInitialComp.h;
 
+      if (resizeInitialComp.bgaConfig) {
+        const recalc = recalcularPosicionPadsIC({
+          ...resizeInitialComp,
+          w: newW,
+          h: newH
+        });
+        setComponentes(prev => prev.map(c => {
+          if (c.id !== resizeCompId) return c;
+          return {
+            ...c,
+            w: newW,
+            h: newH,
+            pads: recalc.pads
+          };
+        }));
+        return;
+      }
+
       const nuevosPads = resizeInitialComp.pads.map(p => ({
         ...p,
         x_rel: Math.round(p.x_rel * factorX),
@@ -2515,39 +2571,50 @@ export default function VisorMapeoPCB({
   const confirmBoxComponentCreation = (boxTemp, tipo) => {
     if (!boxTemp) return;
     const prefix = tipo === 'IC' ? 'U' : 'J';
-    const count = componentes.filter(c => c.tipo === tipo).length + 1;
-    const nombreSugerido = `${prefix}${1400 + count}`;
+    const existentes = new Set(componentes.map(c => String(c.nombre || '').trim().toUpperCase()));
+    let num = componentes.filter(c => c.tipo === tipo).length + 1401;
+    while (existentes.has(`${prefix}${num}`.toUpperCase())) num += 1;
+    const nombreSugerido = `${prefix}${num}`;
     const pinSize = Math.max(6, Math.min(12, Math.round(Math.min(boxTemp.w, boxTemp.h) * 0.16)));
 
-    const nuevoComp = {
-      id: `${prefix.toLowerCase()}_${Date.now()}`,
-      nombre: nombreSugerido,
-      tipo,
-      cara: caraPlaca,
-      x: Math.round(boxTemp.x),
-      y: Math.round(boxTemp.y),
-      w: Math.round(boxTemp.w),
-      h: Math.round(boxTemp.h),
-      pads: [
-        {
-          id: '1',
-          netName: `${nombreSugerido}_P1`,
-          tipo: 'DATA',
-          x_rel: 4,
-          y_rel: 4,
-          w: pinSize,
-          h: pinSize,
-          valorSanoDiodo: '---',
-          valorSanoVoltio: '---',
-          valorSanoUa: '---',
-          valorSanoOhmio: '---',
-          valorActualDiodo: '---',
-          valorActualVoltio: '---',
-          valorActualUa: '---',
-          valorActualOhmio: '---'
-        }
-      ]
-    };
+    const nuevoComp = tipo === 'Conector'
+      ? construirConectorDesdePreset({
+          rect: boxTemp,
+          tipoPreset: conectorPreset,
+          totalPines: conectorNumPines,
+          nombreSugerido,
+          cara: caraPlaca
+        })
+      : {
+          id: `${prefix.toLowerCase()}_${Date.now()}`,
+          nombre: nombreSugerido,
+          tipo,
+          cara: caraPlaca,
+          x: Math.round(boxTemp.x),
+          y: Math.round(boxTemp.y),
+          w: Math.round(boxTemp.w),
+          h: Math.round(boxTemp.h),
+          ...(tipo === 'IC' ? { esquinaGuia: 'TL' } : {}),
+          pads: [
+            {
+              id: '1',
+              netName: `${nombreSugerido}_P1`,
+              tipo: 'DATA',
+              x_rel: 4,
+              y_rel: 4,
+              w: pinSize,
+              h: pinSize,
+              valorSanoDiodo: '---',
+              valorSanoVoltio: '---',
+              valorSanoUa: '---',
+              valorSanoOhmio: '---',
+              valorActualDiodo: '---',
+              valorActualVoltio: '---',
+              valorActualUa: '---',
+              valorActualOhmio: '---'
+            }
+          ]
+        };
 
     guardarSnapshotHistorial();
     setComponentes(prev => [...prev, nuevoComp]);
@@ -2557,11 +2624,23 @@ export default function VisorMapeoPCB({
     setPad1Temp(null);
     setPad2Temp(null);
     setDrawingStep(0);
-    if (!dibujoContinuo) setTool('select');
-    setAvisoHudInline({
-      tipo: 'exito',
-      texto: `${tipo} ${nombreSugerido} creado. Puedes agregar pines con "+ Pin" o renombrarlo.`
-    });
+    if (tipo === 'IC') {
+      setTool('select');
+      setModalGeneradorIcAbierto(true);
+      setAvisoHudInline({
+        tipo: 'exito',
+        texto: `IC ${nombreSugerido} trazado. Ajusta filas, márgenes y Pin 1 sobre la foto y pulsa Aplicar Matriz.`
+      });
+    } else {
+      if (!dibujoContinuo) setTool('select');
+      const descConector = nuevoComp.subtipo && FPC_CONNECTOR_PRESETS[nuevoComp.subtipo]
+        ? `${FPC_CONNECTOR_PRESETS[nuevoComp.subtipo].label} (${nuevoComp.pads.length}p)`
+        : `${nuevoComp.pads.length} pin(es)`;
+      setAvisoHudInline({
+        tipo: 'exito',
+        texto: `${tipo} ${nombreSugerido} · ${descConector} creado.`
+      });
+    }
   };
 
   // Creación de Pin Único / Test Point / Pin FPC (1 Solo Pad)
@@ -2791,6 +2870,16 @@ export default function VisorMapeoPCB({
 
   const compActivo = componentes.find(c => c.id === selectedCompId);
   const padActivo = compActivo?.pads.find(p => p.id === selectedPadId);
+
+  // Cerrar el calibrador de matriz IC si cambia la selección o se sale de Modo Estudio
+  useEffect(() => {
+    if (!puedeEditarMapa || !compActivo || compActivo.tipo !== 'IC') {
+      if (modalGeneradorIcAbierto) setModalGeneradorIcAbierto(false);
+      if (icPreviewConfig) setIcPreviewConfig(null);
+    } else if (icPreviewConfig && icPreviewConfig.compId !== compActivo.id) {
+      setIcPreviewConfig(null);
+    }
+  }, [puedeEditarMapa, compActivo, modalGeneradorIcAbierto, icPreviewConfig]);
 
   const activeNetName = (padActivo && padActivo.netName && padActivo.netName !== 'NC') ? padActivo.netName : null;
 
@@ -5629,6 +5718,43 @@ export default function VisorMapeoPCB({
                     );
                   })}
                 </div>
+                {tipoDrawing === 'Conector' && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '1px 6px', background: '#111317', borderRadius: '5px', border: '1px solid #2b4c7e' }}>
+                    <span style={{ fontSize: '0.65rem', color: '#93c5fd', fontWeight: 600 }}>Tipo:</span>
+                    <select
+                      value={conectorPreset}
+                      onChange={(e) => {
+                        const nextPreset = e.target.value;
+                        setConectorPreset(nextPreset);
+                        const cfg = FPC_CONNECTOR_PRESETS[nextPreset];
+                        if (cfg && cfg.defaultPines > 1) setConectorNumPines(cfg.defaultPines);
+                      }}
+                      style={{ background: '#161920', color: '#e5e7eb', border: '1px solid #1f242d', borderRadius: '4px', fontSize: '0.66rem', padding: '2px 4px' }}
+                      title="Preset físico de conector para 2D y 3D"
+                    >
+                      {Object.values(FPC_CONNECTOR_PRESETS).map((pr) => (
+                        <option key={pr.id} value={pr.id}>{pr.label}</option>
+                      ))}
+                    </select>
+                    {conectorPreset !== 'libre' && (
+                      <>
+                        <span style={{ fontSize: '0.65rem', color: '#8b92a5' }}>Pines:</span>
+                        <input
+                          type="number"
+                          min={FPC_CONNECTOR_PRESETS[conectorPreset]?.minPines || 2}
+                          max={FPC_CONNECTOR_PRESETS[conectorPreset]?.maxPines || 80}
+                          value={conectorNumPines}
+                          onChange={(e) => {
+                            const cfg = FPC_CONNECTOR_PRESETS[conectorPreset] || { minPines: 2, maxPines: 80 };
+                            setConectorNumPines(Math.max(cfg.minPines, Math.min(cfg.maxPines, parseInt(e.target.value, 10) || cfg.minPines)));
+                          }}
+                          style={{ ...styles.numInput, width: '38px' }}
+                          title="Cantidad total de pines (incluye los 2 lugs en Batería Híbrido)"
+                        />
+                      </>
+                    )}
+                  </div>
+                )}
                 {tipoDrawing === 'Peine_FPC' && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '1px 6px', background: '#111317', borderRadius: '5px', border: '1px solid #0d9488' }}>
                     <span style={{ fontSize: '0.65rem', color: '#2dd4bf', fontWeight: 'bold' }}>Pines:</span>
@@ -6063,6 +6189,38 @@ export default function VisorMapeoPCB({
                 <input type="checkbox" checked={showComponentNames} onChange={(e) => setShowComponentNames(e.target.checked)} />
                 Nombres
               </label>
+              <div
+                style={{ display: 'inline-flex', alignItems: 'center', backgroundColor: '#090a0c', border: '1px solid #1f242d', borderRadius: '4px', padding: '1px', gap: '1px' }}
+                title="Modo de visualización de encapsulados IC (BGA / QFN)"
+              >
+                <span style={{ fontSize: '0.64rem', color: '#6b7280', padding: '0 4px', fontWeight: 600 }}>IC:</span>
+                {[
+                  { id: 'rayos_x', label: 'Rayos X' },
+                  { id: 'solido', label: 'Sólido' },
+                  { id: 'solo_pads', label: 'Solo Pads' }
+                ].map((opt) => {
+                  const activo = modoVistaIC === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setModoVistaIC(opt.id)}
+                      style={{
+                        padding: '2px 6px',
+                        borderRadius: '3px',
+                        border: activo ? '1px solid #2b4c7e' : '1px solid transparent',
+                        backgroundColor: activo ? '#162032' : 'transparent',
+                        color: activo ? '#93c5fd' : '#8b92a5',
+                        fontSize: '0.65rem',
+                        fontWeight: 600,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Botón Secuencias: completo en Estudio; solo lectura discreto en Diagnóstico si ya existen secuencias */}
@@ -7386,7 +7544,7 @@ export default function VisorMapeoPCB({
                       tipoDrawing === 'Pin_FPC' ? 'Pin FPC (J) — 1 Solo Pin Rectangular' :
                         tipoDrawing === 'Peine_FPC' ? `Peine FPC (${peineFpcPines} pines · ${peineFpcFilas} fila${peineFpcFilas > 1 ? 's' : ''})` :
                           tipoDrawing === 'IC' ? 'IC (U) — Arrastra sobre el integrado' :
-                            tipoDrawing === 'Conector' ? 'Conector (J) — Arrastra sobre el conector' :
+                            tipoDrawing === 'Conector' ? `Conector (J) — ${FPC_CONNECTOR_PRESETS[conectorPreset]?.label || 'Conector'}${conectorPreset !== 'libre' ? ` (${conectorNumPines}p)` : ''}` :
                               tipoDrawing === 'TestPoint' ? 'Test Point (TP) — 1 Solo Pin Circular' :
                                 'Transistor (Q) — 3 Pines (SOT-23 / 2E)'
                     }
@@ -7423,6 +7581,49 @@ export default function VisorMapeoPCB({
                   </button>
                 </div>
               )
+            )}
+
+            {/* Modal Lateral Flotante para Calibrar Matriz BGA / QFN de un IC sobre la foto */}
+            {puedeEditarMapa && modalGeneradorIcAbierto && compActivo?.tipo === 'IC' && (
+              <ModalGeneradorIC
+                comp={compActivo}
+                onPreviewChange={(preview) => setIcPreviewConfig(preview)}
+                onCancelar={() => {
+                  setModalGeneradorIcAbierto(false);
+                  setIcPreviewConfig(null);
+                }}
+                onAplicar={(resultado) => {
+                  const nuevosIds = new Set(resultado.pads.map(p => String(p.id)));
+                  const eliminadosKeys = new Set(
+                    (compActivo.pads || [])
+                      .filter(p => !nuevosIds.has(String(p.id)))
+                      .map(p => `${compActivo.id}__${p.id}`)
+                  );
+
+                  guardarSnapshotHistorial();
+                  setComponentes(prev => prev.map(c => {
+                    if (c.id !== compActivo.id) return c;
+                    return {
+                      ...c,
+                      esquinaGuia: resultado.esquinaGuia,
+                      bgaConfig: resultado.bgaConfig,
+                      pads: resultado.pads
+                    };
+                  }));
+                  if (eliminadosKeys.size > 0) {
+                    setRutasRedes(prev => repararRutasTrasEliminarPads(prev, eliminadosKeys));
+                  }
+                  if (!nuevosIds.has(String(selectedPadId)) && resultado.pads[0]) {
+                    setSelectedPadId(resultado.pads[0].id);
+                  }
+                  setModalGeneradorIcAbierto(false);
+                  setIcPreviewConfig(null);
+                  setAvisoHudInline({
+                    tipo: 'exito',
+                    texto: `${compActivo.nombre}: matriz ${resultado.bgaConfig.etiquetado.toUpperCase()} (${resultado.pads.length} pines, Pin 1 en ${resultado.esquinaGuia}) aplicada.`
+                  });
+                }}
+              />
             )}
 
             {/* Notificación flotante de estado de carga y optimización de imágenes */}
@@ -7680,6 +7881,16 @@ export default function VisorMapeoPCB({
                 {/* RENDERIZADO DE COMPONENTES SMD DE LA CARA ACTIVA */}
                 {componentesVisibles.map((comp) => {
                   const isSelected = selectedCompId === comp.id;
+                  const enPreviewGenerador = Boolean(modalGeneradorIcAbierto && icPreviewConfig && icPreviewConfig.compId === comp.id);
+                  const padsRender = enPreviewGenerador ? icPreviewConfig.pads : comp.pads;
+                  const esquinaGuiaIC = enPreviewGenerador ? icPreviewConfig.esquinaGuia : (comp.esquinaGuia || 'TL');
+                  const vistaICActual = enPreviewGenerador ? 'rayos_x' : modoVistaIC;
+
+                  const minDimIC = Math.min(comp.w, comp.h);
+                  const dotRIC = Math.max(1.8, Math.min(4.2, minDimIC * 0.042));
+                  const dotOffIC = Math.max(dotRIC + 1.5, Math.min(7, minDimIC * 0.065));
+                  const dotCxIC = (esquinaGuiaIC === 'TR' || esquinaGuiaIC === 'BR') ? (comp.x + comp.w - dotOffIC) : (comp.x + dotOffIC);
+                  const dotCyIC = (esquinaGuiaIC === 'BL' || esquinaGuiaIC === 'BR') ? (comp.y + comp.h - dotOffIC) : (comp.y + dotOffIC);
 
                   return (
                     <g
@@ -7707,8 +7918,62 @@ export default function VisorMapeoPCB({
                         }
                       }}
                     >
-                      {/* Encapsulado visual para IC (U) y Conector (J) */}
-                      {(comp.tipo === 'IC' || comp.tipo === 'Conector') && (
+                      {/* Encapsulado visual para Conector (J) */}
+                      {comp.tipo === 'Conector' && (() => {
+                        const tieneMultiPin = (comp.pads?.length || 0) >= 4 || comp.subtipo === 'fpc_bateria_hibrido';
+                        const esHibrido = comp.subtipo === 'fpc_bateria_hibrido' || comp.pads?.some(p => p.rol === 'lug');
+                        const horizontal = comp.w >= comp.h;
+                        return (
+                          <g style={{ pointerEvents: tool === 'select' ? 'move' : 'default' }}>
+                            <rect
+                              x={comp.x}
+                              y={comp.y}
+                              width={comp.w}
+                              height={comp.h}
+                              rx="2"
+                              fill={tieneMultiPin ? 'rgba(13, 15, 19, 0.42)' : 'rgba(24, 28, 36, 0.65)'}
+                              stroke={isSelected ? '#ef4444' : '#64748b'}
+                              strokeWidth={isSelected ? '1.6' : '1'}
+                              vectorEffect="non-scaling-stroke"
+                            />
+                            {/* Nervadura central sutil para FPC Batería Híbrido o B2B */}
+                            {esHibrido && (
+                              <rect
+                                x={horizontal ? comp.x + comp.w * 0.24 : comp.x + comp.w * 0.44}
+                                y={horizontal ? comp.y + comp.h * 0.44 : comp.y + comp.h * 0.24}
+                                width={horizontal ? comp.w * 0.52 : comp.w * 0.12}
+                                height={horizontal ? comp.h * 0.12 : comp.h * 0.52}
+                                rx="1"
+                                fill="rgba(17, 19, 23, 0.78)"
+                                stroke="#2b3240"
+                                strokeWidth="0.6"
+                                vectorEffect="non-scaling-stroke"
+                                style={{ pointerEvents: 'none' }}
+                              />
+                            )}
+                            {showComponentNames && (
+                              <text
+                                x={comp.x + comp.w / 2}
+                                y={tieneMultiPin ? (comp.y - 2.5) : (comp.y + comp.h / 2 + 3)}
+                                textAnchor="middle"
+                                fill={isSelected ? '#fca5a5' : '#e5e7eb'}
+                                style={{
+                                  fontFamily: "Consolas, 'JetBrains Mono', monospace",
+                                  fontSize: `${tieneMultiPin ? Math.max(5, Math.min(10, Math.min(comp.w, comp.h) * 0.2)) : Math.max(6, Math.min(14, Math.min(comp.w, comp.h) * 0.24))}px`,
+                                  fontWeight: 'bold',
+                                  pointerEvents: 'none',
+                                  userSelect: 'none'
+                                }}
+                              >
+                                {comp.nombre}
+                              </text>
+                            )}
+                          </g>
+                        );
+                      })()}
+
+                      {/* Encapsulado visual para IC (U) en modos Rayos X y Solo Pads (debajo de los pads) */}
+                      {comp.tipo === 'IC' && vistaICActual !== 'solido' && (
                         <g style={{ pointerEvents: tool === 'select' ? 'move' : 'default' }}>
                           <rect
                             x={comp.x}
@@ -7716,26 +7981,29 @@ export default function VisorMapeoPCB({
                             width={comp.w}
                             height={comp.h}
                             rx="2"
-                            fill={comp.tipo === 'IC' ? 'rgba(20, 23, 30, 0.72)' : 'rgba(24, 28, 36, 0.65)'}
+                            fill={vistaICActual === 'rayos_x' ? 'rgba(20, 23, 30, 0.28)' : 'transparent'}
                             stroke={isSelected ? '#ef4444' : '#64748b'}
                             strokeWidth={isSelected ? '1.6' : '1'}
+                            strokeDasharray={vistaICActual === 'solo_pads' ? '3 2' : undefined}
                             vectorEffect="non-scaling-stroke"
                           />
-                          <text
-                            x={comp.x + comp.w / 2}
-                            y={comp.y + comp.h / 2 + 3}
-                            textAnchor="middle"
-                            fill="#e5e7eb"
-                            style={{
-                              fontFamily: "Consolas, 'JetBrains Mono', monospace",
-                              fontSize: `${Math.max(6, Math.min(14, Math.min(comp.w, comp.h) * 0.24))}px`,
-                              fontWeight: 'bold',
-                              pointerEvents: 'none',
-                              userSelect: 'none'
-                            }}
-                          >
-                            {comp.nombre}
-                          </text>
+                          {showComponentNames && (
+                            <text
+                              x={comp.x + comp.w / 2}
+                              y={comp.y - 2.5}
+                              textAnchor="middle"
+                              fill={isSelected ? '#fca5a5' : '#cbd5e1'}
+                              style={{
+                                fontFamily: "Consolas, 'JetBrains Mono', monospace",
+                                fontSize: `${Math.max(5, Math.min(11, minDimIC * 0.14))}px`,
+                                fontWeight: 'bold',
+                                pointerEvents: 'none',
+                                userSelect: 'none'
+                              }}
+                            >
+                              {comp.nombre}
+                            </text>
+                          )}
                         </g>
                       )}
 
@@ -7786,9 +8054,10 @@ export default function VisorMapeoPCB({
                         />
                       )}
 
-                      {comp.pads.map((pad) => {
+                      {padsRender.map((pad) => {
                         const padX = comp.x + pad.x_rel;
                         const padY = comp.y + pad.y_rel;
+                        const esPadCircular = pad.forma === 'circle' || comp.tipo === 'TestPoint';
                         const isPadSelected = selectedCompId === comp.id && selectedPadId === pad.id;
                         const isNetMatch = Boolean(
                           activeNetName &&
@@ -7811,8 +8080,8 @@ export default function VisorMapeoPCB({
                                   y={padY - 4}
                                   width={pad.w + 8}
                                   height={pad.h + 8}
-                                  rx="5"
-                                  ry="5"
+                                  rx={esPadCircular ? (pad.w + 8) / 2 : 5}
+                                  ry={esPadCircular ? (pad.h + 8) / 2 : 5}
                                   fill="rgba(16, 185, 129, 0.12)"
                                   stroke={autoHoldValueRef.current ? "#f59e0b" : "#10b981"}
                                   strokeWidth="2.5"
@@ -7846,8 +8115,8 @@ export default function VisorMapeoPCB({
                                   y={padY - 2.5}
                                   width={pad.w + 5}
                                   height={pad.h + 5}
-                                  rx="3"
-                                  ry="3"
+                                  rx={esPadCircular ? (pad.w + 5) / 2 : 3}
+                                  ry={esPadCircular ? (pad.h + 5) / 2 : 3}
                                   fill="none"
                                   stroke="#ffffff"
                                   strokeWidth="1.8"
@@ -7865,15 +8134,15 @@ export default function VisorMapeoPCB({
                                     stroke="#38bdf8"
                                     vectorEffect="non-scaling-stroke"
                                   />
-                                  {/* Marco con respiración luminosa cian (Neon Glow) EXTERIOR, sin alterar el interior del pin */}
+                                  {/* Marco con respiración luminosa cian EXTERIOR, sin alterar el interior del pin */}
                                   <rect
                                     className="pin-selected-glow-rect"
                                     x={padX - 3}
                                     y={padY - 3}
                                     width={pad.w + 6}
                                     height={pad.h + 6}
-                                    rx="4"
-                                    ry="4"
+                                    rx={esPadCircular ? (pad.w + 6) / 2 : 4}
+                                    ry={esPadCircular ? (pad.h + 6) / 2 : 4}
                                     fill="none"
                                     stroke="#38bdf8"
                                     strokeWidth="2"
@@ -7891,8 +8160,8 @@ export default function VisorMapeoPCB({
                                   y={padY - 1.5}
                                   width={pad.w + 3}
                                   height={pad.h + 3}
-                                  rx="2.5"
-                                  ry="2.5"
+                                  rx={esPadCircular ? (pad.w + 3) / 2 : 2.5}
+                                  ry={esPadCircular ? (pad.h + 3) / 2 : 2.5}
                                   fill="rgba(239, 68, 68, 0.16)"
                                   stroke="#ef4444"
                                   strokeWidth="1.4"
@@ -7905,8 +8174,8 @@ export default function VisorMapeoPCB({
                                   y={padY - 2}
                                   width={pad.w + 4}
                                   height={pad.h + 4}
-                                  rx="3"
-                                  ry="3"
+                                  rx={esPadCircular ? (pad.w + 4) / 2 : 3}
+                                  ry={esPadCircular ? (pad.h + 4) / 2 : 3}
                                   fill="rgba(0, 255, 255, 0.08)"
                                   stroke="#38bdf8"
                                   strokeWidth="1.5"
@@ -7923,8 +8192,8 @@ export default function VisorMapeoPCB({
                                 y={padY - 3}
                                 width={pad.w + 6}
                                 height={pad.h + 6}
-                                rx="4"
-                                ry="4"
+                                rx={esPadCircular ? (pad.w + 6) / 2 : 4}
+                                ry={esPadCircular ? (pad.h + 6) / 2 : 4}
                                 fill="none"
                                 stroke="#f59e0b"
                                 strokeWidth="2.5"
@@ -7981,21 +8250,28 @@ export default function VisorMapeoPCB({
                             />
 
                             {/* Número o identificador de pin legible dentro del pad */}
-                            <text
-                              x={padX + pad.w / 2}
-                              y={padY + pad.h / 2 + Math.min(pad.h * 0.35, 3.5)}
-                              textAnchor="middle"
-                              fill={pad.tipo === 'GND' ? '#d1d5db' : (isPadSelected ? '#ffffff' : '#111317')}
-                              style={{
-                                fontFamily: 'Consolas, monospace',
-                                fontSize: `${Math.max(3.5, Math.min(8, Math.min(pad.w, pad.h) * 0.62))}px`,
-                                fontWeight: 'bold',
-                                pointerEvents: 'none',
-                                userSelect: 'none'
-                              }}
-                            >
-                              {pad.id}
-                            </text>
+                            {(() => {
+                              const idStr = String(pad.id || '');
+                              const factorLen = idStr.length >= 3 ? 0.36 : (idStr.length === 2 ? 0.45 : 0.62);
+                              const fontSizePad = Math.max(2.2, Math.min(8, Math.min(pad.w, pad.h) * factorLen));
+                              return (
+                                <text
+                                  x={padX + pad.w / 2}
+                                  y={padY + pad.h / 2 + fontSizePad * 0.35}
+                                  textAnchor="middle"
+                                  fill={pad.tipo === 'GND' ? '#d1d5db' : (isPadSelected ? '#ffffff' : '#111317')}
+                                  style={{
+                                    fontFamily: 'Consolas, monospace',
+                                    fontSize: `${fontSizePad}px`,
+                                    fontWeight: 'bold',
+                                    pointerEvents: 'none',
+                                    userSelect: 'none'
+                                  }}
+                                >
+                                  {pad.id}
+                                </text>
+                              );
+                            })()}
 
                             {/* Valor de referencia sobre el pad cuando Valores está activo en Consulta */}
                             {esModoVista && mostrarValoresPads && zoom >= 1.4 && pad.tipo !== 'GND' && pad.netName !== 'GND' && (() => {
@@ -8024,6 +8300,55 @@ export default function VisorMapeoPCB({
                       })}
 
                       {renderTextosInteligentes(comp)}
+
+                      {/* Encapsulado sólido (IC Montado) sobre los pads cuando modoVistaIC === 'solido' */}
+                      {comp.tipo === 'IC' && vistaICActual === 'solido' && (
+                        <g style={{ pointerEvents: tool === 'select' ? 'move' : 'default' }}>
+                          <rect
+                            x={comp.x}
+                            y={comp.y}
+                            width={comp.w}
+                            height={comp.h}
+                            rx="2"
+                            fill="#161920"
+                            fillOpacity={0.94}
+                            stroke={isSelected ? '#ef4444' : '#4b5563'}
+                            strokeWidth={isSelected ? '1.6' : '1.1'}
+                            vectorEffect="non-scaling-stroke"
+                          />
+                          {showComponentNames && (
+                            <text
+                              x={comp.x + comp.w / 2}
+                              y={comp.y + comp.h / 2 + 3}
+                              textAnchor="middle"
+                              fill="#e5e7eb"
+                              style={{
+                                fontFamily: "Consolas, 'JetBrains Mono', monospace",
+                                fontSize: `${Math.max(6, Math.min(14, minDimIC * 0.22))}px`,
+                                fontWeight: 'bold',
+                                pointerEvents: 'none',
+                                userSelect: 'none'
+                              }}
+                            >
+                              {comp.nombre}
+                            </text>
+                          )}
+                        </g>
+                      )}
+
+                      {/* Punto guía blanco (Pin 1) siempre visible en los 3 modos de visualización de IC */}
+                      {comp.tipo === 'IC' && (
+                        <circle
+                          cx={dotCxIC}
+                          cy={dotCyIC}
+                          r={dotRIC}
+                          fill="#f3f4f6"
+                          stroke="#090a0c"
+                          strokeWidth="1"
+                          vectorEffect="non-scaling-stroke"
+                          style={{ pointerEvents: 'none' }}
+                        />
+                      )}
 
                       {/* Tirador de Clonación en Matriz (cuando Matriz está activa y en Modo Mapeo) */}
                       {isSelected && matrizActiva && puedeEditarMapa && (
@@ -8072,6 +8397,9 @@ export default function VisorMapeoPCB({
                               y: comp.y,
                               w: comp.w,
                               h: comp.h,
+                              nombre: comp.nombre,
+                              esquinaGuia: comp.esquinaGuia,
+                              bgaConfig: comp.bgaConfig,
                               pads: comp.pads.map(p => ({ ...p }))
                             });
                           }}
@@ -8654,6 +8982,48 @@ export default function VisorMapeoPCB({
                       {item.label}
                     </button>
                   ))}
+
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      backgroundColor: '#090a0c',
+                      border: '1px solid #1f242d',
+                      borderRadius: '4px',
+                      padding: '1px',
+                      marginLeft: '4px',
+                      gap: '1px'
+                    }}
+                    title="Visualización de ICs BGA / QFN en 2D"
+                  >
+                    <span style={{ fontSize: '0.64rem', color: '#6b7280', padding: '0 4px', fontWeight: 600 }}>IC:</span>
+                    {[
+                      { id: 'rayos_x', label: 'Rayos X' },
+                      { id: 'solido', label: 'Sólido' },
+                      { id: 'solo_pads', label: 'Solo Pads' }
+                    ].map((opt) => {
+                      const activo = modoVistaIC === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setModoVistaIC(opt.id)}
+                          style={{
+                            padding: '1px 6px',
+                            borderRadius: '3px',
+                            border: activo ? '1px solid #2b4c7e' : '1px solid transparent',
+                            backgroundColor: activo ? '#162032' : 'transparent',
+                            color: activo ? '#93c5fd' : '#8b92a5',
+                            fontSize: '0.66rem',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 <span style={{ fontSize: '0.68rem', color: '#6b7280' }}>
                   {activeNetName ? `Línea activa: ${activeNetName}` : 'Haz clic en un pad para inspeccionar'}
@@ -8943,8 +9313,78 @@ export default function VisorMapeoPCB({
                           </div>
                         </div>
 
+                        {/* Configurador de Matriz BGA / QFN y Punto Guía Pin 1 (solo para IC) */}
+                        {compActivo.tipo === 'IC' && (
+                          <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #161920', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                              <span style={{ fontSize: '0.7rem', color: '#9ca3af', fontWeight: 'bold' }}>
+                                Matriz IC:
+                              </span>
+                              <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.68rem', color: '#93c5fd' }}>
+                                {compActivo.bgaConfig
+                                  ? `${(compActivo.bgaConfig.etiquetado || 'bga').toUpperCase()} ${compActivo.bgaConfig.filas}×${compActivo.bgaConfig.cols} · ${compActivo.pads.length}p`
+                                  : `${compActivo.pads.length} pad${compActivo.pads.length === 1 ? '' : 's'}`}
+                              </span>
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                              <span style={{ fontSize: '0.68rem', color: '#8b92a5' }}>Pin 1 (Punto blanco):</span>
+                              <div style={{ display: 'inline-flex', backgroundColor: '#090a0c', border: '1px solid #1f242d', borderRadius: '4px', padding: '1px', gap: '2px' }}>
+                                {['TL', 'TR', 'BL', 'BR'].map((esq) => {
+                                  const activa = (compActivo.esquinaGuia || 'TL') === esq;
+                                  return (
+                                    <button
+                                      key={esq}
+                                      type="button"
+                                      onClick={() => {
+                                        guardarSnapshotHistorial();
+                                        setComponentes(prev => prev.map(c => {
+                                          if (c.id !== compActivo.id) return c;
+                                          if (c.bgaConfig) {
+                                            return recalcularPosicionPadsIC(c, { ...c.bgaConfig, esquinaGuia: esq });
+                                          }
+                                          return { ...c, esquinaGuia: esq };
+                                        }));
+                                      }}
+                                      style={{
+                                        padding: '2px 6px',
+                                        borderRadius: '3px',
+                                        border: activa ? '1px solid #2b4c7e' : '1px solid transparent',
+                                        backgroundColor: activa ? '#162032' : 'transparent',
+                                        color: activa ? '#f3f4f6' : '#6b7280',
+                                        fontFamily: "Consolas, 'JetBrains Mono', monospace",
+                                        fontSize: '0.65rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer'
+                                      }}
+                                    >
+                                      {esq}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => setModalGeneradorIcAbierto(prev => !prev)}
+                              style={{
+                                ...styles.btn,
+                                width: '100%',
+                                justifyContent: 'center',
+                                backgroundColor: modalGeneradorIcAbierto ? '#162032' : '#161920',
+                                color: modalGeneradorIcAbierto ? '#93c5fd' : '#e5e7eb',
+                                border: modalGeneradorIcAbierto ? '1px solid #3b82f6' : '1px solid #2b3240'
+                              }}
+                              title="Abrir calibrador en vivo sobre la foto para generar rejilla BGA o pines perimetrales QFN"
+                            >
+                              <Grid size={13} /> {compActivo.bgaConfig ? 'Re-calibrar Matriz BGA / QFN' : 'Configurar Matriz BGA / QFN'}
+                            </button>
+                          </div>
+                        )}
+
                         {/* Selector de Circuito: En Serie vs A Tierra (Multi-pin) o Señal vs GND (1 Pin) */}
-                        {compActivo.pads.length > 1 ? (() => {
+                        {compActivo.tipo !== 'IC' && (compActivo.pads.length > 1 ? (() => {
                           const tienePinGnd = compActivo.pads.some(p => p.id === '2' && (p.tipo === 'GND' || p.netName === 'GND'));
                           return (
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #161920' }}>
@@ -9037,10 +9477,10 @@ export default function VisorMapeoPCB({
                               </button>
                             </div>
                           </div>
-                        )}
+                        ))}
 
                         {/* Opción 2: Fusionar 2 pads sueltos en 1 componente SMD (Resistencia / Capacitor / Bobina / Diodo) */}
-                        {compActivo.pads.length === 1 && (
+                        {compActivo.tipo !== 'IC' && compActivo.pads.length === 1 && (
                           <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #1f242d', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <select
                               value={tipoFusionDestino}
@@ -9135,7 +9575,15 @@ export default function VisorMapeoPCB({
                   <div style={styles.editSection}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
                       <h4 style={styles.sectionTitle}>Edición de Pin / Pad {padActivo.id}</h4>
-                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <div style={{
+                        display: 'flex',
+                        gap: '4px',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        maxHeight: compActivo.pads.length > 16 ? '130px' : 'none',
+                        overflowY: compActivo.pads.length > 16 ? 'auto' : 'visible',
+                        width: compActivo.pads.length > 16 ? '100%' : 'auto'
+                      }}>
                         {compActivo.pads.map((p) => {
                           const isSelected = selectedPadId === p.id;
                           let labelPin = `Pin ${p.id}`;

@@ -1,10 +1,20 @@
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Save, Cloud, CloudOff, Check, AlertCircle, Zap, Sliders, Plus, Minus,
   Layers, Sparkles, CheckCircle2, RotateCcw, ArrowLeftRight, ArrowUpDown,
   Eye, Cpu
 } from 'lucide-react';
 import SelectorTipoLinea from './SelectorTipoLinea.js';
+
+const Visor3DFPCBateria = dynamic(() => import('./boardview/Visor3DFPCBateria'), {
+  ssr: false,
+  loading: () => (
+    <div style={{ width: '100%', height: '215px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8b92a5', fontSize: '0.74rem' }}>
+      Cargando vista 3D...
+    </div>
+  )
+});
 
 export const PRESETS_BATERIA = [
   {
@@ -182,6 +192,7 @@ export default function FPCBateria({
   const [espejoH, setEspejoH] = useState(false); // Invertir horizontalmente (Flex ↔ Placa)
   const [espejoV, setEspejoV] = useState(false); // Invertir verticalmente (Fila superior ↔ inferior)
   const [modoVista, setModoVista] = useState('ambos'); // 'ambos' | 'nombres' | 'valores'
+  const [dimensionFpc, setDimensionFpc] = useState('2d'); // '2d' | '3d'
 
   // Determinación del estilo activo (hibrido, doble_fila, fila_simple)
   const estiloActivo = estiloLayout || 'hibrido';
@@ -1219,6 +1230,36 @@ export default function FPCBateria({
 
         {/* SELECTOR DE VISTA EN PINES */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          {/* Conmutador 2D | 3D */}
+          <div style={{ display: 'inline-flex', gap: '2px', backgroundColor: '#090a0c', border: '1px solid #1f242d', padding: '2px', borderRadius: '6px' }}>
+            {[
+              { id: '2d', label: '2D' },
+              { id: '3d', label: '3D' }
+            ].map((dim) => {
+              const act = dimensionFpc === dim.id;
+              return (
+                <button
+                  key={dim.id}
+                  type="button"
+                  onClick={() => setDimensionFpc(dim.id)}
+                  style={{
+                    padding: '3px 8px',
+                    borderRadius: '4px',
+                    border: act ? '1px solid #3b82f6' : '1px solid transparent',
+                    backgroundColor: act ? '#162032' : 'transparent',
+                    color: act ? '#93c5fd' : '#8b92a5',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    fontSize: '0.69rem'
+                  }}
+                  title={dim.id === '3d' ? 'Inspeccionar conector y lugs en 3D interactivo' : 'Vista esquemática 2D'}
+                >
+                  {dim.label}
+                </button>
+              );
+            })}
+          </div>
+
           <span style={{ color: '#8b92a5', fontSize: '0.72rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Eye size={13} color="#8b92a5" /> Ver:
           </span>
@@ -1308,9 +1349,21 @@ export default function FPCBateria({
         )}
       </div>
 
-      {/* DIBUJO DEL CONECTOR */}
+      {/* DIBUJO DEL CONECTOR (2D SVG o 3D Three.js bajo demanda) */}
       <div style={{ backgroundColor: '#090a0c', padding: '10px', borderRadius: '8px', marginBottom: '12px', border: '1px solid #1f242d' }}>
-        {drawConnector()}
+        {dimensionFpc === '3d' ? (
+          <Visor3DFPCBateria
+            pines={pines}
+            pinActivo={pinActivo}
+            setPinActivo={setPinActivo}
+            estilo={estiloActivo}
+            espejoH={espejoH}
+            espejoV={espejoV}
+            obtenerColorPin={obtenerColorPin}
+          />
+        ) : (
+          drawConnector()
+        )}
       </div>
 
       {/* FICHA TÉCNICA DEL PIN ACTIVO */}

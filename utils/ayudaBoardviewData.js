@@ -33,6 +33,22 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     ]
   },
   {
+    id: 'matriz-ic-bga-qfn',
+    titulo: 'Matriz IC / BGA / QFN Calibrada (Punto Guía Pin 1 y Rayos X)',
+    categoria: 'edicion',
+    modos: ['Estudio', 'Consulta', 'Diagnóstico'],
+    atajos: ['Esc', 'R'],
+    tags: ['ic', 'bga', 'qfn', 'qfp', 'matriz', 'balls', 'esferas', 'pin 1', 'punto blanco', 'guia', 'rayos x', 'solido', 'solo pads', 'jedec', 'huecos', 'calibrar', 'margen'],
+    resumen: 'Genera matrices BGA JEDEC (A1..H8 omitiendo I, O, Q, S, X, Z) o pines perimetrales QFN/QFP calibrados en vivo sobre la foto real del chip, con punto guía blanco Pin 1 y visualización 2D Rayos X | Sólido | Solo Pads.',
+    pasos: [
+      'En Modo Estudio, selecciona "+ Dibujar SMD" → "IC (U)" y traza el rectángulo directamente sobre el borde del integrado en la foto.',
+      'Al soltar se abre el calibrador lateral: elige "BGA (Rejilla)" o "QFN (Perimetral)", define Filas × Columnas y ubica la esquina del punto guía blanco (TL, TR, BL o BR) donde nace A1 o Pin 1.',
+      'Mueve los sliders de Margen X, Margen Y y Tamaño Ball viendo la foto real detrás hasta que cada círculo coincida pixel por pixel con los pads de la placa.',
+      'En BGA puedes hacer clic en la mini-cuadrícula para omitir balls ausentes (huecos centrales de PMIC o CPU). Pulsa "Aplicar Matriz" para confirmar (conserva nombres de red y mediciones si re-calibras después).',
+      'En la barra de capas (Consulta, Estudio y Diagnóstico) alterna entre "IC: Rayos X" (encapsulado traslúcido con pads clicables), "Sólido" (IC montado) o "Solo Pads" (contorno punteado).'
+    ]
+  },
+  {
     id: 'duplicar-clonar',
     titulo: 'Duplicar / Clonar Componentes',
     categoria: 'edicion',
@@ -65,18 +81,46 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
   },
   {
     id: 'visor-3d-procedural',
-    titulo: 'Visor 3D Procedural (Cara A / Cara B)',
+    titulo: 'Visor 3D Procedural (IC Rayos X, Balls BGA, Cara A / Cara B)',
     categoria: 'vista3d',
     modos: ['Consulta'],
     atajos: ['Arrastrar', 'Rueda', 'Clic derecho'],
-    tags: ['3d', 'rotar', 'isometrica', 'cara a', 'cara b', 'dar la vuelta', 'etiquetas', 'nombres', 'pildora', 'testpoint', 'redondos'],
-    resumen: 'Visualiza la placa en 3D con el contorno recortado, TestPoints redondos, terminales independientes en SMD de 2 pines y píldora fija con el nombre de la línea activa.',
+    tags: ['3d', 'rotar', 'isometrica', 'cara a', 'cara b', 'dar la vuelta', 'etiquetas', 'nombres', 'pildora', 'testpoint', 'redondos', 'ic montado', 'rayos x', 'sin ic', 'balls', 'esferas', 'punto blanco'],
+    resumen: 'Visualiza la placa en 3D con el contorno recortado, ICs con balls BGA y punto guía blanco Pin 1 (Montado | Rayos X | Sin IC), TestPoints redondos, terminales independientes y píldora de línea activa.',
     pasos: [
       'En Modo Consulta, cambia el conmutador "2D | 3D" a "3D". Inicia automáticamente en Modo Bitmap.',
       'Usa clic izquierdo y arrastra para rotar 360°, rueda del mouse para zoom y clic derecho para desplazar.',
-      'Haz clic sobre cualquier pad, TestPoint o extremo de resistencia/capacitor para iluminar solo los terminales conectados a esa línea en rojo coral (#ef4444).',
-      'La píldora superior muestra siempre el nombre de la línea activa y el total de puntos; pulsa su botón × para limpiar la selección.',
-      'Usa los botones inferiores (Cara A, Cara B, Dar la vuelta, Isométrica, Ver todo, Nombres, Foto | Bitmap) para orientar la placa.'
+      'En la barra inferior 3D alterna "IC: Montado | Rayos X | Sin IC" para ver el encapsulado opaco con su disco blanco Pin 1, traslúcido viendo los balls debajo (clicables), o levantado mostrando solo los pads sobre la PCB.',
+      'Haz clic sobre cualquier pad, ball BGA, lug de conector, TestPoint o extremo de resistencia/capacitor para iluminar únicamente los terminales de esa línea en rojo coral (#ef4444).',
+      'La píldora superior muestra siempre el nombre de la línea activa y el total de puntos; pulsa su botón × para limpiar la selección.'
+    ]
+  },
+  {
+    id: 'conectores-fpc-y-bateria-3d',
+    titulo: 'Conectores FPC B2B y Batería Híbrido (2D y 3D)',
+    categoria: 'vista3d',
+    modos: ['Estudio', 'Consulta', 'Diagnóstico'],
+    atajos: ['Esc'],
+    tags: ['conector', 'fpc', 'bateria', 'hibrido', 'lugs', 'b2b', 'doble fila', 'fila simple', 'vbat', 'gnd', 'bat_id', 'bat_thm', '3d'],
+    resumen: 'Planta conectores reales (FPC Batería Híbrido con 2 lugs de potencia + pines centrales, o FPC B2B doble fila) en Boardview 2D/3D y alterna 2D | 3D en la pestaña FPC Batería.',
+    pasos: [
+      'En Modo Estudio, selecciona "+ Dibujar SMD" → "Conector (J)" y elige el preset ("FPC Batería Híbrido", "FPC B2B Doble Fila", "FPC Fila Simple" o "Caja Libre") y cantidad de pines.',
+      'Arrastra el rectángulo sobre el conector de la foto: genera automáticamente los 2 lugs extremos (VBAT, GND) y los pines centrales clicables.',
+      'En el Visor 3D del Boardview, cada lug metálico grueso y pin central se ilumina independientemente en rojo coral cuando pertenece a la línea activa.',
+      'En la pestaña independiente "FPC Batería", usa el selector "2D | 3D" para inspeccionar el conector de batería en 3D y hacer clic directo sobre cualquier lug o pin.'
+    ]
+  },
+  {
+    id: 'barra-plegable-instrumentos',
+    titulo: 'Barra Plegable de Instrumentos (DMM + MC-Meter)',
+    categoria: 'diagnostico',
+    modos: ['Consulta', 'Diagnóstico', 'Estudio'],
+    atajos: [],
+    tags: ['dmm', 'multimetro', 'mc-meter', 'instrumentos', 'plegable', 'colapsar', 'desplegar', 'vbus', 'ibus', 'usb', 'oscilograma'],
+    resumen: 'Mantiene el multímetro DMM y MC-Meter Pro plegados en una barra compacta de 36 px con lecturas en vivo y conexión rápida, dejando todo el espacio libre para la placa y conectores.',
+    pasos: [
+      'Por defecto la barra superior muestra en una sola línea el estado en vivo de DMM y MC-Meter junto a sus botones rápidos de Conectar/Desconectar.',
+      'Haz clic en "Instrumentos" a la derecha para desplegar o plegar ambos displays completos; tu preferencia se guarda automáticamente en el navegador.'
     ]
   },
   {

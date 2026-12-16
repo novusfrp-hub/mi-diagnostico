@@ -157,6 +157,93 @@ function agregarCarcasaHuecaFpc({ scene, disposables, cx3d, cz3d, cw, ch, dir, b
   }
 }
 
+/**
+ * Construye un conector FPC Batería Híbrido 3D realista:
+ * carcasa plástica central + nervadura aislante + 2 lengüetas metálicas gruesas (lugs) en los extremos
+ * iluminadas de forma independiente según su línea activa.
+ */
+function agregarConectorBateriaHibrido3D({
+  scene,
+  disposables,
+  pickableMeshes,
+  comp,
+  cx3d,
+  cz3d,
+  cw,
+  ch,
+  dir,
+  boardThick,
+  normScale,
+  to3dX,
+  to3dZ,
+  getMat,
+  esPadActivo3D,
+  esPadGnd3D
+}) {
+  const horizontal = cw >= ch;
+  const wallH = 1.05;
+  const baseH = 0.16;
+  const matBase = getMat(0x14171e);
+  const matWall = getMat(0x222731);
+
+  const lugs = (comp.pads || []).filter(p => p.rol === 'lug');
+  const bayRatio = 0.62;
+  const bayW = horizontal ? cw * bayRatio : cw * 0.92;
+  const bayD = horizontal ? ch * 0.92 : ch * bayRatio;
+
+  // Base de cavidad central
+  const baseGeo = new THREE.BoxGeometry(bayW, baseH, bayD);
+  const baseMesh = new THREE.Mesh(baseGeo, matBase);
+  baseMesh.position.set(cx3d, dir * (boardThick / 2 + baseH / 2), cz3d);
+  scene.add(baseMesh);
+  disposables.push(baseGeo);
+
+  // Paredes laterales largas del alojamiento central
+  const railT = Math.max(0.2, Math.min(cw, ch) * 0.11);
+  const railGeo = new THREE.BoxGeometry(horizontal ? bayW : railT, wallH, horizontal ? railT : bayD);
+  const offsetRail = (horizontal ? bayD : bayW) / 2 - railT / 2;
+
+  const rail1 = new THREE.Mesh(railGeo, matWall);
+  rail1.position.set(horizontal ? cx3d : cx3d - offsetRail, dir * (boardThick / 2 + wallH / 2), horizontal ? cz3d - offsetRail : cz3d);
+  const rail2 = new THREE.Mesh(railGeo, matWall);
+  rail2.position.set(horizontal ? cx3d : cx3d + offsetRail, dir * (boardThick / 2 + wallH / 2), horizontal ? cz3d + offsetRail : cz3d);
+  scene.add(rail1, rail2);
+  disposables.push(railGeo);
+
+  // Nervadura aislante central si tiene 3+ pines centrales (2 filas)
+  const nCentro = (comp.pads || []).length - lugs.length;
+  if (nCentro >= 3) {
+    const ribT = Math.max(0.18, Math.min(cw, ch) * 0.16);
+    const ribL = Math.max(0.4, (horizontal ? bayW : bayD) - railT * 1.4);
+    const ribH = 0.85;
+    const ribGeo = new THREE.BoxGeometry(horizontal ? ribL : ribT, ribH, horizontal ? ribT : ribL);
+    const ribMesh = new THREE.Mesh(ribGeo, matBase);
+    ribMesh.position.set(cx3d, dir * (boardThick / 2 + ribH / 2), cz3d);
+    scene.add(ribMesh);
+    disposables.push(ribGeo);
+  }
+
+  // 2 Lengüetas metálicas gruesas de potencia (lugs) clicables e iluminables individualmente
+  const lugH3d = 0.94;
+  lugs.forEach((lugPad) => {
+    const lw = Math.max(0.35, lugPad.w * normScale);
+    const ld = Math.max(0.35, lugPad.h * normScale);
+    const lx = to3dX(comp.x + lugPad.x_rel + lugPad.w / 2);
+    const lz = to3dZ(comp.y + lugPad.y_rel + lugPad.h / 2);
+    const activo = esPadActivo3D(comp, lugPad);
+    const esGnd = esPadGnd3D(lugPad);
+    const colorLug = activo ? COLOR_SELECCION_3D : (esGnd ? COLOR_GND_3D : COLOR_PAD_GOLD);
+
+    const lugGeo = new THREE.BoxGeometry(lw, lugH3d, ld);
+    const lugMesh = new THREE.Mesh(lugGeo, getMat(colorLug));
+    lugMesh.position.set(lx, dir * (boardThick / 2 + lugH3d / 2 + 0.04), lz);
+    lugMesh.userData = { comp, pad: lugPad };
+    scene.add(lugMesh);
+    pickableMeshes.push(lugMesh);
+    disposables.push(lugGeo);
+  });
+}
+
 export default function Visor3DProceduralPCB({
   componentes = [],
   placaSize = { w: 1000, h: 750 },
@@ -183,6 +270,7 @@ export default function Visor3DProceduralPCB({
   const [vistaActual, setVistaActual] = useState('isometrica');
   const [corsBloqueado, setCorsBloqueado] = useState(false);
   const [mostrarNombres3D, setMostrarNombres3D] = useState(() => componentes.length <= 50);
+  const [modoVistaIC3D, setModoVistaIC3D] = useState('rayos_x'); // 'montado' | 'rayos_x' | 'sin_ic'
 
   const outlineActivo = useMemo(() => {
     if (Array.isArray(contornoPlaca) && contornoPlaca.length > 2) return contornoPlaca;
@@ -502,6 +590,16 @@ export default function Visor3DProceduralPCB({
 
     const rectPadsList = [];
     const circlePadsList = [];
+    const bgaBallsList = [];
+
+    const icRayosXMat = new THREE.MeshLambertMaterial({
+      color: 0x181b22,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false
+    });
+    const whiteDotMat = getMat(0xf3f4f6);
+    disposables.push(icRayosXMat);
 
     const esPadActivo3D = (c, p) => {
       if (!p) return false;
@@ -520,9 +618,19 @@ export default function Visor3DProceduralPCB({
       const estaActivo = esCompSeleccionado || tocaRedActiva;
 
       (comp.pads || []).forEach(pad => {
+        if (comp.tipo === 'Conector' && pad.rol === 'lug') {
+          // Los lugs metálicos gruesos se renderizan en 3D con volumen propio dentro de agregarConectorBateriaHibrido3D
+          return;
+        }
         const esCircular = pad.forma === 'circle' || comp.tipo === 'TestPoint';
-        if (esCircular) circlePadsList.push({ comp, pad, cara, dir });
-        else rectPadsList.push({ comp, pad, cara, dir });
+        if (esCircular) {
+          circlePadsList.push({ comp, pad, cara, dir });
+          if (comp.tipo === 'IC') {
+            bgaBallsList.push({ comp, pad, cara, dir });
+          }
+        } else {
+          rectPadsList.push({ comp, pad, cara, dir });
+        }
       });
 
       if (comp.tipo === 'Pin_FPC' || comp.tipo === 'TestPoint') return;
@@ -537,7 +645,96 @@ export default function Visor3DProceduralPCB({
 
       const esPasivo2Pin = (comp.tipo === 'Resistencia' || comp.tipo === 'Capacitor' || comp.tipo === 'Bobina' || comp.tipo === 'Diodo');
 
-      if (comp.tipo === 'Conector' && (comp.pads?.length || 0) >= 4) {
+      if (comp.tipo === 'IC') {
+        const tieneBallsBGA = (comp.pads || []).some(p => p.forma === 'circle' || comp.bgaConfig?.etiquetado === 'bga');
+        const ballLift = tieneBallsBGA ? 0.34 : 0.05;
+        const esquinaGuia = comp.esquinaGuia || 'TL';
+        const minC = Math.min(cw, ch);
+        const dotR = Math.max(0.18, Math.min(0.45, minC * 0.055));
+        const dotOff = Math.max(dotR + 0.18, Math.min(0.8, minC * 0.09));
+        const dotX3d = (esquinaGuia === 'TR' || esquinaGuia === 'BR') ? (cx3d + cw / 2 - dotOff) : (cx3d - cw / 2 + dotOff);
+        const dotZ3d = (esquinaGuia === 'BL' || esquinaGuia === 'BR') ? (cz3d + ch / 2 - dotOff) : (cz3d - ch / 2 + dotOff);
+
+        if (modoVistaIC3D === 'sin_ic') {
+          // Solo pads sobre la placa + perímetro guía + punto blanco Pin 1 sobre la PCB
+          const yRef = dir * (boardThick / 2 + 0.08);
+          const hw = cw / 2;
+          const hh = ch / 2;
+          const borderPts = [
+            new THREE.Vector3(cx3d - hw, yRef, cz3d - hh),
+            new THREE.Vector3(cx3d + hw, yRef, cz3d - hh),
+            new THREE.Vector3(cx3d + hw, yRef, cz3d + hh),
+            new THREE.Vector3(cx3d - hw, yRef, cz3d + hh)
+          ];
+          const bGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+          const bMat = new THREE.LineBasicMaterial({ color: estaActivo ? COLOR_SELECCION_3D : 0x4b5563 });
+          scene.add(new THREE.LineLoop(bGeo, bMat));
+          disposables.push(bGeo, bMat);
+
+          const dotGeo = new THREE.CylinderGeometry(dotR, dotR, 0.05, 16);
+          const dotMesh = new THREE.Mesh(dotGeo, whiteDotMat);
+          dotMesh.position.set(dotX3d, dir * (boardThick / 2 + 0.09), dotZ3d);
+          scene.add(dotMesh);
+          disposables.push(dotGeo);
+        } else {
+          // 'montado' o 'rayos_x'
+          const geo = new THREE.BoxGeometry(cw, hVol, ch);
+          const mat = modoVistaIC3D === 'rayos_x' ? icRayosXMat : getMat(0x181b22);
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(cx3d, dir * (boardThick / 2 + ballLift + hVol / 2), cz3d);
+          mesh.userData = { comp, pad: comp.pads?.[0] || null };
+          scene.add(mesh);
+          // En Rayos X no bloqueamos el raycast para permitir clic directo en los balls y pads debajo del IC
+          if (modoVistaIC3D === 'montado') {
+            pickableMeshes.push(mesh);
+          }
+          disposables.push(geo);
+
+          // Disco blanco Pin 1 empotrado en la cara superior
+          const yTopIc = dir * (boardThick / 2 + ballLift + hVol + 0.015);
+          const dotGeo = new THREE.CylinderGeometry(dotR, dotR, 0.06, 16);
+          const dotMesh = new THREE.Mesh(dotGeo, whiteDotMat);
+          dotMesh.position.set(dotX3d, yTopIc, dotZ3d);
+          scene.add(dotMesh);
+          disposables.push(dotGeo);
+
+          // Contorno perimetral (rojo si activo, o sutil en Rayos X para delimitar el chip)
+          if (estaActivo || modoVistaIC3D === 'rayos_x') {
+            const yBorder = dir * (boardThick / 2 + ballLift + hVol + 0.04);
+            const hw = cw / 2;
+            const hh = ch / 2;
+            const borderPts = [
+              new THREE.Vector3(cx3d - hw, yBorder, cz3d - hh),
+              new THREE.Vector3(cx3d + hw, yBorder, cz3d - hh),
+              new THREE.Vector3(cx3d + hw, yBorder, cz3d + hh),
+              new THREE.Vector3(cx3d - hw, yBorder, cz3d + hh)
+            ];
+            const bGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+            const bMat = new THREE.LineBasicMaterial({ color: estaActivo ? COLOR_SELECCION_3D : 0x4b5563 });
+            scene.add(new THREE.LineLoop(bGeo, bMat));
+            disposables.push(bGeo, bMat);
+          }
+        }
+      } else if (comp.tipo === 'Conector' && (comp.subtipo === 'fpc_bateria_hibrido' || comp.pads?.some(p => p.rol === 'lug'))) {
+        agregarConectorBateriaHibrido3D({
+          scene,
+          disposables,
+          pickableMeshes,
+          comp,
+          cx3d,
+          cz3d,
+          cw,
+          ch,
+          dir,
+          boardThick,
+          normScale,
+          to3dX,
+          to3dZ,
+          getMat,
+          esPadActivo3D,
+          esPadGnd3D
+        });
+      } else if (comp.tipo === 'Conector' && (comp.pads?.length || 0) >= 4) {
         // Conector FPC explícito con marco hueco e isla central: la carcasa plástica siempre permanece oscura
         // para que únicamente se iluminen en rojo coral los pines activos individuales.
         agregarCarcasaHuecaFpc({
@@ -704,6 +901,45 @@ export default function Visor3DProceduralPCB({
       disposables.push(cylGeo, cylMat);
     }
 
+    // 4C. InstancedMesh para balls metálicos 3D de BGA (1 solo draw call -> 60 FPS)
+    let bgaBallsInstanced = null;
+    if (modoVistaIC3D !== 'sin_ic' && bgaBallsList.length > 0) {
+      const ballGeo = new THREE.SphereGeometry(0.5, 12, 10);
+      const ballMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      bgaBallsInstanced = new THREE.InstancedMesh(ballGeo, ballMat, bgaBallsList.length);
+      const dummy = new THREE.Object3D();
+      const color = new THREE.Color();
+
+      bgaBallsList.forEach(({ comp, pad, dir }, idx) => {
+        const pw = Math.max(0.22, pad.w * normScale);
+        const ph = Math.max(0.22, pad.h * normScale);
+        const diamXZ = Math.min(pw, ph) * 0.86;
+        const ballH = Math.min(0.36, Math.max(0.18, diamXZ * 0.88));
+        const px = comp.x + pad.x_rel + pad.w / 2;
+        const py = comp.y + pad.y_rel + pad.h / 2;
+
+        dummy.position.set(to3dX(px), dir * (boardThick / 2 + 0.19 + ballH / 2), to3dZ(py));
+        dummy.scale.set(diamXZ, ballH, diamXZ);
+        dummy.updateMatrix();
+        bgaBallsInstanced.setMatrixAt(idx, dummy.matrix);
+
+        if (esPadActivo3D(comp, pad)) {
+          color.setHex(COLOR_SELECCION_3D);
+        } else if (esPadGnd3D(pad)) {
+          color.setHex(COLOR_GND_3D);
+        } else {
+          color.setHex(0xcbd5e1);
+        }
+        bgaBallsInstanced.setColorAt(idx, color);
+      });
+
+      bgaBallsInstanced.instanceMatrix.needsUpdate = true;
+      if (bgaBallsInstanced.instanceColor) bgaBallsInstanced.instanceColor.needsUpdate = true;
+      scene.add(bgaBallsInstanced);
+      pickableMeshes.push(bgaBallsInstanced);
+      disposables.push(ballGeo, ballMat);
+    }
+
     // En 3D no se dibujan líneas rojas diagonales flotantes: solo se iluminan componentes, pines y pads
     // pertenecientes a la red activa (estándar visual limpio tipo BoarDray).
 
@@ -817,6 +1053,9 @@ export default function Visor3DProceduralPCB({
         } else if (hit.object === circlePadsInstanced && hit.instanceId !== undefined && circlePadsList[hit.instanceId]) {
           const { comp, pad } = circlePadsList[hit.instanceId];
           if (onSeleccionarPad) onSeleccionarPad(comp, pad);
+        } else if (hit.object === bgaBallsInstanced && hit.instanceId !== undefined && bgaBallsList[hit.instanceId]) {
+          const { comp, pad } = bgaBallsList[hit.instanceId];
+          if (onSeleccionarPad) onSeleccionarPad(comp, pad);
         } else if (hit.object?.userData?.comp) {
           const ud = hit.object.userData;
           let padDestino = ud.pad;
@@ -858,7 +1097,7 @@ export default function Visor3DProceduralPCB({
     };
   }, [
     componentes, outlineActivo, colorPlacaBitmap, imgCaraA, imgCaraB,
-    tieneFoto, mostrarTexturaFoto, mostrarNombres3D,
+    tieneFoto, mostrarTexturaFoto, mostrarNombres3D, modoVistaIC3D,
     selectedCompId, selectedPadId, esNetActivaValida, netNormActiva,
     w3d, h3d, normScale, to3dX, to3dZ, caraPlaca, onSeleccionarPad
   ]);
@@ -1027,6 +1266,49 @@ export default function Visor3DProceduralPCB({
         >
           Nombres
         </button>
+
+        {/* Conmutador 3D para ICs: Montado | Rayos X | Sin IC */}
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            backgroundColor: '#090a0c',
+            border: '1px solid #1f242d',
+            borderRadius: '5px',
+            padding: '1px',
+            marginLeft: '2px',
+            gap: '1px'
+          }}
+          title="Modo de visualización 3D de circuitos integrados (IC / BGA)"
+        >
+          <span style={{ fontSize: '0.64rem', color: '#6b7280', padding: '0 4px', fontWeight: 600 }}>IC:</span>
+          {[
+            { id: 'montado', label: 'Montado' },
+            { id: 'rayos_x', label: 'Rayos X' },
+            { id: 'sin_ic', label: 'Sin IC' }
+          ].map((opt) => {
+            const act = modoVistaIC3D === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setModoVistaIC3D(opt.id)}
+                style={{
+                  padding: '3px 7px',
+                  borderRadius: '4px',
+                  border: act ? '1px solid #2b4c7e' : '1px solid transparent',
+                  backgroundColor: act ? '#162032' : 'transparent',
+                  color: act ? '#93c5fd' : '#8b92a5',
+                  fontSize: '0.68rem',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
 
         {tieneFoto && (
           <div style={{ display: 'flex', backgroundColor: '#090a0c', padding: '1px', borderRadius: '5px', border: '1px solid #1f242d', marginLeft: '2px' }}>
