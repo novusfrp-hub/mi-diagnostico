@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { doc, setDoc, addDoc, collection, getDocs, deleteDoc, updateDoc, getDoc, onSnapshot } from 'firebase/firestore';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
 import { db, auth } from '../firebase';
-import { Sun, Moon, ArrowLeft, RefreshCcw, RefreshCw, Zap, Smartphone, AlertTriangle, ChevronRight, Home, Shield, ShieldCheck, Camera, CheckCircle2, XCircle, Settings, Plus, Save, X, Trash2, Edit, ChevronDown, CornerDownRight, LogOut, Lightbulb, Usb, Map, Play, Flame, ClipboardList, History, Printer, FileText, MessageCircle, Link, Monitor, Mic, MicOff, Cpu, Image as ImageIcon, Maximize2, Search, User, Users, Lock, Pin, RotateCcw, Copy, Check, Eye, Activity, Wrench } from 'lucide-react';
+import { Sun, Moon, ArrowLeft, RefreshCcw, RefreshCw, Zap, Smartphone, AlertTriangle, ChevronRight, Home, Shield, ShieldCheck, Camera, CheckCircle2, XCircle, Settings, Plus, Save, X, Trash2, Edit, ChevronDown, ChevronUp, CornerDownRight, LogOut, Lightbulb, Usb, Map, Play, Flame, ClipboardList, History, Printer, FileText, MessageCircle, Link, Monitor, Mic, MicOff, Cpu, Image as ImageIcon, Maximize2, Search, User, Users, Lock, Pin, RotateCcw, Copy, Check, Eye, Activity, Wrench } from 'lucide-react';
 
 import FPCInteligente from '../components/FPCInteligente.js';
 import ICInteligente from '../components/ICInteligente.js';
@@ -425,40 +425,38 @@ const VisorHUD = ({
       </AnimatePresence>
 
       {/* 2. BOTONERA DE CONTROL FÍSICO REAL DEL MULTÍMETRO (SELECT, RANGE, AUTO, Hz%, REL, HOLD) */}
-      <div style={{ width: '100%', display: 'flex', gap: '6px', margin: '3px 0 6px 0', flexWrap: 'wrap' }}>
+      <div style={{ width: '100%', display: 'flex', gap: '5px', margin: '3px 0 6px 0', flexWrap: 'wrap' }}>
         <button
           onClick={() => ejecutarComando('SELECT')}
           title="Botón SELECT: Rota entre Ω -> Cont  -> Diodo ▶| -> Cap ⊣⊢ o DC <-> AC"
           style={{
-            background: ultimoCmd === 'SELECT' ? '#f59e0b' : '#d97706',
-            color: '#000000',
-            border: 'none',
-            padding: '4px 14px',
-            borderRadius: '10px',
-            fontSize: '0.72rem',
-            fontWeight: '900',
+            backgroundColor: ultimoCmd === 'SELECT' ? '#1e3a5f' : '#162032',
+            color: '#93c5fd',
+            border: '1px solid #3b82f6',
+            padding: '4px 12px',
+            borderRadius: '5px',
+            fontSize: '0.7rem',
+            fontWeight: 700,
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: '4px',
-            boxShadow: 'none',
-            transition: 'all 0.12s ease'
+            gap: '4px'
           }}
         >
-           SELECT
+          SELECT
         </button>
 
         <button
           onClick={() => ejecutarComando('RANGE')}
           title="Botón RANGE: Cambiar rango decimal manual"
           style={{
-            background: ultimoCmd === 'RANGE' ? '#475569' : '#161920',
+            backgroundColor: ultimoCmd === 'RANGE' ? '#1f242d' : '#161920',
             color: '#cbd5e1',
             border: '1px solid #1f242d',
             padding: '4px 10px',
-            borderRadius: '10px',
-            fontSize: '0.7rem',
-            fontWeight: 'bold',
+            borderRadius: '5px',
+            fontSize: '0.69rem',
+            fontWeight: 600,
             cursor: 'pointer'
           }}
         >
@@ -1306,6 +1304,20 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
 
 export default function AppDiagnostico() {
   const [pasoActual, setPasoActual] = useState(null); const [historial, setHistorial] = useState([]); const [cargando, setCargando] = useState(true); const [tema, setTema] = useState('dark');
+  const [instrumentosAbiertos, setInstrumentosAbiertos] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('marshall_instrumentos_abiertos');
+      if (saved === 'true') setInstrumentosAbiertos(true);
+    } catch {}
+  }, []);
+  const toggleInstrumentosAbiertos = () => {
+    setInstrumentosAbiertos(prev => {
+      const next = !prev;
+      try { localStorage.setItem('marshall_instrumentos_abiertos', String(next)); } catch {}
+      return next;
+    });
+  };
   const [mostrarOscilograma, setMostrarOscilograma] = useState(false);
   const mostrarOscilogramaRef = useRef(mostrarOscilograma);
   useEffect(() => {
@@ -3572,8 +3584,68 @@ export default function AppDiagnostico() {
                 {/* NIVEL 3: VISTA DE MEDICIONES DEL MODELO ACTIVO */}
                 {nivelDb === 'mediciones' && modeloActivo && (
                   <>
-                    {/* ÁREA DE INSTRUMENTOS EN MARSHALL HARDWARE SUITE: 50% MULTÍMETRO / 50% MC-METER PRO O SUITE DUAL */}
-                    <div style={{ padding: '15px 20px', borderBottom: '1px solid #1f242d', flexShrink: 0 }}>
+                    {/* BARRA PLEGABLE COMPACTA DE INSTRUMENTOS (DMM + MC-METER PRO) */}
+                    <div style={{ borderBottom: '1px solid #1f242d', backgroundColor: '#0d0f13', flexShrink: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '6px 16px', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                          {/* Resumen compacto DMM */}
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#111317', border: `1px solid ${usbConectado ? '#3b82f6' : '#1f242d'}`, borderRadius: '5px', padding: '3px 9px', fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.72rem' }}>
+                            <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: usbConectado ? '#10b981' : '#4b5563' }} />
+                            <span style={{ color: '#8b92a5', fontWeight: 600 }}>DMM</span>
+                            <span style={{ color: lecturaUsb.valor === 'OL' ? '#ef4444' : '#f3f4f6', fontWeight: 700 }}>
+                              {usbConectado ? `${lecturaUsb.valor} ${lecturaUsb.unidad || ''}`.trim() : 'Desconectado'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={usbConectado ? desconectarMultimetroUSB : conectarMultimetroUSB}
+                              style={{ marginLeft: '4px', padding: '1px 6px', borderRadius: '4px', border: '1px solid #2b3240', backgroundColor: '#161920', color: usbConectado ? '#f87171' : '#93c5fd', fontSize: '0.66rem', fontWeight: 600, cursor: 'pointer' }}
+                            >
+                              {usbConectado ? 'Salir' : 'Conectar'}
+                            </button>
+                          </div>
+
+                          {/* Resumen compacto MC-Meter */}
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#111317', border: `1px solid ${mcMeter.conectado ? '#10b981' : '#1f242d'}`, borderRadius: '5px', padding: '3px 9px', fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.72rem' }}>
+                            <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: mcMeter.conectado ? '#10b981' : '#4b5563' }} />
+                            <span style={{ color: '#8b92a5', fontWeight: 600 }}>MC-METER</span>
+                            <span style={{ color: '#f3f4f6', fontWeight: 700 }}>
+                              {mcMeter.conectado ? `${mcMeter.vbus.toFixed(2)}V · ${mcMeter.ibus.toFixed(3)}A` : 'Desconectado'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={mcMeter.conectado ? mcMeter.desconectar : mcMeter.conectar}
+                              style={{ marginLeft: '4px', padding: '1px 6px', borderRadius: '4px', border: '1px solid #2b3240', backgroundColor: '#161920', color: mcMeter.conectado ? '#f87171' : '#93c5fd', fontSize: '0.66rem', fontWeight: 600, cursor: 'pointer' }}
+                            >
+                              {mcMeter.conectado ? 'Salir' : 'Conectar'}
+                            </button>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={toggleInstrumentosAbiertos}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '4px 10px',
+                            borderRadius: '5px',
+                            border: instrumentosAbiertos ? '1px solid #3b82f6' : '1px solid #2b3240',
+                            backgroundColor: instrumentosAbiertos ? '#162032' : '#161920',
+                            color: instrumentosAbiertos ? '#93c5fd' : '#cbd5e1',
+                            fontSize: '0.71rem',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                          title="Desplegar u ocultar los paneles del Multímetro y MC-Meter Pro"
+                        >
+                          {instrumentosAbiertos ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                          {instrumentosAbiertos ? 'Ocultar Instrumentos' : 'Desplegar Instrumentos'}
+                        </button>
+                      </div>
+
+                      {instrumentosAbiertos && (
+                        <div style={{ padding: '10px 16px 14px 16px', borderTop: '1px solid #1f242d' }}>
                       {suiteDualDesacoplada ? (
                         <div
                           style={{
@@ -3803,9 +3875,11 @@ export default function AppDiagnostico() {
                           )}
                         </div>
                       )}
+                        </div>
+                      )}
                     </div>
 
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '15px' }}>
+                    <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px' }}>
                       <div style={{ display: 'flex', gap: '4px', marginBottom: '16px', flexWrap: 'wrap', backgroundColor: '#090a0c', padding: '4px', borderRadius: '8px', border: '1px solid #1f242d' }}>
                         {[
                           { id: 'docktest', label: 'Docktest' },
@@ -4157,16 +4231,69 @@ export default function AppDiagnostico() {
 
                     {seccionLibreria === 'fpc_bateria' && modeloActivo.fpcBateria && (
                       <div>
-                        <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', gap: '8px', marginBottom: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
                           <BotonesImagenFpcBateria />
-                          <div style={{ display: 'flex', gap: '5px', backgroundColor: '#1a1a1a', padding: '4px', borderRadius: '8px', flexWrap: 'wrap' }}>
-                            <button onClick={() => setEscalaFpcBateria('diodo')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: escalaFpcBateria === 'diodo' ? '#f59e0b' : 'transparent', color: escalaFpcBateria === 'diodo' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>Diodo</button>
-                            <button onClick={() => setEscalaFpcBateria('ua')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: escalaFpcBateria === 'ua' ? '#10b981' : 'transparent', color: escalaFpcBateria === 'ua' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>uA</button>
-                            <button onClick={() => setEscalaFpcBateria('ohmio')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: escalaFpcBateria === 'ohmio' ? '#a855f7' : 'transparent', color: escalaFpcBateria === 'ohmio' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>Ohmios</button>
+                          <div style={{ display: 'inline-flex', gap: '2px', backgroundColor: '#090a0c', border: '1px solid #1f242d', padding: '2px', borderRadius: '6px' }}>
+                            {[
+                              { id: 'diodo', label: 'Diodo' },
+                              { id: 'ua', label: 'µA' },
+                              { id: 'ohmio', label: 'Ohmios' }
+                            ].map((esc) => {
+                              const act = escalaFpcBateria === esc.id;
+                              return (
+                                <button
+                                  key={esc.id}
+                                  type="button"
+                                  onClick={() => setEscalaFpcBateria(esc.id)}
+                                  style={{
+                                    padding: '4px 10px',
+                                    borderRadius: '4px',
+                                    border: act ? '1px solid #3b82f6' : '1px solid transparent',
+                                    backgroundColor: act ? '#162032' : 'transparent',
+                                    color: act ? '#93c5fd' : '#8b92a5',
+                                    fontSize: '0.73rem',
+                                    fontWeight: 600,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  {esc.label}
+                                </button>
+                              );
+                            })}
                           </div>
-                          <div style={{ display: 'flex', gap: '5px', backgroundColor: '#1a1a1a', padding: '4px', borderRadius: '8px' }}>
-                            <button onClick={() => setModoFpcBateria('crear')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: modoFpcBateria === 'crear' ? '#f59e0b' : 'transparent', color: modoFpcBateria === 'crear' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>Grabar</button>
-                            <button onClick={() => setModoFpcBateria('diagnostico')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: modoFpcBateria === 'diagnostico' ? '#ef4444' : 'transparent', color: modoFpcBateria === 'diagnostico' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>Diagnóstico</button>
+                          <div style={{ display: 'inline-flex', gap: '2px', backgroundColor: '#090a0c', border: '1px solid #1f242d', padding: '2px', borderRadius: '6px' }}>
+                            <button
+                              type="button"
+                              onClick={() => setModoFpcBateria('crear')}
+                              style={{
+                                padding: '4px 10px',
+                                borderRadius: '4px',
+                                border: modoFpcBateria === 'crear' ? '1px solid #3b82f6' : '1px solid transparent',
+                                backgroundColor: modoFpcBateria === 'crear' ? '#162032' : 'transparent',
+                                color: modoFpcBateria === 'crear' ? '#93c5fd' : '#8b92a5',
+                                fontSize: '0.73rem',
+                                fontWeight: 600,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              Grabar Ref.
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setModoFpcBateria('diagnostico')}
+                              style={{
+                                padding: '4px 10px',
+                                borderRadius: '4px',
+                                border: modoFpcBateria === 'diagnostico' ? '1px solid #3b82f6' : '1px solid transparent',
+                                backgroundColor: modoFpcBateria === 'diagnostico' ? '#162032' : 'transparent',
+                                color: modoFpcBateria === 'diagnostico' ? '#93c5fd' : '#8b92a5',
+                                fontSize: '0.73rem',
+                                fontWeight: 600,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              Diagnóstico
+                            </button>
                           </div>
                         </div>
 

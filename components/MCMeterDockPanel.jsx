@@ -67,17 +67,17 @@ export default function MCMeterDockPanel({
     <div
       style={{
         backgroundColor: '#1a1a1a',
-        border: conectado ? '2px solid rgba(0, 229, 255, 0.4)' : '2px solid #333333',
-        borderRadius: '15px',
-        padding: '15px',
+        border: conectado ? '1px solid #3b82f6' : '1px solid #1f242d',
+        borderRadius: '8px',
+        padding: '12px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        marginBottom: '15px',
+        marginBottom: '0px',
         position: 'relative',
         overflow: 'hidden',
-        boxShadow: conectado ? '0 0 20px rgba(0, 229, 255, 0.15)' : 'none',
-        fontFamily: 'Consolas, monospace'
+        boxShadow: 'none',
+        fontFamily: "Consolas, 'JetBrains Mono', monospace"
       }}
     >
       {/* 1. BARRA SUPERIOR DE HERRAMIENTAS */}
@@ -123,20 +123,20 @@ export default function MCMeterDockPanel({
           <button
             onClick={conectado ? desconectar : conectar}
             style={{
-              background: conectado ? 'rgba(239, 68, 68, 0.2)' : '#333',
-              color: conectado ? '#ef4444' : 'white',
-              border: 'none',
-              padding: '6px 12px',
-              borderRadius: '20px',
-              fontSize: '0.7rem',
-              fontWeight: 'bold',
+              backgroundColor: conectado ? '#221518' : '#161920',
+              color: conectado ? '#f87171' : '#e5e7eb',
+              border: conectado ? '1px solid #471d22' : '1px solid #2b3240',
+              padding: '4px 10px',
+              borderRadius: '5px',
+              fontSize: '0.68rem',
+              fontWeight: 600,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               gap: '4px'
             }}
           >
-            <LinkIcon size={12} /> {conectado ? 'DESCONECTAR' : 'CONECTAR USB'}
+            <LinkIcon size={12} /> {conectado ? 'Desconectar' : 'Conectar USB'}
           </button>
 
           {/* Modo Avanzado  */}
@@ -144,38 +144,37 @@ export default function MCMeterDockPanel({
             onClick={() => setModoAvanzado(!modoAvanzado)}
             title="Alternar Micro-Dígitos de 6 decimales"
             style={{
-              background: modoAvanzado ? '#1e3a8a' : '#333',
-              color: modoAvanzado ? '#38bdf8' : 'white',
-              border: 'none',
-              padding: '6px 10px',
-              borderRadius: '20px',
-              fontSize: '0.7rem',
-              fontWeight: 'bold',
+              backgroundColor: modoAvanzado ? '#162032' : '#161920',
+              color: modoAvanzado ? '#93c5fd' : '#cbd5e1',
+              border: modoAvanzado ? '1px solid #3b82f6' : '1px solid #2b3240',
+              padding: '4px 8px',
+              borderRadius: '5px',
+              fontSize: '0.68rem',
+              fontWeight: 600,
               cursor: 'pointer'
             }}
           >
-             {modoAvanzado ? '6 DIG' : '3 DIG'}
+            {modoAvanzado ? '6 DIG' : '3 DIG'}
           </button>
 
           {/* Botón Oscilograma Amperios */}
           <button
             onClick={onAbrirOscilograma}
             style={{
-              background: 'rgba(6, 182, 212, 0.15)',
-              color: '#06b6d4',
-              border: '1px solid #06b6d4',
-              padding: '6px 12px',
-              borderRadius: '20px',
-              fontSize: '0.7rem',
-              fontWeight: 'bold',
+              backgroundColor: '#161920',
+              color: '#cbd5e1',
+              border: '1px solid #2b3240',
+              padding: '4px 9px',
+              borderRadius: '5px',
+              fontSize: '0.68rem',
+              fontWeight: 600,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '4px',
-              boxShadow: 'none'
+              gap: '4px'
             }}
           >
-            <Activity size={12} /> OSCILOGRAMA
+            <Activity size={12} /> Oscilograma
           </button>
 
           {/* Botón Escritorio Persistente (Picture-in-Picture)  */}
@@ -183,21 +182,20 @@ export default function MCMeterDockPanel({
             onClick={() => onDesacoplar && onDesacoplar('pip')}
             title="Ventana en el Escritorio (Siempre Visible / Always-on-Top). Permanece abierta y visible sobre tus esquemáticos (ZXW/Borneo) aunque minimices la plataforma."
             style={{
-              background: '#065f46',
-              color: '#34d399',
-              border: '1px solid #10b981',
-              padding: '6px 11px',
-              borderRadius: '20px',
-              fontSize: '0.7rem',
-              fontWeight: 'bold',
+              backgroundColor: '#161920',
+              color: '#cbd5e1',
+              border: '1px solid #2b3240',
+              padding: '4px 9px',
+              borderRadius: '5px',
+              fontSize: '0.68rem',
+              fontWeight: 600,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '4px',
-              boxShadow: 'none'
+              gap: '4px'
             }}
           >
-            <Pin size={12} /> ESCRITORIO
+            <Pin size={12} /> Escritorio
           </button>
 
           {/* Botón Ventana Externa OBS  */}
@@ -205,42 +203,41 @@ export default function MCMeterDockPanel({
             onClick={() => onDesacoplar && onDesacoplar('popout')}
             title="Abrir ventana externa para streaming / grabación con fondos Croma y Transparencia en OBS Studio ('Captura de Ventana')"
             style={{
-              background: '#0284c7',
-              color: '#ffffff',
-              border: 'none',
-              padding: '6px 10px',
-              borderRadius: '20px',
-              fontSize: '0.7rem',
-              fontWeight: 'bold',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              boxShadow: 'none'
-            }}
-          >
-             OBS
-          </button>
-
-          {/* Botón Desacoplar Flotante In-App 🗗 */}
-          <button
-            onClick={() => onDesacoplar && onDesacoplar('inapp')}
-            title="Desacoplar a tarjeta flotante arrastrable dentro de esta pestaña"
-            style={{
-              background: '#161920',
-              color: '#38bdf8',
-              border: '1px solid #0284c7',
-              padding: '6px 9px',
-              borderRadius: '20px',
-              fontSize: '0.7rem',
-              fontWeight: 'bold',
+              backgroundColor: '#161920',
+              color: '#cbd5e1',
+              border: '1px solid #2b3240',
+              padding: '4px 9px',
+              borderRadius: '5px',
+              fontSize: '0.68rem',
+              fontWeight: 600,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               gap: '4px'
             }}
           >
-            <Maximize2 size={12} /> FLOTANTE
+            OBS
+          </button>
+
+          {/* Botón Desacoplar Flotante In-App */}
+          <button
+            onClick={() => onDesacoplar && onDesacoplar('inapp')}
+            title="Desacoplar a tarjeta flotante arrastrable dentro de esta pestaña"
+            style={{
+              backgroundColor: '#161920',
+              color: '#cbd5e1',
+              border: '1px solid #2b3240',
+              padding: '4px 9px',
+              borderRadius: '5px',
+              fontSize: '0.68rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px'
+            }}
+          >
+            <Maximize2 size={12} /> Flotante
           </button>
         </div>
       </div>

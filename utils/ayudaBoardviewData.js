@@ -184,16 +184,16 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
   },
   {
     id: 'suite-docktest-mcmeter',
-    titulo: 'Docktest y MC-Meter Pro (Power Meter USB)',
+    titulo: 'Barra Plegable de Instrumentos, Docktest y MC-Meter Pro',
     categoria: 'diagnostico',
     modos: ['Diagnóstico', 'Estudio'],
     atajos: ['Espacio', 'Enter'],
-    tags: ['docktest', 'mc meter', 'km003c', 'carga', 'vbus', 'ibus', 'd+', 'd-', 'cc1', 'cc2', 'obs', 'pip', 'reacoplar'],
-    resumen: 'Registra valores de referencia del puerto de carga (Docktest) con el multímetro UNI-T UT61E+ y monitorea en vivo voltaje, corriente y protocolos Type-C con MC-Meter Pro.',
+    tags: ['instrumentos', 'ocultar', 'plegar', 'desplegar', 'docktest', 'mc meter', 'dmm', 'multimetro', 'km003c', 'carga', 'vbus', 'ibus', 'obs', 'pip', 'reacoplar'],
+    resumen: 'Mantiene los displays del Multímetro y MC-Meter Pro colapsados en una barra compacta con lecturas en vivo para aprovechar toda la pantalla, desplegándolos en 1 clic cuando los necesites.',
     pasos: [
-      'En Docktest, conecta tu multímetro USB desde la cabecera superior, elige la escala y toca el campo (VBUS, DP, DM, CC1, CC2) para capturar; Espacio o Enter avanza al siguiente campo.',
-      'En MC Meter, conecta el tester KM003C por USB HID para ver VBUS, IBUS, potencia (W) y líneas de datos en vivo.',
-      'Puedes desacoplar el medidor en ventana flotante, escritorio PiP o ventana limpia para OBS y devolverlo con "Re-Acoplar".'
+      'En la parte superior de un modelo abierto, la barra compacta muestra en vivo DMM y MC-Meter junto con sus botones rápidos Conectar/Salir.',
+      'Pulsa "Desplegar Instrumentos" para abrir los paneles completos (botones SELECT/RANGE/AUTO, oscilograma, OBS y PiP) y "Ocultar Instrumentos" para volver a ganar espacio vertical.',
+      'En Docktest toca el campo (VBUS, DP, DM, CC1, CC2) para capturar; Espacio o Enter avanza al siguiente campo.'
     ]
   },
   {

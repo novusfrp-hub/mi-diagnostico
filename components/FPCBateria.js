@@ -298,20 +298,19 @@ export default function FPCBateria({
   };
 
   const obtenerColorPin = (pin) => {
-    if (!pin) return '#d4af37';
-    const colorBase = pin.colorCustom || '#d4af37';
+    if (!pin) return '#9a7d4a';
+    const esGnd = pin.tipo === 'GND' || pin.nombre === 'GND';
+    const esNc = pin.tipo === 'NC' || pin.nombre === 'NC';
+    const esPotencia = pin.tipo === 'VCC' || pin.tipo === 'VBAT' || pin.tipo === 'PP_BATT' || /^(VBAT|PP_BATT|VPH)/i.test(pin.nombre || '');
+    const colorSemBase = esGnd ? '#4b5563' : (esNc ? '#1e293b' : (esPotencia ? '#92400e' : '#8f7443'));
 
     if (modo === 'crear') {
-      if (String(pinActivo) === String(pin.id)) return '#38bdf8';
-      if (pin.tipo === 'GND') return '#4b5563';
-      if (pin.tipo === 'NC') return '#1e3a8a';
-      if (pin.tipo === 'VCC' || pin.tipo === 'VBAT' || pin.tipo === 'PP_BATT') return '#ef4444';
-      if (/(THERM|SENSE|ISENSE|CSENSE|_ADC$|ADC_|JACK_DET|EAR_DET|BOARD_ID)/i.test(pin.tipo || '')) return pin.colorCustom || '#06b6d4';
-      return colorBase;
+      if (String(pinActivo) === String(pin.id)) return '#ef4444';
+      return colorSemBase;
     }
 
-    if (pin.tipo === 'GND') return '#4b5563';
-    if (pin.tipo === 'NC') return '#1e3a8a';
+    if (esGnd) return '#4b5563';
+    if (esNc) return '#1e293b';
 
     let valActual = '---';
     let valSano = '---';
@@ -327,23 +326,23 @@ export default function FPCBateria({
       valSano = pin.valorSanoOhmio !== undefined ? pin.valorSanoOhmio : '---';
     }
 
-    if (!valActual || valActual === '---') return colorBase;
-    if (valActual === 'OL' && valSano !== 'OL') return '#f97316';
+    if (!valActual || valActual === '---') return colorSemBase;
+    if (valActual === 'OL' && valSano !== 'OL') return '#b45309';
 
     const vAct = parseFloat(valActual);
     const vSano = parseFloat(valSano);
 
     if (escala === 'diodo') {
       if (vAct < 0.050) return '#ef4444';
-      if (!isNaN(vAct) && !isNaN(vSano) && Math.abs(vAct - vSano) <= 0.040) return '#10b981';
+      if (!isNaN(vAct) && !isNaN(vSano) && Math.abs(vAct - vSano) <= 0.040) return '#15803d';
     } else if (escala === 'ua') {
       if (vAct > 2000) return '#ef4444';
-      if (!isNaN(vAct) && !isNaN(vSano) && Math.abs(vAct - vSano) <= 50) return '#10b981';
+      if (!isNaN(vAct) && !isNaN(vSano) && Math.abs(vAct - vSano) <= 50) return '#15803d';
     } else if (escala === 'ohmio') {
       if (vAct < 2.0 && vSano > 10.0) return '#ef4444';
-      if (!isNaN(vAct) && !isNaN(vSano) && (Math.abs(vAct - vSano) <= 5.0 || Math.abs(vAct - vSano) / vSano <= 0.1)) return '#10b981';
+      if (!isNaN(vAct) && !isNaN(vSano) && (Math.abs(vAct - vSano) <= 5.0 || Math.abs(vAct - vSano) / vSano <= 0.1)) return '#15803d';
     }
-    return '#eab308';
+    return '#b45309';
   };
 
   const formNum = (val, tipo) => {
@@ -411,23 +410,14 @@ export default function FPCBateria({
           {/* Base del lug metálico */}
           <path
             d={pathD}
-            fill={isAct ? 'none' : pinColor}
-            fillOpacity={isAct ? 0 : 0.88}
-            stroke={isAct ? '#38bdf8' : '#d4af37'}
-            strokeWidth={isAct ? 4 : 2}
-            filter={isAct ? 'url(#glowBateria)' : 'none'}
-            style={{ transition: 'all 0.2s' }}
+            fill={isAct ? '#ef4444' : pinColor}
+            fillOpacity={0.92}
+            stroke={isAct ? '#ffffff' : '#a38452'}
+            strokeWidth={isAct ? 2.5 : 1.5}
           />
-          {isAct && (
-            <path
-              d={pathD}
-              fill={pinColor}
-              fillOpacity={0.92}
-            />
-          )}
 
           {/* Etiqueta superior del Pin */}
-          <text x={lugCenterX} y="28" fill={isAct ? '#38bdf8' : '#9ca3af'} fontSize="9.5" fontWeight="bold" textAnchor="middle">
+          <text x={lugCenterX} y="28" fill={isAct ? '#f3f4f6' : '#8b92a5'} fontSize="9.5" fontWeight="bold" textAnchor="middle">
             PIN {pin.id}
           </text>
 
@@ -436,13 +426,13 @@ export default function FPCBateria({
             x={lugCenterX}
             y={lugCenterY}
             transform={`rotate(-90 ${lugCenterX} ${lugCenterY})`}
-            fill={pin.tipo === 'GND' || pin.tipo === 'NC' ? '#cbd5e1' : (isAct ? '#000' : '#fff')}
-            fontSize={textoLug.length > 11 ? "9.5" : "11"}
-            fontWeight="900"
-            letterSpacing="0.8px"
+            fill="#f3f4f6"
+            fontSize={textoLug.length > 11 ? "9" : "10.5"}
+            fontWeight="700"
+            letterSpacing="0.5px"
             textAnchor="middle"
             dominantBaseline="central"
-            style={{ pointerEvents: 'none' }}
+            style={{ pointerEvents: 'none', fontFamily: "Consolas, 'JetBrains Mono', monospace" }}
           >
             {textoLug}
           </text>
@@ -451,25 +441,10 @@ export default function FPCBateria({
     };
 
     return (
-      <svg viewBox="0 0 520 200" style={{ width: '100%', height: 'auto', maxHeight: '240px', display: 'block', margin: '0 auto' }}>
-        <defs>
-          <linearGradient id="hibridoBgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#1e1e24" />
-            <stop offset="100%" stopColor="#0d0d10" />
-          </linearGradient>
-          <linearGradient id="innerCavityHibrido" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#050505" />
-            <stop offset="100%" stopColor="#151515" />
-          </linearGradient>
-          <filter id="glowBateria" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="4" result="blur" />
-            <feComposite in="SourceGraphic" in2="blur" operator="over" />
-          </filter>
-        </defs>
-
-        {/* Chasis exterior del conector */}
-        <rect x="10" y="10" width="500" height="180" rx="12" fill="url(#hibridoBgGrad)" stroke="#2f2f37" strokeWidth="3" />
-        <rect x="22" y="22" width="476" height="156" rx="9" fill="url(#innerCavityHibrido)" stroke="#1a1a20" strokeWidth="2" />
+      <svg viewBox="0 0 520 200" style={{ width: '100%', height: 'auto', maxHeight: '210px', display: 'block', margin: '0 auto' }}>
+        {/* Chasis exterior del conector (mate IDE, cero gradientes ni filtros blur) */}
+        <rect x="10" y="10" width="500" height="180" rx="10" fill="#161920" stroke="#2b3240" strokeWidth="2" />
+        <rect x="22" y="22" width="476" height="156" rx="7" fill="#0d0f13" stroke="#1f242d" strokeWidth="1.5" />
 
         {/* Cavidad interna central plástica */}
         <rect x="106" y="36" width="308" height="128" rx="5" fill="#08080a" stroke="#222" strokeWidth="1.5" />
@@ -512,14 +487,12 @@ export default function FPCBateria({
               return (
                 <g key={pin.id} style={{ cursor: 'pointer' }} onClick={() => setPinActivo(pin.id)}>
                   <rect
-                    x={x} y={y} width={pinW} height={h} rx={esDelgado ? 4 : 6}
-                    fill={isAct ? 'none' : pinColor} fillOpacity={isAct ? 0 : 0.88}
-                    stroke={isAct ? '#38bdf8' : '#b2922e'} strokeWidth={isAct ? 4 : 2}
-                    filter={isAct ? 'url(#glowBateria)' : 'none'} style={{ transition: 'all 0.2s' }}
+                    x={x} y={y} width={pinW} height={h} rx={esDelgado ? 3 : 5}
+                    fill={isAct ? '#ef4444' : pinColor} fillOpacity={0.92}
+                    stroke={isAct ? '#ffffff' : '#a38452'} strokeWidth={isAct ? 2.2 : 1.4}
                   />
-                  {isAct && <rect x={x} y={y} width={pinW} height={h} rx={esDelgado ? 4 : 6} fill={pinColor} fillOpacity={0.92} />}
-                  <text x={colCenterX} y="64" fill="#9ca3af" fontSize="9" fontWeight="bold" textAnchor="middle">PIN {pin.id}</text>
-                  <text x={colCenterX} y={y + 32} fill={pin.tipo === 'GND' || pin.tipo === 'NC' ? '#cbd5e1' : (isAct ? '#000' : '#fff')} fontSize="9" fontWeight="bold" textAnchor="middle" style={{ pointerEvents: 'none' }}>
+                  <text x={colCenterX} y="64" fill={isAct ? '#f3f4f6' : '#8b92a5'} fontSize="9" fontWeight="bold" textAnchor="middle">PIN {pin.id}</text>
+                  <text x={colCenterX} y={y + 32} fill="#f3f4f6" fontSize="9" fontWeight="bold" textAnchor="middle" style={{ pointerEvents: 'none', fontFamily: "Consolas, 'JetBrains Mono', monospace" }}>
                     {modoVista === 'valores' ? (textVal || nombreMostrar) : nombreMostrar}
                   </text>
                 </g>
@@ -575,25 +548,12 @@ export default function FPCBateria({
                     y={y}
                     width={pinW}
                     height={pinH}
-                    rx={esDelgado ? 3 : 5}
-                    fill={isAct ? 'none' : pinColor}
-                    fillOpacity={isAct ? 0 : 0.88}
-                    stroke={isAct ? '#38bdf8' : '#b2922e'}
-                    strokeWidth={isAct ? 3.5 : 1.8}
-                    filter={isAct ? 'url(#glowBateria)' : 'none'}
-                    style={{ transition: 'all 0.2s' }}
+                    rx={esDelgado ? 3 : 4}
+                    fill={isAct ? '#ef4444' : pinColor}
+                    fillOpacity={0.92}
+                    stroke={isAct ? '#ffffff' : '#a38452'}
+                    strokeWidth={isAct ? 2.2 : 1.3}
                   />
-                  {isAct && (
-                    <rect
-                      x={x}
-                      y={y}
-                      width={pinW}
-                      height={pinH}
-                      rx={esDelgado ? 3 : 5}
-                      fill={pinColor}
-                      fillOpacity={0.92}
-                    />
-                  )}
 
                   {/* Ranura central de contacto microscópico (para simular el contacto blade dorado) */}
                   {esDelgado && (
@@ -1150,123 +1110,105 @@ export default function FPCBateria({
       }}>
         {/* Selector de Geometría / Layout */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-          <span style={{ color: '#9ca3af', fontSize: '0.74rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Layers size={13} color="#f59e0b" /> Estilo:
+          <span style={{ color: '#8b92a5', fontSize: '0.72rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <Layers size={13} color="#8b92a5" /> Estilo:
           </span>
-          <div style={{ display: 'flex', gap: '4px', backgroundColor: '#111317', padding: '3px', borderRadius: '6px' }}>
-            <button
-              onClick={() => manejarCambiarEstilo('hibrido')}
-              style={{
-                padding: '4px 8px',
-                borderRadius: '4px',
-                border: 'none',
-                background: estiloActivo === 'hibrido' ? '#f59e0b' : 'transparent',
-                color: estiloActivo === 'hibrido' ? 'black' : 'gray',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                fontSize: '0.72rem'
-              }}
-              title="Brackets laterales de potencia + pines centrales delgados"
-            >
-               Híbrido Lugs
-            </button>
-            <button
-              onClick={() => manejarCambiarEstilo('doble_fila')}
-              style={{
-                padding: '4px 8px',
-                borderRadius: '4px',
-                border: 'none',
-                background: estiloActivo === 'doble_fila' ? '#f59e0b' : 'transparent',
-                color: estiloActivo === 'doble_fila' ? 'black' : 'gray',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                fontSize: '0.72rem'
-              }}
-              title="Doble fila Mezzanine estándar"
-            >
-               Doble Fila B2B
-            </button>
-            <button
-              onClick={() => manejarCambiarEstilo('fila_simple')}
-              style={{
-                padding: '4px 8px',
-                borderRadius: '4px',
-                border: 'none',
-                background: estiloActivo === 'fila_simple' ? '#f59e0b' : 'transparent',
-                color: estiloActivo === 'fila_simple' ? 'black' : 'gray',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                fontSize: '0.72rem'
-              }}
-              title="Láminas / Espadines lineales directos"
-            >
-               Fila Simple
-            </button>
+          <div style={{ display: 'inline-flex', gap: '2px', backgroundColor: '#090a0c', border: '1px solid #1f242d', padding: '2px', borderRadius: '6px' }}>
+            {[
+              { id: 'hibrido', label: 'Híbrido Lugs', title: 'Brackets laterales de potencia + pines centrales delgados' },
+              { id: 'doble_fila', label: 'Doble Fila B2B', title: 'Doble fila Mezzanine estándar' },
+              { id: 'fila_simple', label: 'Fila Simple', title: 'Láminas / Espadines lineales directos' }
+            ].map((item) => {
+              const act = estiloActivo === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => manejarCambiarEstilo(item.id)}
+                  style={{
+                    padding: '4px 8px',
+                    borderRadius: '4px',
+                    border: act ? '1px solid #3b82f6' : '1px solid transparent',
+                    backgroundColor: act ? '#162032' : 'transparent',
+                    color: act ? '#93c5fd' : '#8b92a5',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    fontSize: '0.71rem'
+                  }}
+                  title={item.title}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* HERRAMIENTAS DE INVERSIÓN (EXTREMOS Y MODO ESPEJO) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-          <span style={{ color: '#9ca3af', fontSize: '0.74rem', fontWeight: 'bold' }}>Orientación:</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+          <span style={{ color: '#8b92a5', fontSize: '0.72rem', fontWeight: 600 }}>Orientación:</span>
 
           {estiloActivo === 'hibrido' && (
             <button
+              type="button"
               onClick={manejarInvertirLugs}
               style={{
                 padding: '4px 8px',
-                borderRadius: '6px',
+                borderRadius: '5px',
                 border: '1px solid #1f242d',
-                background: '#161920',
-                color: '#e5e7eb',
-                fontWeight: 'bold',
+                backgroundColor: '#161920',
+                color: '#cbd5e1',
+                fontWeight: 600,
                 cursor: 'pointer',
-                fontSize: '0.72rem',
+                fontSize: '0.7rem',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '5px'
+                gap: '4px'
               }}
               title="Intercambia los datos de los 2 lugs laterales (Pin 1 ↔ Pin 2)"
             >
-              <ArrowLeftRight size={12} color="#38bdf8" />
-              Invertir Lugs (1 ↔ 2)
+              <ArrowLeftRight size={12} color="#8b92a5" />
+              Invertir Lugs
             </button>
           )}
 
           <button
+            type="button"
             onClick={() => setEspejoH(!espejoH)}
             style={{
               padding: '4px 8px',
-              borderRadius: '6px',
-              border: espejoH ? '1px solid #38bdf8' : '1px solid #1f242d',
-              background: espejoH ? 'rgba(56, 189, 248, 0.2)' : '#161920',
-              color: espejoH ? '#38bdf8' : '#9ca3af',
-              fontWeight: 'bold',
+              borderRadius: '5px',
+              border: espejoH ? '1px solid #3b82f6' : '1px solid #1f242d',
+              backgroundColor: espejoH ? '#162032' : '#161920',
+              color: espejoH ? '#93c5fd' : '#9ca3af',
+              fontWeight: 600,
               cursor: 'pointer',
-              fontSize: '0.72rem',
+              fontSize: '0.7rem',
               display: 'flex',
               alignItems: 'center',
-              gap: '5px'
+              gap: '4px'
             }}
             title="Invierte todo el conector horizontalmente (vista desde Flex de Batería frente a Placa)"
           >
             <ArrowLeftRight size={12} />
-            Modo Espejo (Flex ↔ Placa)
+            Espejo (Flex ↔ Placa)
           </button>
 
           <button
+            type="button"
             onClick={() => setEspejoV(!espejoV)}
             style={{
               padding: '4px 8px',
-              borderRadius: '6px',
-              border: espejoV ? '1px solid #c084fc' : '1px solid #1f242d',
-              background: espejoV ? 'rgba(168, 85, 247, 0.2)' : '#161920',
-              color: espejoV ? '#c084fc' : '#9ca3af',
-              fontWeight: 'bold',
+              borderRadius: '5px',
+              border: espejoV ? '1px solid #3b82f6' : '1px solid #1f242d',
+              backgroundColor: espejoV ? '#162032' : '#161920',
+              color: espejoV ? '#93c5fd' : '#9ca3af',
+              fontWeight: 600,
               cursor: 'pointer',
-              fontSize: '0.72rem',
+              fontSize: '0.7rem',
               display: 'flex',
               alignItems: 'center',
-              gap: '5px'
+              gap: '4px'
             }}
             title="Invierte la fila superior con la inferior"
           >
@@ -1277,84 +1219,65 @@ export default function FPCBateria({
 
         {/* SELECTOR DE VISTA EN PINES */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-          <span style={{ color: '#9ca3af', fontSize: '0.74rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Eye size={13} color="#10b981" /> Ver:
+          <span style={{ color: '#8b92a5', fontSize: '0.72rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <Eye size={13} color="#8b92a5" /> Ver:
           </span>
-          <div style={{ display: 'flex', gap: '2px', backgroundColor: '#111317', padding: '2px', borderRadius: '6px' }}>
-            <button
-              onClick={() => setModoVista('nombres')}
-              style={{
-                padding: '3px 7px',
-                borderRadius: '4px',
-                border: 'none',
-                background: modoVista === 'nombres' ? '#10b981' : 'transparent',
-                color: modoVista === 'nombres' ? 'black' : 'gray',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                fontSize: '0.7rem'
-              }}
-              title="Ver nombres de las líneas dentro de los pines"
-            >
-              Nombres
-            </button>
-            <button
-              onClick={() => setModoVista('valores')}
-              style={{
-                padding: '3px 7px',
-                borderRadius: '4px',
-                border: 'none',
-                background: modoVista === 'valores' ? '#10b981' : 'transparent',
-                color: modoVista === 'valores' ? 'black' : 'gray',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                fontSize: '0.7rem'
-              }}
-              title="Ver valores medidos/referencia dentro de los pines"
-            >
-              Valores
-            </button>
-            <button
-              onClick={() => setModoVista('ambos')}
-              style={{
-                padding: '3px 7px',
-                borderRadius: '4px',
-                border: 'none',
-                background: modoVista === 'ambos' ? '#10b981' : 'transparent',
-                color: modoVista === 'ambos' ? 'black' : 'gray',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                fontSize: '0.7rem'
-              }}
-              title="Ver nombres y valores simultáneamente"
-            >
-              Ambos
-            </button>
+          <div style={{ display: 'inline-flex', gap: '2px', backgroundColor: '#090a0c', border: '1px solid #1f242d', padding: '2px', borderRadius: '6px' }}>
+            {[
+              { id: 'nombres', label: 'Nombres', title: 'Ver nombres de las líneas dentro de los pines' },
+              { id: 'valores', label: 'Valores', title: 'Ver valores medidos/referencia dentro de los pines' },
+              { id: 'ambos', label: 'Ambos', title: 'Ver nombres y valores simultáneamente' }
+            ].map((v) => {
+              const act = modoVista === v.id;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setModoVista(v.id)}
+                  style={{
+                    padding: '3px 8px',
+                    borderRadius: '4px',
+                    border: act ? '1px solid #3b82f6' : '1px solid transparent',
+                    backgroundColor: act ? '#162032' : 'transparent',
+                    color: act ? '#93c5fd' : '#8b92a5',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    fontSize: '0.69rem'
+                  }}
+                  title={v.title}
+                >
+                  {v.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* SELECTOR DE CANTIDAD DE PINES (MODO CREAR) */}
         {modo === 'crear' && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <span style={{ color: '#9ca3af', fontSize: '0.74rem', fontWeight: 'bold' }}>Pines:</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#111317', padding: '3px 6px', borderRadius: '6px' }}>
+            <span style={{ color: '#8b92a5', fontSize: '0.72rem', fontWeight: 600 }}>Pines:</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#090a0c', border: '1px solid #1f242d', padding: '2px 5px', borderRadius: '5px' }}>
               <button
+                type="button"
                 onClick={() => manejarCambioPines(pines.length - (estiloActivo === 'doble_fila' ? 2 : 1))}
                 disabled={pines.length <= 2}
-                style={{ background: '#161920', color: 'white', border: 'none', borderRadius: '4px', width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: pines.length <= 2 ? 'not-allowed' : 'pointer' }}
+                style={{ backgroundColor: '#161920', color: '#e5e7eb', border: 'none', borderRadius: '4px', width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: pines.length <= 2 ? 'not-allowed' : 'pointer' }}
                 title="Quitar pin"
               >
-                <Minus size={12} />
+                <Minus size={11} />
               </button>
-              <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '0.85rem', minWidth: '24px', textAlign: 'center' }}>
+              <span style={{ color: '#f3f4f6', fontFamily: "Consolas, 'JetBrains Mono', monospace", fontWeight: 700, fontSize: '0.78rem', minWidth: '22px', textAlign: 'center' }}>
                 {pines.length}
               </span>
               <button
+                type="button"
                 onClick={() => manejarCambioPines(pines.length + (estiloActivo === 'doble_fila' ? 2 : 1))}
                 disabled={pines.length >= 24}
-                style={{ background: '#161920', color: 'white', border: 'none', borderRadius: '4px', width: '22px', height: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: pines.length >= 24 ? 'not-allowed' : 'pointer' }}
+                style={{ backgroundColor: '#161920', color: '#e5e7eb', border: 'none', borderRadius: '4px', width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: pines.length >= 24 ? 'not-allowed' : 'pointer' }}
                 title="Añadir pin"
               >
-                <Plus size={12} />
+                <Plus size={11} />
               </button>
             </div>
 
@@ -1363,15 +1286,17 @@ export default function FPCBateria({
               {[4, 6, 8, 10, 12].map(n => (
                 <button
                   key={n}
+                  type="button"
                   onClick={() => manejarCambioPines(n)}
                   style={{
                     padding: '2px 6px',
-                    fontSize: '0.68rem',
+                    fontSize: '0.67rem',
+                    fontFamily: "Consolas, 'JetBrains Mono', monospace",
                     borderRadius: '4px',
-                    border: '1px solid #1f242d',
-                    background: pines.length === n ? '#f59e0b' : '#111317',
-                    color: pines.length === n ? 'black' : '#9ca3af',
-                    fontWeight: pines.length === n ? 'bold' : 'normal',
+                    border: pines.length === n ? '1px solid #3b82f6' : '1px solid #1f242d',
+                    backgroundColor: pines.length === n ? '#162032' : '#161920',
+                    color: pines.length === n ? '#93c5fd' : '#8b92a5',
+                    fontWeight: 600,
                     cursor: 'pointer'
                   }}
                 >
@@ -1384,17 +1309,18 @@ export default function FPCBateria({
       </div>
 
       {/* DIBUJO DEL CONECTOR */}
-      <div style={{ backgroundColor: '#000', padding: '15px', borderRadius: '10px', marginBottom: '15px', border: '1px solid #222' }}>
+      <div style={{ backgroundColor: '#090a0c', padding: '10px', borderRadius: '8px', marginBottom: '12px', border: '1px solid #1f242d' }}>
         {drawConnector()}
       </div>
 
       {/* FICHA TÉCNICA DEL PIN ACTIVO */}
       <div
         style={{
-          padding: '12px 16px',
-          backgroundColor: '#1a1a1a',
-          borderRadius: '10px',
-          borderLeft: `5px solid ${obtenerColorPin(activePinInfo)}`
+          padding: '10px 14px',
+          backgroundColor: '#161920',
+          borderRadius: '8px',
+          border: '1px solid #1f242d',
+          borderLeft: `3px solid ${obtenerColorPin(activePinInfo)}`
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
