@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   Crosshair, Play, Square, ChevronDown, ChevronRight,
-  Cpu, Activity, AlertTriangle, CheckCircle2, X
+  Cpu, Activity, AlertTriangle, CheckCircle2, X, FileText
 } from 'lucide-react';
 import {
   normalizarNetName,
@@ -65,6 +65,7 @@ function evaluarEstadoPad(pad, escala) {
 
 export default function InspectorConsultaPro({
   componentes = [],
+  otraPlaca = null, // { nombre, componentes } placa unida a esta, si también está a la vista
   compActivo = null,
   padActivo = null,
   activeNetName = null,
@@ -78,9 +79,35 @@ export default function InspectorConsultaPro({
   onDetenerAnimacion = null,
   onSeleccionarPad = null,
   onVerTodaLaLinea = null,
+  onVerEnEsquema = null,
   onLimpiarSeleccion = null
 }) {
   const [tab, setTab] = useState('seleccion'); // 'seleccion' | 'diagnostico'
+
+  const botonEsquema = compActivo && onVerEnEsquema && (
+    <button
+      type="button"
+      onClick={onVerEnEsquema}
+      title={`Abrir el esquema donde aparece ${compActivo.nombre}`}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        gap: '6px',
+        height: '26px',
+        padding: '0 10px',
+        borderRadius: '6px',
+        border: '1px solid #1f242d',
+        backgroundColor: '#161920',
+        color: '#cbd5e1',
+        fontSize: '12px',
+        fontWeight: 600,
+        cursor: 'pointer'
+      }}
+    >
+      <FileText size={13} /> Ver en el esquema
+    </button>
+  );
   const [acordeonIcsAbierto, setAcordeonIcsAbierto] = useState(false);
   const [acordeonTodosAbierto, setAcordeonTodosAbierto] = useState(false);
 
@@ -96,16 +123,18 @@ export default function InspectorConsultaPro({
   const padsDeLaLinea = useMemo(() => {
     if (!esRedValida) return [];
     const lista = [];
-    componentes.forEach((c) => {
+    const reunir = (piezas, placa) => piezas.forEach((c) => {
       if (!c || !Array.isArray(c.pads)) return;
       c.pads.forEach((p) => {
         if (normalizarNetName(p.netName) === netNorm) {
-          lista.push({ comp: c, pad: p });
+          lista.push({ comp: c, pad: p, placa });
         }
       });
     });
+    reunir(componentes, '');
+    if (otraPlaca) reunir(otraPlaca.componentes, otraPlaca.nombre);
     return lista;
-  }, [componentes, esRedValida, netNorm]);
+  }, [componentes, otraPlaca, esRedValida, netNorm]);
 
   // Ranking "DÓNDE MEDIR" (prioriza TestPoints y pasivos accesibles)
   const puntosDondeMedir = useMemo(() => {
@@ -126,7 +155,7 @@ export default function InspectorConsultaPro({
     const resultado = [];
     const vistos = new Set();
 
-    padsDeLaLinea.forEach(({ comp, pad }) => {
+    padsDeLaLinea.forEach(({ comp, pad, placa }) => {
       if (comp.tipo === 'IC' || comp.tipo === 'Pin_FPC' || comp.tipo === 'Conector' || comp.tipo === 'Transistor') {
         const key = `${comp.id}_${pad.id}`;
         if (!vistos.has(key)) {
@@ -134,7 +163,7 @@ export default function InspectorConsultaPro({
           resultado.push({
             key,
             titulo: `${comp.nombre}.${pad.id}`,
-            subtitulo: `${comp.tipo} · Cara ${comp.cara || 'A'}`,
+            subtitulo: `${comp.tipo} · ${placa || `Cara ${comp.cara || 'A'}`}`,
             comp,
             pad
           });
@@ -424,6 +453,8 @@ export default function InspectorConsultaPro({
               </p>
             </div>
 
+            {botonEsquema}
+
             {resumenLineasSector.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <div style={{ fontSize: '0.67rem', fontWeight: 700, letterSpacing: '0.08em', color: '#6b7280', textTransform: 'uppercase' }}>
@@ -499,6 +530,8 @@ export default function InspectorConsultaPro({
                 Cara {compActivo.cara || 'A'} · Pin {padActivo.id}
               </div>
             </div>
+
+            {botonEsquema}
 
             {/* Tarjeta VALOR DEL PAD (4 escalas) */}
             <div
@@ -663,7 +696,7 @@ export default function InspectorConsultaPro({
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                    {puntosDondeMedir.map(({ comp, pad, desc }) => {
+                    {puntosDondeMedir.map(({ comp, pad, desc, placa }) => {
                       const val = extraerValorPad(pad, activeScale, 'sano');
                       const esActual = compActivo.id === comp.id && padActivo.id === pad.id;
                       return (
@@ -690,7 +723,7 @@ export default function InspectorConsultaPro({
                               {comp.nombre}.{pad.id}
                             </span>
                             <span style={{ fontSize: '0.67rem', color: '#8b92a5' }}>
-                              {desc}{(comp.cara && comp.cara !== (compActivo.cara || 'A')) ? ` · Cara ${comp.cara}` : ''}
+                              {desc}{placa ? ` · ${placa}` : (comp.cara && comp.cara !== (compActivo.cara || 'A')) ? ` · Cara ${comp.cara}` : ''}
                             </span>
                           </div>
                           <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.7rem', color: val !== '---' ? '#34d399' : '#6b7280', flexShrink: 0 }}>
@@ -789,7 +822,7 @@ export default function InspectorConsultaPro({
                 </button>
                 {acordeonTodosAbierto && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px', maxHeight: '220px', overflowY: 'auto' }}>
-                    {padsDeLaLinea.map(({ comp, pad }) => {
+                    {padsDeLaLinea.map(({ comp, pad, placa }) => {
                       const esActual = compActivo.id === comp.id && padActivo.id === pad.id;
                       return (
                         <button
@@ -811,7 +844,7 @@ export default function InspectorConsultaPro({
                           }}
                         >
                           <span>{comp.nombre}.{pad.id}</span>
-                          <span style={{ color: '#6b7280', fontSize: '0.66rem' }}>Cara {comp.cara || 'A'}</span>
+                          <span style={{ color: '#6b7280', fontSize: '0.66rem' }}>{placa || `Cara ${comp.cara || 'A'}`}</span>
                         </button>
                       );
                     })}

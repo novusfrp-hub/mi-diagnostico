@@ -161,6 +161,25 @@ function padsDe(nombre, tipo, w, h) {
     : [pad('1', SIN_RED, 0, 0, w, largo, 'rect'), pad('2', SIN_RED, 0, h - largo, w, largo, 'rect')];
 }
 
+/** Separador entre dos placas (INP...): anillo dibujado como una sola línea cerrada que contiene su nombre. */
+function buscarFranja(cadenas, nombres, ancho) {
+  const nombre = nombres.find((t) => /^INP\d/.test(t.texto));
+  if (!nombre) return null;
+  const x = nombre.x + nombre.w / 2;
+  const y = nombre.y + nombre.h / 2;
+  const area = (pts) => Math.abs(pts.reduce((s, p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    return s + p[0] * q[1] - q[0] * p[1];
+  }, 0)) / 2;
+  const anillo = cadenas
+    .filter((c) => cerrada(c.pts))
+    .map((c) => ({ pts: c.pts, b: caja(c.pts) }))
+    .filter(({ pts, b }) => b.w > ancho * 0.25 && x > b.x1 && x < b.x2 && y > b.y1 && y < b.y2
+      && area(pts) < b.w * b.h * 0.5) // si no es hueco, taparía las piezas de dentro
+    .sort((p, q) => p.b.w * p.b.h - q.b.w * q.b.h)[0];
+  return anillo ? { nombre: nombre.texto, pts: anillo.pts } : null;
+}
+
 export function interpretarPlano({ trazos = [], rellenos = [], textos = [] }) {
   const nombres = textos.filter((t) => NOMBRE.test(t.texto) && (/\d/.test(t.texto) || /^TP/.test(t.texto)));
   const seguidas = unirSeguidos(trazos);
@@ -210,7 +229,8 @@ export function interpretarPlano({ trazos = [], rellenos = [], textos = [] }) {
     .filter((b) => b.lados > 8 && b.w < total.w * 0.02 && Math.abs(b.w - b.h) < b.w * 0.1)
     .map((b) => ({ x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2 }));
 
-  const sello = Date.now().toString(36);
+  const franja = buscarFranja(seguidas, nombres, total.w);
+  const sello = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`; // distinto en cada página
   const componentes = piezas.map(({ nombre, forma: b }, idx) => {
     const x = ex(b.x1);
     const y = ey(b.y1);
@@ -239,6 +259,7 @@ export function interpretarPlano({ trazos = [], rellenos = [], textos = [] }) {
   return {
     componentes,
     outline: simplificar(contorno, 0.12).map(([x, y]) => ({ x: ex(x), y: ey(y) })),
+    ...(franja ? { franja: { nombre: franja.nombre, puntos: simplificar(franja.pts, 0.12).map(([x, y]) => ({ x: ex(x), y: ey(y) })) } } : {}),
     width: Math.round(total.w * escala + MARGEN * 2),
     height: Math.round(total.h * escala + MARGEN * 2),
     sinForma,

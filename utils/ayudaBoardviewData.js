@@ -43,6 +43,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     pasos: [
       'En Modo Estudio, selecciona "+ Dibujar SMD" → "IC (U)" y traza el rectángulo directamente sobre el borde del integrado en la foto.',
       'Al soltar se abre el calibrador lateral: elige "BGA (Rejilla)" o "QFN (Perimetral)", define Filas × Columnas y ubica la esquina del punto guía blanco (TL, TR, BL o BR) donde nace A1 o Pin 1.',
+      'Si el chip ya existe pero no tiene pads (por ejemplo, viene de un plano PDF), selecciónalo en Modo Estudio y pulsa "Configurar Matriz BGA / QFN". En otras piezas usa "+ Pin".',
       'Mueve los sliders de Margen X, Margen Y y Tamaño Ball viendo la foto real detrás hasta que cada círculo coincida pixel por pixel con los pads de la placa.',
       'En BGA puedes hacer clic en la mini-cuadrícula para omitir balls ausentes (huecos centrales de PMIC o CPU). Pulsa "Aplicar Matriz" para confirmar (conserva nombres de red y mediciones si re-calibras después).',
       'En la barra de capas (Consulta, Estudio y Diagnóstico) alterna entre "IC: Rayos X" (encapsulado traslúcido con pads clicables), "Sólido" (IC montado) o "Solo Pads" (contorno punteado).'
@@ -179,34 +180,70 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     id: 'pdf-a-placa',
     titulo: 'Crear la placa desde un plano PDF (PDF/CAD)',
     categoria: 'documentos',
-    modos: ['Consulta'],
-    atajos: [],
+    modos: ['Estudio'],
+    atajos: ['Ctrl + S'],
     tags: ['pdf', 'plano', 'layout', 'convertir', 'importar', 'abrir pdf', 'placa', '3d', 'bitmap', 'contorno', 'ubicacion', 'componentes', 'calcar'],
     resumen: 'Lee el plano de ubicación de piezas de un PDF y coloca el contorno y las piezas con su nombre, tamaño y tipo. Se procesa en tu PC: el PDF no se sube.',
     pasos: [
-      'En Modo Consulta pulsa "PDF/CAD" y elige el PDF. Se convierte la página 1.',
-      'Si el plano está en otra página, usa las flechas de página de la franja superior.',
+      'En Modo Estudio pulsa "PDF/CAD", junto a "Capas / Fotos", y elige el PDF. El programa revisa todas las páginas y encuentra las que son planos.',
+      'En la franja superior aparecen las placas encontradas con su número de piezas: pulsa otra para verla. Si dos páginas son caras de la misma placa, se unen solas (mira "Placas de varias partes").',
       'Cada nombre va dentro de su pieza y se ajusta a su tamaño: acerca con la rueda para leer las más pequeñas.',
-      'Revisa el resultado en 2D o en 3D. En 3D el alto de cada pieza es aproximado: se calcula por su tipo y su tamaño.',
+      'Para revisarla en 3D pasa a Modo Consulta: la vista temporal sigue abierta. En 3D el alto de cada pieza es aproximado: se calcula por su tipo y su tamaño.',
       'El plano no trae redes ni pines: los chips y conectores quedan sin pads, y las piezas de dos terminales reciben un pad en cada extremo marcado SIN_NET (línea sin identificar).',
-      'Es una vista temporal. Pulsa "Volver a mi placa" para salir, o "Usar en este modelo" para reemplazar el sector actual. Hazlo en un sector sin foto: las piezas del plano no coinciden con una foto ya cargada.',
-      'El PDF debe ser vectorial, con nombres que se puedan seleccionar. Un plano escaneado no se puede convertir. Se omiten blindajes, agujeros y separadores.'
+      'Es una vista temporal. Pulsa "Volver a mi placa" para salir. Para conservarla, en Modo Estudio pulsa "Usar en este modelo" (reemplaza el sector actual) y después guarda. Hazlo antes de medir: en la vista temporal no se guardan las mediciones de Diagnóstico. Hazlo en un sector sin foto: las piezas del plano no coinciden con una foto ya cargada.',
+      'El PDF debe ser vectorial, con nombres que se puedan seleccionar. Un plano escaneado no se puede convertir. Se omiten blindajes y agujeros.'
+    ]
+  },
+  {
+    id: 'todas-las-caras',
+    titulo: 'Ver todas las caras a la vez en 2D',
+    categoria: 'vista3d',
+    modos: ['Consulta', 'Diagnóstico', 'Estudio'],
+    atajos: ['Clic en otra cara', 'Rueda', 'Arrastrar'],
+    tags: ['caras', 'cara a', 'cara b', 'cara c', 'lado a lado', 'borneo', 'bitmap', '2d', 'salto', 'linea', 'cara opuesta', 'placa superior', 'todas las caras', 'juntas'],
+    resumen: 'Muestra la Cara A y la Cara B una al lado de la otra y, si la hay, la placa superior debajo. Una línea que pasa a otra cara se ve completa.',
+    pasos: [
+      'Está activado de entrada cuando la placa tiene más de una cara. Se quita o se pone con "Caras" en la barra inferior de Consulta, o con la casilla "Todas las caras" en Diagnóstico y Estudio. La elección se recuerda en este navegador.',
+      'Pulsa una pieza o un pad de cualquier cara: esa cara pasa a ser la activa, con su título en azul, y nada se mueve en pantalla. Los botones Cara A y Cara B acercan la vista a esa cara.',
+      'Al elegir un pad con línea, sus otros puntos se marcan en rojo en todas las caras y una línea discontinua señala el punto más cercano de cada una. Indica que comparten línea, no el recorrido real de la pista.',
+      '"Anterior", "Siguiente", "Ver toda la línea", "Dónde medir" y el buscador también incluyen la placa superior.',
+      'Se edita y se mide en la cara activa. Si estás dibujando, el primer clic en otra cara solo pasa a ella; el siguiente ya dibuja.',
+      'La línea se sigue por el nombre de la red: los pads sin nombre de red, como los recién traídos de un plano PDF, no muestran saltos.'
+    ]
+  },
+  {
+    id: 'placas-varias-partes',
+    titulo: 'Placas de varias partes (Cara A, Cara B y placa superior)',
+    categoria: 'vista3d',
+    modos: ['Consulta', 'Estudio'],
+    atajos: [],
+    tags: ['unir', 'caras', 'voltear', 'placa superior', 'sandwich', 'doble placa', 'interposer', 'inp', 'inp13000', 'franja', 'separador', 'montada', 'separada', 'oculta', 'ensamble'],
+    resumen: 'Une las páginas de un plano PDF que son caras de la misma placa y monta en 3D la placa que descansa encima, con la franja que las separa.',
+    pasos: [
+      'Al abrir el PDF se comparan los contornos. Dos páginas se unen como Cara A y Cara B solo si, al voltear una, su forma coincide con la otra. Si la unión no es correcta, pulsa "Ver por páginas"; "Unir caras" la vuelve a hacer.',
+      'Si el plano trae la franja separadora (nombre que empieza por INP), se dibuja como un anillo en su cara. La página cuya forma encaja en esa franja se reconoce como placa superior.',
+      'Al pulsar "Usar en este modelo", la placa principal queda en el sector actual y la superior en el sector "Placa superior". Antes se avisa de todo lo que se reemplaza. Cada una se edita y se mide por separado.',
+      'En Modo Consulta, vista 3D de la placa principal, elige arriba a la izquierda "Montada", "Separada" u "Oculta". Oculta deja ver las piezas de debajo.',
+      'Al pulsar una pieza de la placa superior aparece su nombre y el botón "Abrir esa placa", que te lleva a su sector con la pieza elegida.',
+      'La altura de la franja es aproximada. El plano no trae las piezas de la cara inferior de la placa superior ni los contactos de la franja: si los necesitas, añádelos a mano en Modo Estudio.'
     ]
   },
   {
     id: 'visor-split-pdf',
-    titulo: 'Visor Split PDF Local y Copia Rápida (Ctrl + F)',
+    titulo: 'Ver la pieza en el esquema (Placa + esquema)',
     categoria: 'documentos',
     modos: ['Consulta'],
-    atajos: ['Ctrl + F'],
-    tags: ['pdf', 'esquema', 'esquematico', 'documento', 'split', 'dividida', 'copiar', 'copia rapida', 'buscar pdf', 'arrastrar', 'local'],
-    resumen: 'Abre archivos .pdf o imágenes de esquemáticos desde tu PC al lado de la placa (100% local, $0 en la nube) y copia la línea o componente activo en 1 clic para buscarlo con Ctrl + F.',
+    atajos: ['Ctrl + F', 'Rueda', 'Arrastrar'],
+    tags: ['pdf', 'esquema', 'esquematico', 'documento', 'split', 'dividida', 'saltar', 'ubicar', 'copiar', 'copia rapida', 'buscar pdf', 'arrastrar', 'local'],
+    resumen: 'Al pulsar una pieza de la placa, el esquema en PDF se abre en la página donde aparece y la marca con un recuadro rojo. El PDF se queda en tu PC: no se sube.',
     pasos: [
-      'En Modo Consulta, pulsa "Placa + Esquema" o "Esquema" en la barra superior.',
-      'Pulsa "Abrir PDF" o arrastra un archivo .pdf (o imagen) desde tu computadora directamente sobre el panel derecho.',
-      'Al seleccionar un pad o línea en la placa, aparecerá un botón de copia rápida con su nombre (ej. VBUS o R1401) en la cabecera del documento.',
-      'Haz clic en ese botón para copiar el nombre, luego haz clic dentro del PDF, presiona Ctrl + F y pega (Ctrl + V) para ubicar la línea al instante.',
-      'En vista dividida puedes arrastrar el borde izquierdo del panel de documento para hacerlo más ancho o angosto.'
+      'En Modo Consulta pulsa "Placa + esquema" y después "Abrir PDF", o arrastra el archivo al panel derecho. Si creaste la placa con "PDF/CAD", ese PDF ya está puesto.',
+      'Pulsa una pieza en 2D o en 3D: el esquema salta a ella. Con solo la placa a la vista, usa "Ver en el esquema" en el panel de selección.',
+      'Si la pieza aparece varias veces o está repartida en partes (U7000-1, U7000-2), pasa de una a otra con las flechas junto a su nombre.',
+      'Para buscar una línea u otro texto pulsa Ctrl + F, escríbelo y pulsa Enter. Enter otra vez pasa al siguiente resultado. El botón con el nombre de la pieza te devuelve a ella.',
+      'Acerca con la rueda y mueve la hoja arrastrando. El botón de encuadre muestra la página entera.',
+      'El esquema se recuerda para ese modelo en este navegador y en este PC. La X lo quita del programa sin borrar tu archivo. En una vista temporal solo se recuerda si pulsas "Usar en este modelo".',
+      'Un PDF escaneado se puede ver, pero no permite buscar piezas. También puedes abrir imágenes.'
     ]
   },
   {
@@ -274,16 +311,16 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     id: 'importador-cad-local',
     titulo: 'Importador CAD Local (.bvr / .brd / .cad / .asc)',
     categoria: 'documentos',
-    modos: ['Consulta', 'Diagnóstico', 'Estudio'],
+    modos: ['Estudio'],
     atajos: ['Ctrl + S'],
     tags: ['cad', 'boardview', 'bvr', 'brd', 'asc', 'importar', 'archivo', 'demo', 'placa demo', 'vista temporal', 'volver a mi placa', 'reemplazar', 'usar en este modelo'],
     resumen: 'Carga archivos Boardview CAD estándar directamente en el navegador para visualizar su contorno, pines y redes en 2D y 3D sin depender de servidores externos.',
     pasos: [
-      'En Modo Consulta, pulsa "PDF/CAD" o "Demo" en la barra superior.',
+      'En Modo Estudio, pulsa "PDF/CAD" o "Demo", junto a "Capas / Fotos".',
       'Selecciona un archivo .bvr, .brd (ASCII), .cad, .asc o .json desde tu PC, o carga la placa demo integrada para probar.',
       'El archivo se abre como vista temporal: tu placa queda intacta y nada se guarda en el modelo. Pulsa "Volver a mi placa" para recuperarla tal como estaba, con sus pistas, secuencias e historial.',
       'Mientras la vista temporal está abierta no se puede cambiar, reasignar ni eliminar sectores.',
-      'Para quedarte con esa placa, pasa a Modo Estudio y pulsa "Usar en este modelo" o Guardar (Ctrl + S). Se pide confirmación antes de reemplazar el sector.'
+      'Si editaste la vista temporal, se pide confirmación antes de descartarla. Para quedarte con esa placa, en Modo Estudio pulsa "Usar en este modelo" o Guardar (Ctrl + S). Se pide confirmación antes de reemplazar el sector.'
     ]
   },
   {

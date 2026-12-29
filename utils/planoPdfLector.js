@@ -52,6 +52,22 @@ function trazarSubcaminos(datos, m) {
   return salida;
 }
 
+/** Rectángulo que ocupa cada texto de la página, en coordenadas de la vista. */
+export function ubicarTextos(vista, contenido) {
+  return contenido.items.filter((t) => t.str?.trim()).map((t) => {
+    const m = multiplicar(vista.transform, t.transform);
+    const alto = Math.hypot(t.transform[2], t.transform[3]);
+    const lar = t.width / (Math.hypot(t.transform[0], t.transform[1]) || 1);
+    const altoLetra = alto > 0 ? 0.7 : 0;
+    const esquinas = [[0, 0], [lar, 0], [0, altoLetra], [lar, altoLetra]].map(([x, y]) => aplicar(m, x, y));
+    const xs = esquinas.map((p) => p[0]);
+    const ys = esquinas.map((p) => p[1]);
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    return { texto: t.str.trim(), x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+  });
+}
+
 /** Extrae la geometría de una página ya abierta con pdf.js. */
 export async function extraerGeometriaPagina(pagina, OPS) {
   const vista = pagina.getViewport({ scale: 1 });
@@ -84,44 +100,66 @@ export async function extraerGeometriaPagina(pagina, OPS) {
     }
   });
 
-  const textos = contenido.items.filter((t) => t.str?.trim()).map((t) => {
-    const m = multiplicar(vista.transform, t.transform);
-    const alto = Math.hypot(t.transform[2], t.transform[3]);
-    const lar = t.width / (Math.hypot(t.transform[0], t.transform[1]) || 1);
-    const altoLetra = alto > 0 ? 0.7 : 0;
-    const esquinas = [[0, 0], [lar, 0], [0, altoLetra], [lar, altoLetra]].map(([x, y]) => aplicar(m, x, y));
-    const xs = esquinas.map((p) => p[0]);
-    const ys = esquinas.map((p) => p[1]);
-    const x = Math.min(...xs);
-    const y = Math.min(...ys);
-    return { texto: t.str.trim(), x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
-  });
-
-  return { trazos, rellenos, textos };
+  return { trazos, rellenos, textos: ubicarTextos(vista, contenido) };
 }
 
-/** Abre el PDF y convierte una página en placa. Devuelve lo mismo que parseBoardviewFile, más totalPaginas. */
-export async function leerPlanoPdf(buffer, numeroPagina = 1) {
+/** Abre un PDF en el navegador. Quien lo abre debe cerrarlo con tarea.destroy(). */
+export async function abrirDocumentoPdf(buffer) {
   const pdfjs = await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
   const tarea = pdfjs.getDocument({ data: new Uint8Array(buffer), verbosity: 0 });
   try {
-    let doc;
-    try {
-      doc = await tarea.promise;
-    } catch (err) {
-      if (err?.name === 'PasswordException') throw new Error('Este PDF pide contraseña para abrirse.');
-      throw new Error('No se pudo leer el PDF. Puede estar dañado.');
+    return { pdfjs, tarea, doc: await tarea.promise };
+  } catch (err) {
+    tarea.destroy();
+    if (err?.name === 'PasswordException') throw new Error('Este PDF pide contraseña para abrirse.');
+    throw new Error('No se pudo leer el PDF. Puede estar dañado.');
+  }
+}
+
+/**
+ * En un plano casi todos los nombres caen dentro de una caja; en un esquema, casi ninguno.
+ * Si ninguna página lo cumple, se aceptan las que al menos tengan bastantes piezas colocadas.
+ */
+export function elegirPlanos(paginas) {
+  const claros = paginas.filter(({ placa }) => placa.componentes.length >= 5 && placa.componentes.length > placa.sinForma.length);
+  return claros.length > 0 ? claros : paginas.filter(({ placa }) => placa.componentes.length >= 20);
+}
+
+/**
+ * Revisa todas las páginas del PDF y devuelve las que son planos de ubicación, ya convertidas en placa:
+ * { total, planos: [{ pagina, placa }] }. Cada placa tiene la forma de parseBoardviewFile.
+ */
+export async function buscarPlanosPdf(buffer, onAvance = () => {}) {
+  const { pdfjs, tarea, doc } = await abrirDocumentoPdf(buffer);
+  try {
+    const paginas = [];
+    let conTexto = false;
+    for (let pagina = 1; pagina <= doc.numPages; pagina++) {
+      onAvance(pagina, doc.numPages);
+      try {
+        const hoja = await doc.getPage(pagina);
+        const geometria = await extraerGeometriaPagina(hoja, pdfjs.OPS);
+        hoja.cleanup();
+        if (geometria.textos.length > 0) conTexto = true;
+        paginas.push({ pagina, placa: interpretarPlano(geometria) });
+      } catch (err) {
+        console.warn(`Página ${pagina} del PDF ilegible:`, err); // una hoja dañada no impide usar las demás
+      }
     }
-    const geometria = await extraerGeometriaPagina(await doc.getPage(numeroPagina), pdfjs.OPS);
-    if (geometria.trazos.length + geometria.rellenos.length < 50 || geometria.textos.length === 0) {
-      throw new Error(`La página ${numeroPagina} es una imagen o está vacía. Hace falta un plano vectorial, con textos que se puedan seleccionar.`);
+    const planos = elegirPlanos(paginas).map(({ pagina, placa }) => ({
+      pagina,
+      placa: {
+        ...placa,
+        stats: { componentes: placa.componentes.length, pads: placa.componentes.reduce((n, c) => n + c.pads.length, 0), nets: 0 }
+      }
+    }));
+    if (planos.length === 0) {
+      throw new Error(conTexto
+        ? 'Ninguna página de este PDF es un plano de ubicación de piezas: no hay nombres dentro de cajas.'
+        : 'Este PDF está escaneado: no tiene texto. Hace falta un plano vectorial, con nombres que se puedan seleccionar.');
     }
-    const placa = interpretarPlano(geometria);
-    if (placa.componentes.length < 5) {
-      throw new Error(`La página ${numeroPagina} no parece un plano de ubicación de piezas: no se encontraron nombres dentro de cajas.`);
-    }
-    return { ...placa, totalPaginas: doc.numPages, stats: { componentes: placa.componentes.length, pads: placa.componentes.reduce((n, c) => n + c.pads.length, 0), nets: 0 } };
+    return { total: doc.numPages, planos };
   } finally {
     tarea.destroy();
   }

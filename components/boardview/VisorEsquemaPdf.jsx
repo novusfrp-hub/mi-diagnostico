@@ -1,0 +1,370 @@
+// components/boardview/VisorEsquemaPdf.jsx
+// Muestra un PDF y salta al sitio donde aparece la pieza seleccionada en la placa.
+// El arrastre y el zoom mueven el DOM directamente (sin setState) y la página solo se redibuja al soltar.
+
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Crosshair, Maximize, Search, ZoomIn, ZoomOut } from 'lucide-react';
+import { abrirDocumentoPdf, ubicarTextos } from '../../utils/planoPdfLector';
+import { crearIndice } from '../../utils/esquemaPdfIndice';
+
+const MONO = "Consolas, 'JetBrains Mono', monospace";
+const ZOOM_MAX = 16;
+const LETRA_LEGIBLE = 8; // alto en píxeles del nombre buscado al saltar a él
+
+const botonIcono = {
+  display: 'inline-flex',
+  padding: '3px',
+  border: 'none',
+  borderRadius: '4px',
+  backgroundColor: 'transparent',
+  color: '#cbd5e1',
+  cursor: 'pointer'
+};
+
+export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = null }) {
+  const [estado, setEstado] = useState({ archivo: null, documento: null });
+  const [vista, setVista] = useState({ pagina: 1, resultados: [], idx: 0, buscado: '' });
+  const [texto, setTexto] = useState('');
+  const [medida, setMedida] = useState(null); // tamaño de la página actual a escala 1
+
+  const cajaRef = useRef(null);
+  const hojaRef = useRef(null);
+  const baseRef = useRef(null);
+  const detalleRef = useRef(null);
+  const entradaRef = useRef(null);
+  const marcaRef = useRef(null);
+  const onFalloRef = useRef(onFallo);
+  useEffect(() => { onFalloRef.current = onFallo; });
+  const camaraRef = useRef({ x: 0, y: 0, z: 1 });
+  const hojaPdfRef = useRef(null);
+  const tareaDetalleRef = useRef(null);
+  const relojRef = useRef(null);
+
+  const documento = estado.archivo === archivo ? estado.documento : null;
+  const actual = vista.resultados[vista.idx] || null;
+
+  // Abrir el PDF e indexar sus textos
+  useEffect(() => {
+    let cancelado = false;
+    let tarea = null;
+    (async () => {
+      try {
+        const abierto = await abrirDocumentoPdf(await archivo.arrayBuffer());
+        tarea = abierto.tarea;
+        const paginas = [];
+        for (let pagina = 1; pagina <= abierto.doc.numPages && !cancelado; pagina++) {
+          try {
+            const hoja = await abierto.doc.getPage(pagina);
+            paginas.push({ pagina, textos: ubicarTextos(hoja.getViewport({ scale: 1 }), await hoja.getTextContent()) });
+          } catch (err) {
+            if (!cancelado) console.warn(`Página ${pagina} del PDF sin texto legible:`, err);
+          }
+        }
+        if (cancelado) { tarea.destroy(); return; }
+        setVista({ pagina: 1, resultados: [], idx: 0, buscado: '' });
+        setEstado({
+          archivo,
+          documento: { doc: abierto.doc, total: abierto.doc.numPages, indice: crearIndice(paginas), conTexto: paginas.some(p => p.textos.length > 0) }
+        });
+      } catch (err) {
+        if (!cancelado) onFalloRef.current?.(err);
+      }
+    })();
+    return () => { cancelado = true; tarea?.destroy(); };
+  }, [archivo]);
+
+  const irAObjetivo = () => {
+    const resultados = documento.indice.buscarNombre(objetivo);
+    setTexto('');
+    setVista(v => ({ pagina: resultados[0]?.pagina || v.pagina, resultados, idx: 0, buscado: objetivo }));
+  };
+
+  // Saltar cuando cambia la pieza seleccionada en la placa o cuando el PDF termina de abrirse
+  const [ultimo, setUltimo] = useState({ objetivo: null, documento: null });
+  if (documento && (ultimo.objetivo !== objetivo || ultimo.documento !== documento)) {
+    setUltimo({ objetivo, documento });
+    if (objetivo) irAObjetivo();
+  }
+
+  const buscar = () => {
+    if (!documento || !texto.trim()) return;
+    if (vista.buscado === texto.trim() && vista.resultados.length > 1) { irAResultado(vista.idx + 1); return; }
+    const resultados = documento.indice.buscarTexto(texto);
+    setVista(v => ({ pagina: resultados[0]?.pagina || v.pagina, resultados, idx: 0, buscado: texto.trim() }));
+  };
+
+  const irAResultado = (i) => setVista(v => {
+    const idx = (i + v.resultados.length) % v.resultados.length;
+    return { ...v, idx, pagina: v.resultados[idx].pagina };
+  });
+
+  const irAPagina = (pagina) => setVista({ pagina, resultados: [], idx: 0, buscado: '' });
+
+  // Dibuja nítida solo la parte visible
+  const dibujarDetalle = useCallback(async () => {
+    const hoja = hojaPdfRef.current;
+    const caja = cajaRef.current;
+    const lienzo = detalleRef.current;
+    if (!hoja || !caja || !lienzo) return;
+    tareaDetalleRef.current?.cancel();
+    const { x, y, z } = camaraRef.current;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const temporal = document.createElement('canvas');
+    temporal.width = Math.max(1, Math.round(caja.clientWidth * dpr));
+    temporal.height = Math.max(1, Math.round(caja.clientHeight * dpr));
+    const tarea = hoja.render({
+      canvas: temporal,
+      viewport: hoja.getViewport({ scale: z * dpr, offsetX: x * dpr, offsetY: y * dpr })
+    });
+    tareaDetalleRef.current = tarea;
+    try {
+      await tarea.promise;
+    } catch {
+      return; // cancelado por otro movimiento
+    }
+    if (hojaPdfRef.current !== hoja || tareaDetalleRef.current !== tarea) return;
+    lienzo.width = temporal.width;
+    lienzo.height = temporal.height;
+    // Fuera de la hoja no se pinta: ahí se ve el fondo del panel
+    const natural = hoja.getViewport({ scale: 1 });
+    const ctx = lienzo.getContext('2d');
+    ctx.beginPath();
+    ctx.rect(x * dpr, y * dpr, natural.width * z * dpr, natural.height * z * dpr);
+    ctx.clip();
+    ctx.drawImage(temporal, 0, 0);
+    lienzo.style.visibility = 'visible';
+  }, []);
+
+  const colocar = useCallback((camara) => {
+    camaraRef.current = camara;
+    const hoja = hojaRef.current;
+    if (!hoja) return;
+    hoja.style.transform = `translate(${camara.x}px, ${camara.y}px) scale(${camara.z})`;
+    // La marca va en píxeles de pantalla para que su borde mida siempre lo mismo
+    const marca = marcaRef.current;
+    if (marca) {
+      const { x, y, w, h } = marca.dataset;
+      marca.style.transform = `translate(${camara.x + x * camara.z - 5}px, ${camara.y + y * camara.z - 5}px)`;
+      marca.style.width = `${w * camara.z + 10}px`;
+      marca.style.height = `${h * camara.z + 10}px`;
+    }
+    if (detalleRef.current) detalleRef.current.style.visibility = 'hidden';
+    clearTimeout(relojRef.current);
+    relojRef.current = setTimeout(dibujarDetalle, 140);
+  }, [dibujarDetalle]);
+
+  const ajustar = useCallback(() => {
+    const caja = cajaRef.current;
+    if (!caja || !medida) return;
+    const z = Math.min(caja.clientWidth / medida.w, caja.clientHeight / medida.h) * 0.97;
+    colocar({ z, x: (caja.clientWidth - medida.w * z) / 2, y: (caja.clientHeight - medida.h * z) / 2 });
+  }, [medida, colocar]);
+
+  const acercar = useCallback((factor, px, py) => {
+    const { x, y, z } = camaraRef.current;
+    const nuevo = Math.max(0.1, Math.min(ZOOM_MAX, z * factor));
+    const k = nuevo / z;
+    colocar({ z: nuevo, x: px - (px - x) * k, y: py - (py - y) * k });
+  }, [colocar]);
+
+  const acercarCentro = (factor) => {
+    const caja = cajaRef.current;
+    if (caja) acercar(factor, caja.clientWidth / 2, caja.clientHeight / 2);
+  };
+
+  // Cargar la página. Primero se dibuja la zona visible (dibujarDetalle, al encuadrar) y después,
+  // un fondo completo que acompaña el movimiento.
+  useEffect(() => {
+    if (!documento) return undefined;
+    let cancelado = false;
+    let tarea = null;
+    let espera = null;
+    const dibujarFondo = async (hoja, natural) => {
+      try {
+        const viewport = hoja.getViewport({ scale: Math.min(2, 1600 / Math.max(natural.width, natural.height)) });
+        const temporal = document.createElement('canvas');
+        temporal.width = Math.round(viewport.width);
+        temporal.height = Math.round(viewport.height);
+        tarea = hoja.render({ canvas: temporal, viewport });
+        await tarea.promise;
+        if (cancelado || !baseRef.current) return;
+        baseRef.current.width = temporal.width;
+        baseRef.current.height = temporal.height;
+        baseRef.current.getContext('2d').drawImage(temporal, 0, 0);
+      } catch (err) {
+        if (!cancelado) console.warn('No se pudo dibujar la página del PDF:', err);
+      }
+    };
+    documento.doc.getPage(vista.pagina).then((hoja) => {
+      if (cancelado) return;
+      const natural = hoja.getViewport({ scale: 1 });
+      if (baseRef.current) baseRef.current.width = 1; // borra la página anterior
+      hojaPdfRef.current = hoja;
+      setMedida({ documento, pagina: vista.pagina, w: natural.width, h: natural.height });
+      espera = setTimeout(() => dibujarFondo(hoja, natural), 400);
+    }).catch((err) => {
+      if (!cancelado) console.warn('No se pudo abrir la página del PDF:', err);
+    });
+    return () => {
+      cancelado = true;
+      clearTimeout(espera);
+      tarea?.cancel();
+      tareaDetalleRef.current?.cancel();
+      hojaPdfRef.current = null;
+    };
+  }, [documento, vista.pagina]);
+
+  // Encuadrar: la pieza buscada si la hay; si no, la página entera
+  const paginaLista = Boolean(medida && medida.documento === documento && medida.pagina === vista.pagina);
+  useLayoutEffect(() => {
+    if (!paginaLista) return;
+    const caja = cajaRef.current;
+    if (!caja) return;
+    if (!actual) { ajustar(); return; }
+    const entera = Math.min(caja.clientWidth / medida.w, caja.clientHeight / medida.h);
+    const z = Math.max(entera, Math.min(ZOOM_MAX, LETRA_LEGIBLE / Math.max(0.5, Math.min(actual.w, actual.h))));
+    colocar({ z, x: caja.clientWidth / 2 - (actual.x + actual.w / 2) * z, y: caja.clientHeight / 2 - (actual.y + actual.h / 2) * z });
+  }, [paginaLista, medida, actual, ajustar, colocar]);
+
+  // Rueda, tamaño del panel y Ctrl+F
+  useEffect(() => {
+    const caja = cajaRef.current;
+    if (!caja) return undefined;
+    const rueda = (e) => {
+      e.preventDefault();
+      const r = caja.getBoundingClientRect();
+      acercar(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+    };
+    caja.addEventListener('wheel', rueda, { passive: false });
+    const observador = new ResizeObserver(() => colocar(camaraRef.current));
+    observador.observe(caja);
+    return () => {
+      caja.removeEventListener('wheel', rueda);
+      observador.disconnect();
+      clearTimeout(relojRef.current);
+    };
+  }, [acercar, colocar]);
+
+  useEffect(() => {
+    const tecla = (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        entradaRef.current?.focus();
+        entradaRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, []);
+
+  const iniciarArrastre = (e) => {
+    if (e.button !== 0 && e.button !== 1) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const caja = e.currentTarget;
+    const inicio = { cx: e.clientX, cy: e.clientY, ...camaraRef.current };
+    const mover = (ev) => colocar({ z: inicio.z, x: inicio.x + ev.clientX - inicio.cx, y: inicio.y + ev.clientY - inicio.cy });
+    const soltar = () => {
+      caja.removeEventListener('pointermove', mover);
+      caja.removeEventListener('pointerup', soltar);
+      caja.removeEventListener('pointercancel', soltar);
+    };
+    caja.addEventListener('pointermove', mover);
+    caja.addEventListener('pointerup', soltar);
+    caja.addEventListener('pointercancel', soltar);
+  };
+
+  const sinResultado = documento && vista.buscado && vista.resultados.length === 0;
+
+  return (
+    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minHeight: '30px', padding: '2px 8px', backgroundColor: '#0d0f13', borderBottom: '1px solid #1f242d', color: '#cbd5e1', fontSize: '11px', flexShrink: 0, flexWrap: 'wrap' }}>
+        <form
+          onSubmit={(e) => { e.preventDefault(); buscar(); }}
+          style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: '1 1 110px', minWidth: '90px', padding: '0 6px', backgroundColor: '#161920', border: '1px solid #1f242d', borderRadius: '6px' }}
+        >
+          <Search size={12} color="#8b92a5" />
+          <input
+            ref={entradaRef}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            placeholder="Buscar en el esquema"
+            aria-label="Buscar en el esquema"
+            style={{ flex: 1, minWidth: 0, height: '22px', border: 'none', outline: 'none', background: 'transparent', color: '#f3f4f6', fontFamily: MONO, fontSize: '11px' }}
+          />
+        </form>
+        {documento && objetivo && vista.buscado !== objetivo && (
+          <button
+            type="button"
+            onClick={irAObjetivo}
+            title={`Volver a ${objetivo}, la pieza seleccionada en la placa`}
+            style={{ ...botonIcono, alignItems: 'center', gap: '4px', padding: '3px 7px', border: '1px solid #1f242d', backgroundColor: '#161920', fontFamily: MONO, fontSize: '11px' }}
+          >
+            <Crosshair size={12} /> {objetivo}
+          </button>
+        )}
+        {vista.resultados.length > 0 && (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', fontFamily: MONO, color: '#93c5fd' }}>
+            {vista.resultados.length > 1 && (
+              <button type="button" style={botonIcono} title="Resultado anterior" aria-label="Resultado anterior" onClick={() => irAResultado(vista.idx - 1)}><ChevronLeft size={13} /></button>
+            )}
+            {actual.texto} {vista.idx + 1}/{vista.resultados.length}
+            {vista.resultados.length > 1 && (
+              <button type="button" style={botonIcono} title="Resultado siguiente" aria-label="Resultado siguiente" onClick={() => irAResultado(vista.idx + 1)}><ChevronRight size={13} /></button>
+            )}
+          </span>
+        )}
+        {documento && (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', fontFamily: MONO }}>
+            <button type="button" style={{ ...botonIcono, opacity: vista.pagina <= 1 ? 0.4 : 1 }} disabled={vista.pagina <= 1} title="Página anterior" aria-label="Página anterior" onClick={() => irAPagina(vista.pagina - 1)}><ChevronLeft size={13} /></button>
+            Pág. {vista.pagina}/{documento.total}
+            <button type="button" style={{ ...botonIcono, opacity: vista.pagina >= documento.total ? 0.4 : 1 }} disabled={vista.pagina >= documento.total} title="Página siguiente" aria-label="Página siguiente" onClick={() => irAPagina(vista.pagina + 1)}><ChevronRight size={13} /></button>
+          </span>
+        )}
+        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+          <button type="button" style={botonIcono} title="Alejar" aria-label="Alejar" onClick={() => acercarCentro(1 / 1.4)}><ZoomOut size={13} /></button>
+          <button type="button" style={botonIcono} title="Acercar" aria-label="Acercar" onClick={() => acercarCentro(1.4)}><ZoomIn size={13} /></button>
+          <button type="button" style={botonIcono} title="Ver la página entera" aria-label="Ver la página entera" onClick={ajustar}><Maximize size={13} /></button>
+        </span>
+      </div>
+
+      {sinResultado && (
+        <div role="status" style={{ padding: '5px 10px', backgroundColor: '#261c0c', color: '#f59e0b', fontSize: '11px', flexShrink: 0 }}>
+          {documento.conTexto
+            ? <><span style={{ fontFamily: MONO }}>{vista.buscado}</span> no aparece en este PDF.</>
+            : 'Este PDF está escaneado: se puede ver, pero no buscar piezas en él.'}
+        </div>
+      )}
+
+      <div
+        ref={cajaRef}
+        onPointerDown={iniciarArrastre}
+        style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden', cursor: 'grab', touchAction: 'none', backgroundColor: '#161920' }}
+      >
+        <div
+          ref={hojaRef}
+          style={{ position: 'absolute', left: 0, top: 0, width: medida?.w || 0, height: medida?.h || 0, transformOrigin: '0 0', backgroundColor: '#ffffff', visibility: paginaLista ? 'visible' : 'hidden' }}
+        >
+          <canvas ref={baseRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+        </div>
+        <canvas ref={detalleRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', visibility: 'hidden' }} />
+        {paginaLista && actual && (
+          <div
+            ref={marcaRef}
+            data-marca-esquema
+            data-x={actual.x}
+            data-y={actual.y}
+            data-w={actual.w}
+            data-h={actual.h}
+            style={{ position: 'absolute', left: 0, top: 0, boxSizing: 'border-box', border: '2px solid #ef4444', borderRadius: '4px', pointerEvents: 'none' }}
+          />
+        )}
+        {!documento && (
+          <div role="status" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', textAlign: 'center', color: '#8b92a5', fontSize: '12px' }}>
+            Abriendo el esquema...
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

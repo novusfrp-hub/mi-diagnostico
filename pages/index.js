@@ -1403,7 +1403,7 @@ export default function AppDiagnostico() {
     if (!modeloActivo) return;
     setGuardandoDocktest(true);
     try {
-      const modeloSanitizado = sanitizarObjetoParaFirestore(modeloActivo);
+      const modeloSanitizado = sanitizarObjetoParaFirestore(deduplicarImagenesModelo(modeloActivo));
       await setDoc(doc(db, "hardware_db", modeloActivo.id), modeloSanitizado);
       alert("¡Mediciones de carga del MC-Meter Pro guardadas en Firestore!");
       setCambiosPendientesDocktest(false);
@@ -1429,7 +1429,7 @@ export default function AppDiagnostico() {
     setModeloActivo(modeloActualizado);
 
     try {
-      const modeloSanitizado = sanitizarObjetoParaFirestore(modeloActualizado);
+      const modeloSanitizado = sanitizarObjetoParaFirestore(deduplicarImagenesModelo(modeloActualizado));
       await setDoc(doc(db, "hardware_db", modeloActivo.id), modeloSanitizado);
       await cargarLibreriaDB();
     } catch (err) {
@@ -1450,7 +1450,7 @@ export default function AppDiagnostico() {
     setModeloActivo(modeloActualizado);
 
     try {
-      const modeloSanitizado = sanitizarObjetoParaFirestore(modeloActualizado);
+      const modeloSanitizado = sanitizarObjetoParaFirestore(deduplicarImagenesModelo(modeloActualizado));
       await setDoc(doc(db, "hardware_db", modeloActivo.id), modeloSanitizado);
       await cargarLibreriaDB();
     } catch (err) {
@@ -2348,7 +2348,7 @@ export default function AppDiagnostico() {
     if (!modeloActivo) return;
     setGuardandoDocktest(true);
     try {
-      const modeloSanitizado = sanitizarObjetoParaFirestore(modeloActivo);
+      const modeloSanitizado = sanitizarObjetoParaFirestore(deduplicarImagenesModelo(modeloActivo));
       await setDoc(doc(db, "hardware_db", modeloActivo.id), modeloSanitizado);
       const modeloRehidratado = { ...rehidratarImagenesModelo(modeloSanitizado), id: modeloActivo.id };
       setModelosLibreria(prev => prev.map(m => (m.id === modeloActivo.id ? modeloRehidratado : m)));

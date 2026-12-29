@@ -12,7 +12,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Image as ImageIcon, Layers, X } from 'lucide-react';
 import { normalizarNetName, esRedPropagable } from '../../utils/boardviewNetUtils';
+import { cajaDe, puntoDentro } from '../../utils/ensamblePlacas';
 
+const CAMPO_VISION = 40;
+// Distancia a la que la placa entera cabe en la ventana, sea cual sea su forma
+const distanciaPara = (w, h, aspecto) => (Math.max(h, w / aspecto) / 2 / Math.tan((CAMPO_VISION * Math.PI) / 360)) * 1.12;
 const COLOR_SELECCION_3D = 0xef4444;
 const COLOR_GND_3D = 0x4b5563;
 const COLOR_PAD_GOLD = 0xd4af37;
@@ -269,8 +273,16 @@ export default function Visor3DProceduralPCB({
   rutasRedes = {},
   onSeleccionarPad = null,
   onCambiarCara = null,
-  onLimpiarSeleccion = null
+  onLimpiarSeleccion = null,
+  ensamble = null,
+  placaSuperior = null, // { nombre, componentes, contorno, ensamble } placa que va montada sobre esta
+  onAbrirSuperior = null
 }) {
+  const [modoSuperior, setModoSuperior] = useState('montada'); // 'montada' | 'separada' | 'oculta'
+  const [piezaSuperior, setPiezaSuperior] = useState(null);
+  const montaje = placaSuperior?.ensamble?.montadaEn || null;
+  const verSuperior = Boolean(montaje) && modoSuperior !== 'oculta';
+  const camaraRef = useRef(null); // conserva el punto de vista cuando se rehace la escena
   const mountRef = useRef(null);
   const labelRefsMap = useRef(new Map());
   const sceneCtxRef = useRef(null);
@@ -340,37 +352,33 @@ export default function Visor3DProceduralPCB({
         prioridad: 0
       }];
     }
-    if (mostrarNombres3D) {
-      return componentes
-        .filter(c => c.tipo !== 'Pin_FPC')
-        .slice(0, 40)
-        .map(c => ({
-          key: c.id,
-          comp: c,
-          cara: c.cara || 'A',
-          x: c.x + c.w / 2,
-          y: c.y + c.h / 2,
-          tipo: c.tipo,
-          texto: c.nombre,
-          esGrupoRed: false,
-          prioridad: (c.tipo === 'IC' || c.tipo === 'Conector') ? 1 : 2
-        }));
-    }
-    return componentes
-      .filter(c => c.tipo === 'IC' || c.tipo === 'Conector')
-      .slice(0, 10)
+    // Nombres generales: los de cada cara por separado; al dibujar solo se ven los del lado que se mira
+    const generales = (lista, cara, superior = false) => lista
+      .filter(c => (c.cara || 'A') === cara && (mostrarNombres3D ? c.tipo !== 'Pin_FPC' : (c.tipo === 'IC' || c.tipo === 'Conector')))
+      .slice(0, mostrarNombres3D ? 40 : 10)
       .map(c => ({
-        key: c.id,
+        key: `${superior ? 'sup_' : ''}${c.id}`,
         comp: c,
-        cara: c.cara || 'A',
+        cara,
+        superior,
+        general: true,
         x: c.x + c.w / 2,
         y: c.y + c.h / 2,
         tipo: c.tipo,
         texto: c.nombre,
         esGrupoRed: false,
-        prioridad: 1
+        prioridad: (c.tipo === 'IC' || c.tipo === 'Conector') ? 1 : 2
       }));
-  }, [componentes, esNetActivaValida, netNormActiva, activeNetName, selectedCompId, mostrarNombres3D]);
+    // Lo que queda debajo de la placa superior no se nombra mientras esté tapado
+    const tapada = (c) => verSuperior && (c.cara || 'A') === montaje.cara && placaSuperior.contorno?.length > 3
+      && puntoDentro((c.x + c.w / 2 - montaje.dx) / montaje.k, (c.y + c.h / 2 - montaje.dy) / montaje.k, placaSuperior.contorno);
+    const libres = componentes.filter(c => !tapada(c));
+    return [
+      ...(verSuperior ? [...generales(placaSuperior.componentes, 'A', true), ...generales(placaSuperior.componentes, 'B', true)] : []),
+      ...generales(libres, 'A'),
+      ...generales(libres, 'B')
+    ];
+  }, [componentes, esNetActivaValida, netNormActiva, selectedCompId, mostrarNombres3D, verSuperior, montaje, placaSuperior]);
 
   const etiquetasRef = useRef(etiquetasVisibles);
   useEffect(() => {
@@ -388,6 +396,58 @@ export default function Visor3DProceduralPCB({
   const to3dX = useCallback((x2d) => (x2d - boardW / 2) * normScale, [boardW, normScale]);
   const to3dZ = useCallback((y2d) => (y2d - boardH / 2) * normScale, [boardH, normScale]);
 
+  // Cada cara de cada placa tiene su altura, su sentido y su paso de plano a 3D.
+  //   dir: hacia dónde crecen las piezas · grosor/2: distancia del centro a la superficie (negativa en una cara interior)
+  const ejeB = ensamble?.ejeB || 0;
+  // La franja mantiene separadas las placas: debe librar la pieza más alta que queda debajo
+  const altoFranja = useMemo(() => {
+    const cara = ensamble?.franja?.cara || montaje?.cara;
+    if (!cara) return 0;
+    const caja = cajaDe(ensamble?.franja?.puntos || contornoPlaca);
+    return componentes.reduce((alto, c) => (
+      (c.cara || 'A') === cara && c.x > caja.x && c.y > caja.y && c.x + c.w < caja.x + caja.w && c.y + c.h < caja.y + caja.h
+        ? Math.max(alto, alturaPieza(c.tipo, c.w * normScale, c.h * normScale) + 0.5)
+        : alto
+    ), 1.2);
+  }, [componentes, contornoPlaca, ensamble, montaje, normScale]);
+
+  const capas = useMemo(() => {
+    const deCara = (cara) => {
+      const espejo = cara === 'B' && ejeB > 0;
+      return { dir: cara === 'B' ? -1 : 1, grosor: boardThick, escala: normScale, espejo, x: (v) => to3dX(espejo ? ejeB - v : v), z: to3dZ };
+    };
+    const salida = { principal: { A: deCara('A'), B: deCara('B') }, superior: null };
+    if (!montaje) return salida;
+    const base = salida.principal[montaje.cara === 'B' ? 'B' : 'A'];
+    const hueco = boardThick / 2 + altoFranja + (modoSuperior === 'separada' ? 16 : 0);
+    const ejeSup = placaSuperior.ensamble.ejeB || 0;
+    const deSuperior = (cara) => {
+      const espejo = cara === 'B' && ejeSup > 0;
+      return {
+        dir: cara === 'B' ? -base.dir : base.dir,
+        grosor: cara === 'B' ? -2 * hueco : 2 * (hueco + boardThick),
+        escala: normScale * montaje.k,
+        espejo: base.espejo !== espejo,
+        x: (v) => base.x((espejo ? ejeSup - v : v) * montaje.k + montaje.dx),
+        z: (v) => base.z(v * montaje.k + montaje.dy)
+      };
+    };
+    salida.superior = { A: deSuperior('A'), B: deSuperior('B'), centro: base.dir * (hueco + boardThick / 2) };
+    return salida;
+  }, [ejeB, montaje, placaSuperior, normScale, to3dX, to3dZ, altoFranja, modoSuperior]);
+  const capasRef = useRef(capas);
+  useEffect(() => { capasRef.current = capas; }, [capas]);
+
+  const caraPlacaRef = useRef(caraPlaca);
+  const onSeleccionarPadRef = useRef(onSeleccionarPad);
+  useEffect(() => {
+    caraPlacaRef.current = caraPlaca;
+    onSeleccionarPadRef.current = onSeleccionarPad;
+  });
+
+  // Con caras espejadas, la Cara B se mira desde el lado opuesto para verla igual que en 2D
+  const ladoB = ejeB ? -1 : 1;
+
   // Función de cámara suave (lerp ~350ms, se detiene sola -> 0% CPU en reposo)
   const animarCamaraA = useCallback((preset) => {
     const ctx = sceneCtxRef.current;
@@ -395,7 +455,7 @@ export default function Visor3DProceduralPCB({
     const { camera, controls, requestRender } = ctx;
     setVistaActual(preset);
 
-    const distBase = Math.max(w3d, h3d) * 0.95;
+    const distBase = distanciaPara(w3d, h3d, camera.aspect);
     let targetPos = new THREE.Vector3(0, distBase, 0.01);
     let targetLook = new THREE.Vector3(0, 0, 0);
 
@@ -403,20 +463,21 @@ export default function Visor3DProceduralPCB({
       targetPos.set(0, distBase, 0.01);
       if (onCambiarCara && caraPlaca !== 'A') onCambiarCara('A');
     } else if (preset === 'caraB') {
-      targetPos.set(0, -distBase, 0.01);
+      targetPos.set(0, -distBase, 0.01 * ladoB);
       if (onCambiarCara && caraPlaca !== 'B') onCambiarCara('B');
     } else if (preset === 'darLaVuelta') {
       const estaArriba = camera.position.y >= 0;
       const next = estaArriba ? 'caraB' : 'caraA';
       setVistaActual(next);
-      targetPos.set(0, estaArriba ? -distBase : distBase, 0.01);
+      targetPos.set(0, estaArriba ? -distBase : distBase, estaArriba ? 0.01 * ladoB : 0.01);
       if (onCambiarCara) onCambiarCara(estaArriba ? 'B' : 'A');
     } else if (preset === 'isometrica') {
       const signoY = caraPlaca === 'B' ? -1 : 1;
-      targetPos.set(distBase * 0.42, signoY * distBase * 0.72, distBase * 0.58);
+      const lado = signoY < 0 ? ladoB : 1;
+      targetPos.set(distBase * 0.42 * lado, signoY * distBase * 0.72, distBase * 0.58 * lado);
     } else if (preset === 'verTodo') {
       const signoY = camera.position.y < 0 ? -1 : 1;
-      targetPos.set(0, signoY * distBase * 1.05, distBase * 0.35);
+      targetPos.set(0, signoY * distBase * 1.05, distBase * 0.35 * (signoY < 0 ? ladoB : 1));
     }
 
     if (ctx.animFrameId) cancelAnimationFrame(ctx.animFrameId);
@@ -438,8 +499,9 @@ export default function Visor3DProceduralPCB({
         ctx.animFrameId = null;
       }
     };
+    ctx.destino = { posicion: targetPos, objetivo: targetLook };
     ctx.animFrameId = requestAnimationFrame(step);
-  }, [w3d, h3d, caraPlaca, onCambiarCara]);
+  }, [w3d, h3d, caraPlaca, onCambiarCara, ladoB]);
 
   // Inicialización de escena WebGL
   useEffect(() => {
@@ -452,9 +514,11 @@ export default function Visor3DProceduralPCB({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x090a0c);
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.5, 1200);
-    const distInit = Math.max(w3d, h3d) * 0.95;
-    camera.position.set(distInit * 0.38, (caraPlaca === 'B' ? -1 : 1) * distInit * 0.75, distInit * 0.55);
+    const camera = new THREE.PerspectiveCamera(CAMPO_VISION, width / height, 0.5, 1200);
+    const distInit = distanciaPara(w3d, h3d, camera.aspect);
+    const enB = caraPlacaRef.current === 'B';
+    const ladoInicial = enB ? ladoB : 1;
+    camera.position.set(distInit * 0.38 * ladoInicial, (enB ? -1 : 1) * distInit * 0.75, distInit * 0.55 * ladoInicial);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -467,13 +531,19 @@ export default function Visor3DProceduralPCB({
     controls.screenSpacePanning = true;
     controls.minDistance = 12;
     controls.maxDistance = 380;
+    const claveCamara = `${w3d.toFixed(2)}x${h3d.toFixed(2)}`;
+    if (camaraRef.current?.clave === claveCamara) {
+      camera.position.copy(camaraRef.current.posicion);
+      controls.target.copy(camaraRef.current.objetivo);
+      controls.update();
+    }
 
     const ambient = new THREE.AmbientLight(0xffffff, 0.84);
     scene.add(ambient);
     const dirTop = new THREE.DirectionalLight(0xffffff, 0.75);
     dirTop.position.set(45, 90, 55);
     scene.add(dirTop);
-    const dirBot = new THREE.DirectionalLight(0xcbd5e1, 0.55);
+    const dirBot = new THREE.DirectionalLight(0xffffff, 0.75);
     dirBot.position.set(-40, -80, -45);
     scene.add(dirBot);
 
@@ -584,6 +654,37 @@ export default function Visor3DProceduralPCB({
       }
     }
 
+    // 1B. Franja separadora y placa montada encima
+    const agregarLamina = (puntos, capa, desde, alto, color, borde) => {
+      const shape = new THREE.Shape();
+      puntos.forEach((pt, idx) => (idx === 0 ? shape.moveTo(capa.x(pt.x), -capa.z(pt.y)) : shape.lineTo(capa.x(pt.x), -capa.z(pt.y))));
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: alto, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      geo.translate(0, desde, 0);
+      const mat = new THREE.MeshLambertMaterial({ color });
+      const malla = new THREE.Mesh(geo, mat);
+      scene.add(malla);
+      const matLinea = new THREE.LineBasicMaterial({ color: borde });
+      disposables.push(geo, mat, matLinea);
+      [desde - 0.04, desde + alto + 0.04].forEach((y) => {
+        const g = new THREE.BufferGeometry().setFromPoints(puntos.map((pt) => new THREE.Vector3(capa.x(pt.x), y, capa.z(pt.y))));
+        scene.add(new THREE.LineLoop(g, matLinea));
+        disposables.push(g);
+      });
+      return malla;
+    };
+    if (ensamble?.franja?.puntos?.length > 3) {
+      const capa = capas.principal[ensamble.franja.cara === 'B' ? 'B' : 'A'];
+      const inicio = capa.dir > 0 ? boardThick / 2 : -boardThick / 2 - altoFranja;
+      agregarLamina(ensamble.franja.puntos, capa, inicio, altoFranja, 0x3a3528, 0x8a7446);
+    }
+    if (verSuperior && placaSuperior.contorno?.length > 3) {
+      const malla = agregarLamina(placaSuperior.contorno, capas.superior.A, capas.superior.centro - boardThick / 2, boardThick, bitmapColorHex, 0xa38452);
+      malla.userData = { superior: true };
+      pickableMeshes.push(malla);
+    }
+
     // 2. Los Pin_FPC sueltos se renderizan limpios como pines dorados individuales (sin auto-carcasa negra encima).
     // La carcasa hueca de conector 3D solo se dibuja cuando el usuario crea explícitamente un componente tipo "Conector".
 
@@ -620,9 +721,18 @@ export default function Visor3DProceduralPCB({
 
     const esPadGnd3D = (p) => Boolean(p && (p.tipo === 'GND' || normalizarNetName(p.netName) === 'GND'));
 
-    componentes.forEach(comp => {
-      const cara = comp.cara === 'B' ? 'B' : 'A';
-      const dir = cara === 'B' ? -1 : 1;
+    const piezas = componentes.map(comp => ({ comp, capa: capas.principal[comp.cara === 'B' ? 'B' : 'A'] }));
+    const piezasSuperiores = new Set();
+    if (verSuperior) {
+      placaSuperior.componentes.forEach(comp => {
+        piezas.push({ comp, capa: capas.superior[comp.cara === 'B' ? 'B' : 'A'] });
+        piezasSuperiores.add(comp);
+      });
+    }
+
+    piezas.forEach(({ comp, capa }) => {
+      // Dentro de este bucle, grosor, escala y posición son los de la cara donde está la pieza
+      const { dir, grosor: boardThick, escala: normScale, x: to3dX, z: to3dZ } = capa;
       const esCompSeleccionado = comp.id === selectedCompId;
       const tocaRedActiva = esNetActivaValida && (comp.pads || []).some(p => normalizarNetName(p.netName) === netNormActiva);
       const estaActivo = esCompSeleccionado || tocaRedActiva;
@@ -634,12 +744,12 @@ export default function Visor3DProceduralPCB({
         }
         const esCircular = pad.forma === 'circle' || comp.tipo === 'TestPoint';
         if (esCircular) {
-          circlePadsList.push({ comp, pad, cara, dir });
+          circlePadsList.push({ comp, pad, capa });
           if (comp.tipo === 'IC') {
-            bgaBallsList.push({ comp, pad, cara, dir });
+            bgaBallsList.push({ comp, pad, capa });
           }
         } else {
-          rectPadsList.push({ comp, pad, cara, dir });
+          rectPadsList.push({ comp, pad, capa });
         }
       });
 
@@ -662,7 +772,7 @@ export default function Visor3DProceduralPCB({
         const minC = Math.min(cw, ch);
         const dotR = Math.max(0.18, Math.min(0.45, minC * 0.055));
         const dotOff = Math.max(dotR + 0.18, Math.min(0.8, minC * 0.09));
-        const dotX3d = (esquinaGuia === 'TR' || esquinaGuia === 'BR') ? (cx3d + cw / 2 - dotOff) : (cx3d - cw / 2 + dotOff);
+        const dotX3d = ((esquinaGuia === 'TR' || esquinaGuia === 'BR') !== capa.espejo) ? (cx3d + cw / 2 - dotOff) : (cx3d - cw / 2 + dotOff);
         const dotZ3d = (esquinaGuia === 'BL' || esquinaGuia === 'BR') ? (cz3d + ch / 2 - dotOff) : (cz3d - ch / 2 + dotOff);
 
         if (modoVistaIC3D === 'sin_ic') {
@@ -779,7 +889,7 @@ export default function Visor3DProceduralPCB({
         const padsOrdenados = [...(comp.pads || [])].sort((a, b) => {
           const coordA = horiz ? (a.x_rel + a.w / 2) : (a.y_rel + a.h / 2);
           const coordB = horiz ? (b.x_rel + b.w / 2) : (b.y_rel + b.h / 2);
-          return coordA - coordB;
+          return (coordA - coordB) * (horiz && capa.espejo ? -1 : 1);
         });
         const padSide1 = padsOrdenados[0] || null;
         const padSide2 = padsOrdenados[1] || padsOrdenados[0] || null;
@@ -862,7 +972,8 @@ export default function Visor3DProceduralPCB({
       const dummy = new THREE.Object3D();
       const color = new THREE.Color();
 
-      rectPadsList.forEach(({ comp, pad, dir }, idx) => {
+      rectPadsList.forEach(({ comp, pad, capa }, idx) => {
+        const { dir, grosor: boardThick, escala: normScale, x: to3dX, z: to3dZ } = capa;
         const pw = Math.max(0.22, pad.w * normScale);
         const ph = Math.max(0.22, pad.h * normScale);
         const px = comp.x + pad.x_rel + pad.w / 2;
@@ -896,7 +1007,8 @@ export default function Visor3DProceduralPCB({
       const dummy = new THREE.Object3D();
       const color = new THREE.Color();
 
-      circlePadsList.forEach(({ comp, pad, dir }, idx) => {
+      circlePadsList.forEach(({ comp, pad, capa }, idx) => {
+        const { dir, grosor: boardThick, escala: normScale, x: to3dX, z: to3dZ } = capa;
         const pw = Math.max(0.26, pad.w * normScale);
         const ph = Math.max(0.26, pad.h * normScale);
         const px = comp.x + pad.x_rel + pad.w / 2;
@@ -927,7 +1039,8 @@ export default function Visor3DProceduralPCB({
       const dummy = new THREE.Object3D();
       const color = new THREE.Color();
 
-      bgaBallsList.forEach(({ comp, pad, dir }, idx) => {
+      bgaBallsList.forEach(({ comp, pad, capa }, idx) => {
+        const { dir, grosor: boardThick, escala: normScale, x: to3dX, z: to3dZ } = capa;
         const pw = Math.max(0.22, pad.w * normScale);
         const ph = Math.max(0.22, pad.h * normScale);
         const diamXZ = Math.min(pw, ph) * 0.86;
@@ -976,16 +1089,19 @@ export default function Visor3DProceduralPCB({
       listaEtiq.forEach((item) => {
         const el = labelRefsMap.current.get(item.key);
         if (!el) return;
-        const dir = item.cara === 'B' ? -1 : 1;
+        const grupo = item.superior ? capasRef.current.superior : capasRef.current.principal;
+        if (!grupo) return;
+        const { dir, grosor: boardThick, escala: normScale, x: to3dX, z: to3dZ } = grupo[item.cara === 'B' ? 'B' : 'A'];
         const alto = alturaPieza(item.tipo, item.comp.w * normScale, item.comp.h * normScale);
         projVec.set(
           to3dX(item.x),
           dir * (boardThick / 2 + alto + 0.8),
           to3dZ(item.y)
         );
+        const porDetras = item.general && dir * (camera.position.y - projVec.y) < 0;
         projVec.project(camera);
 
-        if (projVec.z > 1 || projVec.z < -1) {
+        if (porDetras || projVec.z > 1 || projVec.z < -1) {
           el.style.opacity = '0';
           el.style.pointerEvents = 'none';
           return;
@@ -1062,17 +1178,24 @@ export default function Visor3DProceduralPCB({
       );
       raycaster.setFromCamera(ndc, camera);
       const hits = raycaster.intersectObjects(pickableMeshes, false);
+      const elegirPad = (comp, pad) => {
+        if (piezasSuperiores.has(comp)) setPiezaSuperior(comp);
+        else {
+          setPiezaSuperior(null);
+          onSeleccionarPadRef.current?.(comp, pad);
+        }
+      };
       if (hits.length > 0) {
         const hit = hits[0];
         if (hit.object === rectPadsInstanced && hit.instanceId !== undefined && rectPadsList[hit.instanceId]) {
           const { comp, pad } = rectPadsList[hit.instanceId];
-          if (onSeleccionarPad) onSeleccionarPad(comp, pad);
+          elegirPad(comp, pad);
         } else if (hit.object === circlePadsInstanced && hit.instanceId !== undefined && circlePadsList[hit.instanceId]) {
           const { comp, pad } = circlePadsList[hit.instanceId];
-          if (onSeleccionarPad) onSeleccionarPad(comp, pad);
+          elegirPad(comp, pad);
         } else if (hit.object === bgaBallsInstanced && hit.instanceId !== undefined && bgaBallsList[hit.instanceId]) {
           const { comp, pad } = bgaBallsList[hit.instanceId];
-          if (onSeleccionarPad) onSeleccionarPad(comp, pad);
+          elegirPad(comp, pad);
         } else if (hit.object?.userData?.comp) {
           const ud = hit.object.userData;
           let padDestino = ud.pad;
@@ -1080,7 +1203,7 @@ export default function Visor3DProceduralPCB({
             const lado2 = ud.horiz ? (hit.point.x >= ud.cx3d) : (hit.point.z >= ud.cz3d);
             padDestino = lado2 ? ud.padSide2 : ud.padSide1;
           }
-          if (onSeleccionarPad && padDestino) onSeleccionarPad(ud.comp, padDestino);
+          if (padDestino || piezasSuperiores.has(ud.comp)) elegirPad(ud.comp, padDestino);
         }
       }
     };
@@ -1102,6 +1225,12 @@ export default function Visor3DProceduralPCB({
     sceneCtxRef.current = { camera, controls, requestRender, animFrameId: null };
 
     return () => {
+      // Si se rehace a mitad de un movimiento de cámara, se continúa desde su destino
+      const ctx = sceneCtxRef.current;
+      camaraRef.current = {
+        clave: claveCamara,
+        ...(ctx?.animFrameId ? ctx.destino : { posicion: camera.position.clone(), objetivo: controls.target.clone() })
+      };
       if (sceneCtxRef.current?.animFrameId) cancelAnimationFrame(sceneCtxRef.current.animFrameId);
       window.removeEventListener('resize', handleResize);
       controls.removeEventListener('change', requestRender);
@@ -1116,7 +1245,8 @@ export default function Visor3DProceduralPCB({
     componentes, outlineActivo, colorPlacaBitmap, imgCaraA, imgCaraB,
     tieneFoto, mostrarTexturaFoto, mostrarNombres3D, modoVistaIC3D,
     selectedCompId, selectedPadId, esNetActivaValida, netNormActiva,
-    w3d, h3d, normScale, to3dX, to3dZ, caraPlaca, onSeleccionarPad
+    w3d, h3d, normScale, to3dX, to3dZ, ladoB,
+    capas, ensamble, placaSuperior, verSuperior, altoFranja
   ]);
 
   return (
@@ -1194,6 +1324,7 @@ export default function Visor3DProceduralPCB({
             }}
             onClick={() => {
               const comp = item.comp;
+              if (item.superior) { setPiezaSuperior(comp); return; }
               const padTarget = (esNetActivaValida && comp.pads?.find(p => normalizarNetName(p.netName) === netNormActiva)) || comp.pads?.[0];
               if (onSeleccionarPad && padTarget) onSeleccionarPad(comp, padTarget);
             }}
@@ -1219,6 +1350,69 @@ export default function Visor3DProceduralPCB({
           </button>
         ))}
       </div>
+
+      {/* Pieza de la placa superior: pertenece a otro sector, se ofrece abrirlo */}
+      {verSuperior && piezaSuperior && (
+        <div
+          role="status"
+          style={{
+            position: 'absolute', top: '12px', right: '12px', zIndex: 36, display: 'flex', alignItems: 'center', gap: '8px',
+            backgroundColor: '#111317', border: '1px solid #1f242d', borderRadius: '6px', padding: '5px 8px', fontSize: '12px', color: '#cbd5e1'
+          }}
+        >
+          <strong style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", color: '#f3f4f6' }}>{piezaSuperior.nombre}</strong>
+          está en {placaSuperior.nombre}
+          {onAbrirSuperior && (
+            <button
+              type="button"
+              onClick={() => { setPiezaSuperior(null); onAbrirSuperior(piezaSuperior); }}
+              style={{ padding: '3px 8px', borderRadius: '4px', border: '1px solid #2b4c7e', backgroundColor: '#162032', color: '#93c5fd', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Abrir esa placa
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setPiezaSuperior(null)}
+            title="Cerrar"
+            aria-label="Cerrar"
+            style={{ display: 'inline-flex', padding: '3px', border: 'none', backgroundColor: 'transparent', color: '#8b92a5', cursor: 'pointer' }}
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
+      {/* Placa montada encima: montada, separada u oculta */}
+      {montaje && (
+        <div
+          role="group"
+          aria-label={placaSuperior.nombre}
+          style={{
+            position: 'absolute', top: '12px', left: '12px', zIndex: 35, display: 'flex', alignItems: 'center', gap: '2px',
+            backgroundColor: '#111317', border: '1px solid #1f242d', borderRadius: '6px', padding: '3px'
+          }}
+        >
+          <span style={{ fontSize: '11px', color: '#8b92a5', padding: '0 6px', fontWeight: 600 }}>{placaSuperior.nombre}</span>
+          {[['montada', 'Montada'], ['separada', 'Separada'], ['oculta', 'Oculta']].map(([id, label]) => {
+            const activo = modoSuperior === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={activo}
+                onClick={() => setModoSuperior(id)}
+                style={{
+                  padding: '3px 8px', borderRadius: '4px', border: activo ? '1px solid #2b4c7e' : '1px solid transparent',
+                  backgroundColor: activo ? '#162032' : 'transparent', color: activo ? '#93c5fd' : '#8b92a5', fontSize: '11px', fontWeight: 600, cursor: 'pointer'
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Barra inferior izquierda de presets de cámara 3D + Foto/Bitmap */}
       <div
@@ -1377,7 +1571,7 @@ export default function Visor3DProceduralPCB({
       <div
         style={{
           position: 'absolute',
-          bottom: '40px',
+          bottom: '94px',
           right: '14px',
           zIndex: 35,
           backgroundColor: '#111317',

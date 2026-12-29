@@ -1,9 +1,10 @@
 // components/boardview/VisorDocumentoSplit.jsx
 // Panel de Documento / Esquemático dividido (Modo Consulta IDE):
-// - Abre archivos .pdf e imágenes locales vía URL.createObjectURL (100% cliente, $0 Firebase Storage)
+// - Abre archivos .pdf (VisorEsquemaPdf) e imágenes locales, 100% en el navegador ($0 Firebase Storage)
+// - Al seleccionar una pieza en la placa, el PDF salta al sitio donde aparece
 // - Soporta drag & drop de PDFs sobre el panel y revocación limpia de Blob URLs
 // - Muestra también la imagen de esquemático vinculada al sector (con zoom +/- y ajustar)
-// - Permite copiar en 1 clic el nombre de la red o componente activo para buscarlo con Ctrl+F en el PDF
+// - Permite copiar en 1 clic el nombre de la red o componente activo
 // - Borde izquierdo arrastrable para redimensionar el panel en vista Placa + Esquema
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -11,15 +12,22 @@ import {
   FileText, FolderOpen, Image as ImageIcon, X, Copy, Check,
   ZoomIn, ZoomOut, RotateCcw
 } from 'lucide-react';
+import VisorEsquemaPdf from './VisorEsquemaPdf';
+
+const esImagenLocal = (file) => file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|svg|bmp)$/i.test(file.name || '');
+const esPdfLocal = (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
 
 export default function VisorDocumentoSplit({
   layoutConsulta = 'placa_esquema',
   imgEsquemaUrl = '',
   sectorPlaca = '',
   activeNetName = null,
-  selectedCompName = null
+  selectedCompName = null,
+  archivo = null, // File abierto desde el PC; lo guarda el componente padre
+  onArchivo
 }) {
-  const [docLocal, setDocLocal] = useState(null); // { url, nombre, tipo: 'pdf' | 'image' }
+  const [urlLocal, setUrlLocal] = useState({ archivo: null, url: '' });
+  const [pdfFallido, setPdfFallido] = useState(null); // archivo que el visor propio no pudo abrir
   const [fuenteActiva, setFuenteActiva] = useState('auto'); // 'auto' | 'local' | 'guardada'
   const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
   const [copiadoTexto, setCopiadoTexto] = useState('');
@@ -27,41 +35,34 @@ export default function VisorDocumentoSplit({
   const [anchoPorc, setAnchoPorc] = useState(44);
   const fileInputRef = useRef(null);
   const panelRef = useRef(null);
-  const blobUrlRef = useRef(null);
 
-  // Revocar Blob URL anterior al desmontar o reemplazar archivo
+  // Las imágenes, y los PDF que el visor propio no abre (por ejemplo, con contraseña), usan una URL local
+  const necesitaUrl = Boolean(archivo && (!esPdfLocal(archivo) || pdfFallido === archivo));
   useEffect(() => {
+    if (!necesitaUrl) return undefined;
+    const url = URL.createObjectURL(archivo);
+    const raf = requestAnimationFrame(() => setUrlLocal({ archivo, url }));
     return () => {
-      if (blobUrlRef.current) {
-        try { URL.revokeObjectURL(blobUrlRef.current); } catch {}
-        blobUrlRef.current = null;
-      }
+      cancelAnimationFrame(raf);
+      URL.revokeObjectURL(url);
     };
-  }, []);
+  }, [archivo, necesitaUrl]);
+
+  const docLocal = archivo && {
+    nombre: archivo.name || 'documento',
+    tipo: esPdfLocal(archivo) ? 'pdf' : 'image',
+    url: necesitaUrl && urlLocal.archivo === archivo ? urlLocal.url : ''
+  };
 
   const cargarArchivoLocal = (file) => {
-    if (!file) return;
-    const nombre = file.name || 'documento';
-    const esPdf = file.type === 'application/pdf' || /\.pdf$/i.test(nombre);
-    const esImagen = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|svg|bmp)$/i.test(nombre);
-    if (!esPdf && !esImagen) return;
-
-    if (blobUrlRef.current) {
-      try { URL.revokeObjectURL(blobUrlRef.current); } catch {}
-    }
-    const url = URL.createObjectURL(file);
-    blobUrlRef.current = url;
-    setDocLocal({ url, nombre, tipo: esPdf ? 'pdf' : 'image' });
+    if (!file || (!esPdfLocal(file) && !esImagenLocal(file))) return;
+    onArchivo(file);
     setFuenteActiva('local');
     setZoomImg(1);
   };
 
   const cerrarDocLocal = () => {
-    if (blobUrlRef.current) {
-      try { URL.revokeObjectURL(blobUrlRef.current); } catch {}
-      blobUrlRef.current = null;
-    }
-    setDocLocal(null);
+    onArchivo(null);
     setFuenteActiva('auto');
   };
 
@@ -230,7 +231,7 @@ export default function VisorDocumentoSplit({
             <button
               type="button"
               onClick={() => copiarTermino(terminoCopiar)}
-              title={`Copiar "${terminoCopiar}" para buscarlo con Ctrl+F dentro del PDF`}
+              title={`Copiar "${terminoCopiar}"`}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -308,7 +309,7 @@ export default function VisorDocumentoSplit({
             <button
               type="button"
               onClick={cerrarDocLocal}
-              title="Cerrar documento local"
+              title="Quitar este documento (el archivo de tu PC no se borra)"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -341,7 +342,9 @@ export default function VisorDocumentoSplit({
           outlineOffset: '-6px'
         }}
       >
-        {mostrarLocal && docLocal.tipo === 'pdf' ? (
+        {mostrarLocal && docLocal.tipo === 'pdf' && pdfFallido !== archivo ? (
+          <VisorEsquemaPdf archivo={archivo} objetivo={selectedCompName} onFallo={() => setPdfFallido(archivo)} />
+        ) : mostrarLocal && !docLocal.url ? null : mostrarLocal && docLocal.tipo === 'pdf' ? (
           <iframe
             src={docLocal.url}
             title={docLocal.nombre}
