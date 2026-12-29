@@ -186,6 +186,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     pasos: [
       'En Modo Consulta pulsa "PDF/CAD" y elige el PDF. Se convierte la página 1.',
       'Si el plano está en otra página, usa las flechas de página de la franja superior.',
+      'Cada nombre va dentro de su pieza y se ajusta a su tamaño: acerca con la rueda para leer las más pequeñas.',
       'Revisa el resultado en 2D o en 3D. En 3D el alto de cada pieza es aproximado: se calcula por su tipo y su tamaño.',
       'El plano no trae redes ni pines: los chips y conectores quedan sin pads, y las piezas de dos terminales reciben un pad en cada extremo marcado SIN_NET (línea sin identificar).',
       'Es una vista temporal. Pulsa "Volver a mi placa" para salir, o "Usar en este modelo" para reemplazar el sector actual. Hazlo en un sector sin foto: las piezas del plano no coinciden con una foto ya cargada.',

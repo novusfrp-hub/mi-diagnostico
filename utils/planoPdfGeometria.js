@@ -155,7 +155,7 @@ function padsDe(nombre, tipo, w, h) {
   if (tipo === 'TestPoint') return [pad('1', /^TP\d/.test(nombre) ? SIN_RED : nombre, 0, 0, w, h, 'circle')];
   if (!['Resistencia', 'Capacitor', 'Bobina', 'Diodo'].includes(tipo)) return [];
   const horizontal = w >= h;
-  const largo = Math.max(3, Math.round((horizontal ? w : h) * 0.3));
+  const largo = Math.max(3, Math.round((horizontal ? w : h) * 0.22));
   return horizontal
     ? [pad('1', SIN_RED, 0, 0, largo, h, 'rect'), pad('2', SIN_RED, w - largo, 0, largo, h, 'rect')]
     : [pad('1', SIN_RED, 0, 0, w, largo, 'rect'), pad('2', SIN_RED, 0, h - largo, w, largo, 'rect')];

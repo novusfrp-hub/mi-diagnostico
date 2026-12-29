@@ -80,6 +80,7 @@ import BoardviewRatsnest, {
 import { exportarVideoAnimacionBoardview } from '../utils/boardviewVideoExporter';
 import { parseBoardviewFile, generarPlacaDemoCad } from '../utils/boardviewCadParser';
 import { leerPlanoPdf } from '../utils/planoPdfLector';
+import EtiquetaPieza from './boardview/EtiquetaPieza';
 import {
   repararRutasTrasEliminarPads,
   migrarRutasPorReemplazoPadKeys,
@@ -4066,37 +4067,22 @@ export default function VisorMapeoPCB({
   }, [componentes, busqueda]);
 
   const renderTextosInteligentes = (comp) => {
+    if (comp.tipo === 'IC' || comp.tipo === 'Conector') return null; // su encapsulado ya lleva el nombre
     const pad1 = comp.pads.find(p => p.id === '1');
     const pad2 = comp.pads.find(p => p.id === '2');
     if (!pad1 || !pad2) return null;
 
-    const xCenter = comp.x + comp.w / 2;
-    const yCenter = comp.y + comp.h / 2;
-
-    const minDim = Math.min(comp.w, comp.h);
-    const fontSizeComp = Math.max(3.5, Math.min(9, Math.round(minDim * 0.28)));
-    const fontSizePad = Math.max(3, Math.min(8, Math.round(fontSizeComp * 0.85)));
-
-    const monoStyle = {
-      fontFamily: 'Consolas, monospace',
-      fontSize: `${fontSizeComp}px`,
-      fontWeight: 'bold',
-      fill: '#ffffff',
-      userSelect: 'none',
-      pointerEvents: 'none'
-    };
-
-    if (comp.h > comp.w) {
-      return (
-        <g opacity={showComponentNames ? 1 : 0} style={{ transition: 'opacity 0.2s' }}>
-          <text x={xCenter} y={yCenter + fontSizeComp / 3} textAnchor="middle" style={{ ...monoStyle, fill: '#ffffff', fontSize: `${fontSizeComp}px` }}>{comp.nombre}</text>
-        </g>
-      );
-    }
+    // Hueco libre entre los dos pads, para no tapar sus números
+    const [a, b] = pad1.x_rel + pad1.y_rel <= pad2.x_rel + pad2.y_rel ? [pad1, pad2] : [pad2, pad1];
+    const huecoX = b.x_rel - (a.x_rel + a.w);
+    const huecoY = b.y_rel - (a.y_rel + a.h);
+    let area = { x: comp.x, y: comp.y, w: comp.w, h: comp.h };
+    if (huecoX > 2 && huecoX >= huecoY) area = { ...area, x: comp.x + a.x_rel + a.w, w: huecoX };
+    else if (huecoY > 2) area = { ...area, y: comp.y + a.y_rel + a.h, h: huecoY };
 
     return (
       <g opacity={showComponentNames ? 1 : 0} style={{ transition: 'opacity 0.2s' }}>
-        <text x={xCenter} y={yCenter + fontSizeComp / 3} textAnchor="middle" style={{ ...monoStyle, fontSize: `${fontSizeComp}px` }}>{comp.nombre}</text>
+        <EtiquetaPieza {...area} texto={comp.nombre} />
       </g>
     );
   };
@@ -8340,7 +8326,10 @@ export default function VisorMapeoPCB({
                                 style={{ pointerEvents: 'none' }}
                               />
                             )}
-                            {showComponentNames && (
+                            {showComponentNames && comp.pads.length === 0 && (
+                              <EtiquetaPieza x={comp.x} y={comp.y} w={comp.w} h={comp.h} texto={comp.nombre} color={isSelected ? '#fca5a5' : '#e5e7eb'} max={Math.min(36, Math.min(comp.w, comp.h) * 0.3)} />
+                            )}
+                            {showComponentNames && comp.pads.length > 0 && (
                               <text
                                 x={comp.x + comp.w / 2}
                                 y={tieneMultiPin ? (comp.y - 2.5) : (comp.y + comp.h / 2 + 3)}
@@ -8376,7 +8365,10 @@ export default function VisorMapeoPCB({
                             strokeDasharray={vistaICActual === 'solo_pads' ? '3 2' : undefined}
                             vectorEffect="non-scaling-stroke"
                           />
-                          {showComponentNames && (
+                          {showComponentNames && comp.pads.length === 0 && (
+                            <EtiquetaPieza x={comp.x} y={comp.y} w={comp.w} h={comp.h} texto={comp.nombre} color={isSelected ? '#fca5a5' : '#e5e7eb'} max={Math.min(36, minDimIC * 0.3)} />
+                          )}
+                          {showComponentNames && comp.pads.length > 0 && (
                             <text
                               x={comp.x + comp.w / 2}
                               y={comp.y - 2.5}
@@ -8646,6 +8638,10 @@ export default function VisorMapeoPCB({
 
                             {/* Número o identificador de pin legible dentro del pad */}
                             {(() => {
+                              // Un punto de prueba tiene un solo pad: su nombre dice más que un "1"
+                              if (comp.tipo === 'TestPoint' && comp.pads.length === 1 && showComponentNames) {
+                                return <EtiquetaPieza x={padX} y={padY} w={pad.w} h={pad.h} texto={comp.nombre} color={isPadSelected ? '#ffffff' : '#111317'} max={8} />;
+                              }
                               // Un pin FPC suelto muestra su número en el conector (J?1_P3 → 3)
                               const idStr = String(leerPinFpcSuelto(comp)?.pin ?? pad.id ?? '');
                               const factorLen = idStr.length >= 3 ? 0.36 : (idStr.length === 2 ? 0.45 : 0.62);
