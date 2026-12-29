@@ -39,7 +39,22 @@ import {
   invertirRedes
 } from '../utils/boardviewDesignadores';
 import { moverComponente, moverPad, UMBRAL_ARRASTRE_PX } from '../utils/boardviewMoverPads';
+import {
+  alternarElemento,
+  clonarPieza,
+  clonarSeleccion,
+  depurarSeleccion,
+  elementoDeClic,
+  elementosEnRecuadro,
+  eliminarSeleccion,
+  estaSeleccionado,
+  moverSeleccion,
+  sumarElementos
+} from '../utils/boardviewSeleccion';
 import CampoNombrePieza from './boardview/CampoNombrePieza';
+import CapaSeleccionMultiple from './boardview/CapaSeleccionMultiple';
+import BarraSeleccionMultiple from './boardview/BarraSeleccionMultiple';
+import TooltipPad from './boardview/TooltipPad';
 
 const Visor3DProceduralPCB = dynamic(() => import('./boardview/Visor3DProceduralPCB'), {
   ssr: false,
@@ -64,6 +79,7 @@ import BoardviewRatsnest, {
 } from './BoardviewRatsnest';
 import { exportarVideoAnimacionBoardview } from '../utils/boardviewVideoExporter';
 import { parseBoardviewFile, generarPlacaDemoCad } from '../utils/boardviewCadParser';
+import { leerPlanoPdf } from '../utils/planoPdfLector';
 import {
   repararRutasTrasEliminarPads,
   migrarRutasPorReemplazoPadKeys,
@@ -772,7 +788,7 @@ export default function VisorMapeoPCB({
 
   // Tooltips en hover
   const [hoveredComp, setHoveredComp] = useState(null);
-  const [hoveredCoords, setHoveredCoords] = useState({ x: 0, y: 0 });
+  const cursorTooltipRef = useRef({ x: 0, y: 0 });
 
   // Modo de conexión manual de pistas entre pads de la misma red (Estudio)
   const [modoConectarPistas, setModoConectarPistas] = useState(false);
@@ -790,6 +806,18 @@ export default function VisorMapeoPCB({
   const [secuenciaDraftNombre, setSecuenciaDraftNombre] = useState('');
   const [secuenciaDraftPasos, setSecuenciaDraftPasos] = useState([]); // [{ netName, sentido, etiqueta }]
   const [secuenciaEditandoId, setSecuenciaEditandoId] = useState(null);
+
+  // Selección múltiple de Estudio: [{ compId, padId | null }]
+  const [seleccionGuardada, setSeleccionMultiple] = useState([]);
+  const [clonesPorColocar, setClonesPorColocar] = useState(null); // { conMismaRed, cursor }
+  const [ultimoDesplazamiento, setUltimoDesplazamiento] = useState(null);
+  const [confirmarEliminarGrupo, setConfirmarEliminarGrupo] = useState(false);
+  const accionesGrupoRef = useRef(null); // lo que usan los atajos de teclado; null sin selección múltiple
+  const marcosGrupoRef = useRef(null);
+  const recuadroNodoRef = useRef(null);
+  const recuadroRef = useRef(null); // recuadro de selección en curso (Ctrl + arrastrar en el fondo)
+  const lecturaClonesRef = useRef(null);
+  const omitirClicPadRef = useRef(false); // el clic que sigue a arrastrar un grupo no debe deshacer la selección
 
   // Referencias al SVG, contenedor y cursor para Ctrl+D
   const svgRef = useRef(null);
@@ -889,22 +917,25 @@ export default function VisorMapeoPCB({
   const [modoDimension, setModoDimension] = useState('2d'); // '2d' | '3d'
   const [cadOutline, setCadOutline] = useState([]);
   const cadFileInputRef = useRef(null);
+  const pdfPlacaArchivoRef = useRef(null); // PDF abierto, solo en memoria
+  const [leyendoPdf, setLeyendoPdf] = useState(false);
 
-  // Demo o CAD abierto encima de la placa del modelo: { nombre, respaldo }.
+  // Demo, CAD o PDF abierto encima de la placa del modelo: { nombre, respaldo, pdf: { pagina, total } | null }.
   // Mientras no sea null, nada de lo que se ve se guarda en el modelo ni en sus borradores.
   const [placaExterna, setPlacaExterna] = useState(null);
 
-  const abrirPlacaExterna = (nombre, placa) => {
+  const abrirPlacaExterna = (nombre, placa, pdf = null) => {
     // Si ya había otra vista temporal, conservar el respaldo de la placa real
     const respaldo = placaExterna?.respaldo || {
       componentes, rutasRedes, secuencias, contornoPlaca, colorPlacaBitmap,
       cadOutline, placaSize, showPlaca, historialComps, futuroComps
     };
-    setPlacaExterna({ nombre, respaldo });
+    setPlacaExterna({ nombre, respaldo, pdf });
     setComponentes(placa.componentes);
     setRutasRedes({});
     setSecuencias([]);
-    setContornoPlaca([]);
+    // También como contorno de la placa: es el único que se guarda si se adopta en el modelo
+    setContornoPlaca(placa.outline || []);
     setCadOutline(placa.outline || []);
     setPlacaSize({ w: placa.width, h: placa.height });
     setShowPlaca(false);
@@ -944,7 +975,10 @@ export default function VisorMapeoPCB({
     const acepta = window.confirm(
       `Vas a reemplazar el sector "${sectorPlaca}" (${cantidad} componentes) por "${placaExterna.nombre}" (${componentes.length} componentes).\n\nSe perderán los componentes, mediciones, pistas y secuencias de ese sector.\n\n¿Reemplazar?`
     );
-    if (acepta) setPlacaExterna(null);
+    if (acepta) {
+      setPlacaExterna(null);
+      setCadOutline([]); // el contorno ya está en contornoPlaca, que sí se guarda y cambia con el sector
+    }
     return acepta;
   };
 
@@ -957,6 +991,11 @@ export default function VisorMapeoPCB({
   const cargarArchivoCadLocal = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (/\.pdf$/i.test(file.name)) {
+      e.target.value = '';
+      convertirPdfEnPlaca(file, 1);
+      return;
+    }
     try {
       const buffer = await file.arrayBuffer();
       const text = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
@@ -971,6 +1010,32 @@ export default function VisorMapeoPCB({
     } finally {
       e.target.value = '';
     }
+  };
+
+  // Convierte una página de un plano PDF en placa. Todo ocurre en el navegador: no se sube nada.
+  const convertirPdfEnPlaca = async (file, pagina) => {
+    if (!file || leyendoPdf) return;
+    setLeyendoPdf(true);
+    setAvisoHudInline({ tipo: 'exito', texto: `Leyendo la página ${pagina} de ${file.name}...` });
+    try {
+      const placa = await leerPlanoPdf(await file.arrayBuffer(), pagina);
+      pdfPlacaArchivoRef.current = file;
+      abrirPlacaExterna(file.name, placa, { pagina, total: placa.totalPaginas });
+      const sinForma = placa.sinForma.length > 0 ? ` Sin forma reconocible: ${placa.sinForma.length}.` : '';
+      setAvisoHudInline({
+        tipo: 'exito',
+        texto: `Página ${pagina}: ${placa.componentes.length} piezas colocadas.${sinForma} El plano no trae redes ni pines de los chips.`
+      });
+    } catch (err) {
+      setAvisoHudInline({ tipo: 'error', texto: err.message || 'No se pudo leer el PDF.' });
+    } finally {
+      setLeyendoPdf(false);
+    }
+  };
+
+  const cambiarPaginaPdf = (pagina) => {
+    if (historialComps.length > 0 && !window.confirm('Al cambiar de página se pierden las correcciones hechas en esta vista temporal. ¿Cambiar?')) return;
+    convertirPdfEnPlaca(pdfPlacaArchivoRef.current, pagina);
   };
 
   const cargarPlacaDemo = () => {
@@ -1089,7 +1154,7 @@ export default function VisorMapeoPCB({
         setIsShiftDown(true);
       }
       // Esc durante un arrastre: la pieza vuelve a su sitio
-      if (e.key === 'Escape' && arrastreRef.current) {
+      if (e.key === 'Escape' && (arrastreRef.current || recuadroRef.current)) {
         cancelarArrastreRef.current?.();
         return;
       }
@@ -1124,7 +1189,9 @@ export default function VisorMapeoPCB({
       if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D')) {
         if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'SELECT') {
           e.preventDefault();
-          if (puedeEditarMapaRef.current && selectedCompId && duplicarCompRef.current) {
+          if (accionesGrupoRef.current) {
+            accionesGrupoRef.current.clonar(Boolean(e.shiftKey));
+          } else if (puedeEditarMapaRef.current && selectedCompId && duplicarCompRef.current) {
             duplicarCompRef.current(Boolean(e.shiftKey), Boolean(e.altKey));
           }
           return;
@@ -1172,6 +1239,11 @@ export default function VisorMapeoPCB({
           }
         }
       }
+      if (e.key === 'Delete' && accionesGrupoRef.current && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        accionesGrupoRef.current.pedirEliminar();
+        return;
+      }
       // Delete / Supr: Solicitar confirmación inline para eliminar componente seleccionado en Modo Estudio
       if (e.key === 'Delete' && puedeEditarMapaRef.current && selectedCompId && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'SELECT') {
         e.preventDefault();
@@ -1211,6 +1283,8 @@ export default function VisorMapeoPCB({
         } else if (esModoVistaRef.current) {
           setSelectedCompId(null);
           setSelectedPadId(null);
+        } else if (accionesGrupoRef.current) {
+          accionesGrupoRef.current.limpiar();
         } else {
           setDrawingStep(0);
           setPad1Temp(null);
@@ -1483,9 +1557,29 @@ export default function VisorMapeoPCB({
     });
   }, [capaActiva]);
 
+  // Placa importada (PDF o CAD) sin foto propia: el tamaño sale de su contorno, no de la imagen de relleno
+  const placaSinFoto = activeImgPlacaUrl === IMAGEN_PREDETERMINADA && contornoPlaca.length > 2;
+  const placaImportadaRef = useRef(null);
+  useEffect(() => {
+    placaImportadaRef.current = { temporal: Boolean(placaExterna), puntos: placaSinFoto ? contornoPlaca : [], componentes };
+  });
+
   // Cargar dimensiones de imagen Placa (según Cara A o Cara B activa)
   useEffect(() => {
-    if (!activeImgPlacaUrl) return;
+    const importada = placaImportadaRef.current;
+    if (!activeImgPlacaUrl || importada?.temporal) return;
+    if (placaSinFoto) {
+      const xs = [...importada.puntos.map(p => p.x), ...importada.componentes.map(c => c.x + c.w)];
+      const ys = [...importada.puntos.map(p => p.y), ...importada.componentes.map(c => c.y + c.h)];
+      const tam = { w: Math.ceil(Math.max(...xs)) + 40, h: Math.ceil(Math.max(...ys)) + 40 };
+      const raf = requestAnimationFrame(() => {
+        placaSizeRef.current = tam;
+        setPlacaSize(tam);
+        setShowPlaca(false);
+        if (capaActiva === 'placa') fitToView(tam);
+      });
+      return () => cancelAnimationFrame(raf);
+    }
     let cancelado = false;
     const img = new Image();
     img.onload = () => {
@@ -1508,7 +1602,7 @@ export default function VisorMapeoPCB({
     };
     img.src = activeImgPlacaUrl;
     return () => { cancelado = true; };
-  }, [activeImgPlacaUrl, fitToView, capaActiva]);
+  }, [activeImgPlacaUrl, placaSinFoto, sectorPlaca, fitToView, capaActiva]);
 
   // Cargar dimensiones de imagen Esquemático
   useEffect(() => {
@@ -2057,37 +2151,11 @@ export default function VisorMapeoPCB({
     });
   };
 
-  // Hover inteligente con prevención de desborde fuera del visor (Boundary Clamping)
-  const actualizarCoordenadasHover = (e, comp, pad) => {
-    if (isPanning || isDraggingComp || isMatrixDragging) {
-      if (hoveredComp) setHoveredComp(null);
-      return;
-    }
-    const container = svgContainerRef.current;
-    if (!container) return;
-    const rect = container.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-
-    const tooltipWidth = 275;
-    const tooltipHeight = 230;
-
-    let x = mouseX + 16;
-    let y = mouseY + 16;
-
-    if (x + tooltipWidth > rect.width - 15) {
-      x = mouseX - tooltipWidth - 16;
-    }
-    if (y + tooltipHeight > rect.height - 15) {
-      y = mouseY - tooltipHeight - 16;
-    }
-    x = Math.max(10, x);
-    y = Math.max(10, y);
-
-    setHoveredCoords({ x, y });
-    if (comp && pad) {
-      setHoveredComp({ comp, pad });
-    }
+  // La posición de la ficha la lleva TooltipPad por su cuenta; aquí solo cambia el pad señalado
+  const mostrarTooltipPad = (e, comp, pad) => {
+    if (!esModoVista || isPanning) return;
+    cursorTooltipRef.current = { x: e.clientX, y: e.clientY };
+    setHoveredComp({ comp, pad });
   };
 
   // Manejo de Net Names dinámicos por categorías
@@ -2195,6 +2263,115 @@ export default function VisorMapeoPCB({
     if (onCambiarEscala) onCambiarEscala(nuevaEscala);
   };
 
+  // --- Selección múltiple (Ctrl + clic, Ctrl + arrastrar en el fondo) ---
+  const seleccionPosible = puedeEditarMapa && tool === 'select' && !modoMedicionGuiada &&
+    !modoFusionPadOrigen && !modoConectarPistas && !pinFpcActivoParaVincular;
+  // Se descarta al cambiar de herramienta o de modo, o al seleccionar una pieza por otra vía (buscador, lista)
+  if (seleccionGuardada.length > 0 && (!seleccionPosible || selectedCompId)) setSeleccionMultiple([]);
+  const seleccionMultiple = useMemo(
+    () => (seleccionPosible && seleccionGuardada.length > 0 ? depurarSeleccion(seleccionGuardada, componentesVisibles) : []),
+    [seleccionPosible, seleccionGuardada, componentesVisibles]
+  );
+
+  const limpiarGrupo = () => {
+    setSeleccionMultiple([]);
+    setClonesPorColocar(null);
+    setConfirmarEliminarGrupo(false);
+  };
+
+  // El grupo parte de la pieza que ya estuviera seleccionada
+  const grupoBase = () => {
+    if (seleccionMultiple.length > 0) return seleccionMultiple;
+    const actual = componentesVisibles.find(c => c.id === selectedCompId);
+    return actual ? [elementoDeClic(actual, selectedPadId)] : [];
+  };
+  const fijarGrupo = (nuevo) => {
+    setSeleccionMultiple(nuevo);
+    setClonesPorColocar(null);
+    setConfirmarEliminarGrupo(false);
+    setSelectedCompId(null);
+    setSelectedPadId(null);
+  };
+
+  const alternarEnGrupo = (e, comp) => {
+    const nodoPad = e.target.closest('[data-pad-id]');
+    const pad = nodoPad ? comp.pads.find(p => String(p.id) === nodoPad.getAttribute('data-pad-id')) : null;
+    fijarGrupo(alternarElemento(grupoBase(), elementoDeClic(comp, pad ? pad.id : null)));
+  };
+
+  const moverRecuadro = (e) => {
+    const gesto = recuadroRef.current;
+    if (!(e.buttons & 1)) {
+      terminarRecuadro(true);
+      return;
+    }
+    const nodo = recuadroNodoRef.current;
+    if (!nodo) return;
+    if (!gesto.rect && Math.hypot(e.clientX - gesto.clientX, e.clientY - gesto.clientY) < UMBRAL_ARRASTRE_PX) return;
+    const c = getCanvasCoords(e);
+    gesto.rect = {
+      x: Math.min(gesto.inicio.x, c.x),
+      y: Math.min(gesto.inicio.y, c.y),
+      w: Math.abs(c.x - gesto.inicio.x),
+      h: Math.abs(c.y - gesto.inicio.y)
+    };
+    nodo.setAttribute('x', gesto.rect.x);
+    nodo.setAttribute('y', gesto.rect.y);
+    nodo.setAttribute('width', gesto.rect.w);
+    nodo.setAttribute('height', gesto.rect.h);
+    nodo.style.display = '';
+  };
+
+  const terminarRecuadro = (cancelar = false) => {
+    const gesto = recuadroRef.current;
+    recuadroRef.current = null;
+    if (recuadroNodoRef.current) recuadroNodoRef.current.style.display = 'none';
+    if (!gesto?.rect || cancelar) return;
+    const dentro = elementosEnRecuadro(componentesVisibles, gesto.rect);
+    if (dentro.length > 0) fijarGrupo(sumarElementos(grupoBase(), dentro));
+  };
+
+  const iniciarClonadoGrupo = (conMismaRed) => {
+    if (seleccionMultiple.length === 0) return;
+    setConfirmarEliminarGrupo(false);
+    setClonesPorColocar({ conMismaRed, cursor: lastMouseCanvasPosRef.current });
+  };
+
+  const colocarClonesGrupo = (dx, dy) => {
+    if (!clonesPorColocar || seleccionMultiple.length === 0) return;
+    const res = clonarSeleccion({
+      componentes,
+      seleccion: seleccionMultiple,
+      modelo: componentesModelo(),
+      abreviaturas: TIPO_ABREVIATURAS,
+      dx,
+      dy,
+      conMismaRed: clonesPorColocar.conMismaRed
+    });
+    guardarSnapshotHistorial();
+    setComponentes(res.componentes);
+    setSeleccionMultiple(res.seleccion);
+    setUltimoDesplazamiento({ dx, dy });
+    setClonesPorColocar(null);
+  };
+
+  const eliminarGrupo = () => {
+    const claves = new Set(seleccionMultiple.flatMap(s => {
+      const comp = componentes.find(c => c.id === s.compId);
+      return comp.pads.filter(p => s.padId === null || p.id === s.padId).map(p => crearPadKey(comp.id, p.id));
+    }));
+    guardarSnapshotHistorial();
+    setComponentes(prev => eliminarSeleccion(prev, seleccionMultiple));
+    setRutasRedes(prev => repararRutasTrasEliminarPads(prev, claves));
+    limpiarGrupo();
+  };
+
+  useEffect(() => {
+    accionesGrupoRef.current = seleccionMultiple.length > 0
+      ? { clonar: iniciarClonadoGrupo, pedirEliminar: () => setConfirmarEliminarGrupo(true), limpiar: limpiarGrupo }
+      : null;
+  });
+
   // Eventos del Mouse
   // Arrastre de piezas y pads. Con Alt sobre un pad se mueve solo ese pad.
   const iniciarArrastre = (e, comp) => {
@@ -2206,7 +2383,29 @@ export default function VisorMapeoPCB({
     arrastreRef.current = {
       compId: comp.id,
       padId: soloPad ? pad.id : null,
-      nodo: soloPad ? nodoPad : e.currentTarget,
+      nodos: [soloPad ? nodoPad : e.currentTarget],
+      inicio: null,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      dx: 0,
+      dy: 0,
+      activo: false
+    };
+  };
+
+  // Arrastrar cualquier elemento de la selección múltiple mueve el grupo entero
+  const iniciarArrastreGrupo = (e, comp) => {
+    const nodoPad = e.target.closest('[data-pad-id]');
+    const pad = nodoPad ? comp.pads.find(p => String(p.id) === nodoPad.getAttribute('data-pad-id')) : null;
+    const nodos = seleccionMultiple.map(s => {
+      const pieza = svgRef.current?.querySelector(`[data-comp-id="${CSS.escape(s.compId)}"]`);
+      return s.padId === null ? pieza : pieza?.querySelector(`[data-pad-id="${CSS.escape(String(s.padId))}"]`);
+    });
+    arrastreRef.current = {
+      compId: comp.id,
+      padClic: pad ? pad.id : comp.pads[0]?.id,
+      grupo: seleccionMultiple,
+      nodos: [...nodos, marcosGrupoRef.current].filter(Boolean),
       inicio: null,
       clientX: e.clientX,
       clientY: e.clientY,
@@ -2233,19 +2432,35 @@ export default function VisorMapeoPCB({
     const coords = getCanvasCoords(e);
     gesto.dx = Math.round(coords.x - gesto.inicio.x);
     gesto.dy = Math.round(coords.y - gesto.inicio.y);
-    gesto.nodo.setAttribute('transform', `translate(${gesto.dx} ${gesto.dy})`);
+    if (gesto.grupo && e.shiftKey) { // Shift: recto en horizontal o vertical
+      if (Math.abs(gesto.dx) >= Math.abs(gesto.dy)) gesto.dy = 0;
+      else gesto.dx = 0;
+    }
+    gesto.nodos.forEach(nodo => nodo.setAttribute('transform', `translate(${gesto.dx} ${gesto.dy})`));
   };
 
   const terminarArrastre = (cancelar = false) => {
     const gesto = arrastreRef.current;
     if (!gesto) return;
     arrastreRef.current = null;
-    gesto.nodo.removeAttribute('transform');
-    if (!gesto.activo) return;
+    gesto.nodos.forEach(nodo => nodo.removeAttribute('transform'));
+    if (!gesto.activo) {
+      if (gesto.grupo && !cancelar) { // clic normal sobre el grupo: queda solo esa pieza
+        limpiarGrupo();
+        setSelectedCompId(gesto.compId);
+        setSelectedPadId(gesto.padClic);
+      }
+      return;
+    }
+    omitirClicPadRef.current = Boolean(gesto.grupo);
     setIsDraggingComp(false);
     setDragCompId(null);
     if (cancelar || (!gesto.dx && !gesto.dy)) return;
     guardarSnapshotHistorial();
+    if (gesto.grupo) {
+      setComponentes(prev => moverSeleccion(prev, gesto.grupo, gesto.dx, gesto.dy));
+      return;
+    }
     setComponentes(prev => prev.map(c => {
       if (c.id !== gesto.compId) return c;
       return gesto.padId !== null ? moverPad(c, gesto.padId, gesto.dx, gesto.dy) : moverComponente(c, gesto.dx, gesto.dy);
@@ -2255,6 +2470,13 @@ export default function VisorMapeoPCB({
   // Ajuste fino con teclado. Devuelve false si no hay nada que mover, y la tecla conserva su uso normal.
   const moverConTeclado = (dx, dy, soloPad) => {
     if (!puedeEditarMapa || modoMedicionGuiada || tool !== 'select' || arrastreRef.current) return false;
+    if (seleccionMultiple.length > 0) {
+      const claveGrupo = JSON.stringify(seleccionMultiple);
+      if (ajusteTecladoRef.current?.clave !== claveGrupo || Date.now() - ajusteTecladoRef.current.t > 1000) guardarSnapshotHistorial();
+      ajusteTecladoRef.current = { clave: claveGrupo, t: Date.now() };
+      setComponentes(prev => moverSeleccion(prev, seleccionMultiple, dx, dy));
+      return true;
+    }
     const comp = componentes.find(c => c.id === selectedCompId);
     if (!comp) return false;
     const padId = soloPad && comp.pads.length > 1 ? selectedPadId : null;
@@ -2272,7 +2494,10 @@ export default function VisorMapeoPCB({
   };
   useEffect(() => {
     moverConTecladoRef.current = moverConTeclado;
-    cancelarArrastreRef.current = () => terminarArrastre(true);
+    cancelarArrastreRef.current = () => {
+      terminarArrastre(true);
+      terminarRecuadro(true);
+    };
   });
 
   const handleMouseDown = (e) => {
@@ -2351,7 +2576,14 @@ export default function VisorMapeoPCB({
       return;
     }
 
+    if (seleccionPosible && e.button === 0 && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      recuadroRef.current = { inicio: coords, clientX: e.clientX, clientY: e.clientY, rect: null };
+      return;
+    }
+
     if (tool === 'select') {
+      if (seleccionMultiple.length > 0) limpiarGrupo();
       // Clic en área vacía/fondo de la placa: desmarcar componente y pin seleccionado solo si no estamos en medición guiada ni estampado
       if (!modoMedicionGuiada && !pinFpcActivoParaVincular) {
         setSelectedCompId(null);
@@ -2404,6 +2636,11 @@ export default function VisorMapeoPCB({
 
     if (arrastreRef.current) {
       moverArrastre(e);
+      return;
+    }
+
+    if (recuadroRef.current) {
+      moverRecuadro(e);
       return;
     }
 
@@ -2572,6 +2809,11 @@ export default function VisorMapeoPCB({
 
     if (arrastreRef.current) {
       terminarArrastre();
+      return;
+    }
+
+    if (recuadroRef.current) {
+      terminarRecuadro();
       return;
     }
 
@@ -3064,7 +3306,7 @@ export default function VisorMapeoPCB({
     }
   }, [puedeEditarMapa, compActivo, modalGeneradorIcAbierto, icPreviewConfig]);
 
-  const activeNetName = (padActivo && padActivo.netName && padActivo.netName !== 'NC') ? padActivo.netName : null;
+  const activeNetName = (padActivo && padActivo.netName && padActivo.netName !== 'NC' && padActivo.netName !== 'SIN_NET') ? padActivo.netName : null;
 
   // Pads que comparten la misma red eléctrica propagable en la placa
   const padsMismaRed = useMemo(() => {
@@ -4363,12 +4605,6 @@ export default function VisorMapeoPCB({
     const orig = componentes.find(c => c && c.id === selectedCompId);
     if (!orig) return;
 
-    const prefix = TIPO_ABREVIATURAS[orig.tipo] || 'C';
-    const modelo = reunirComponentesModelo(componentes, sectores, sectorPlaca);
-    const nombreNuevo = orig.tipo === 'Pin_FPC' && (orig.pads || []).length === 1
-      ? siguientePinFpcSuelto(modelo, orig)
-      : siguienteDesignador(modelo, prefix);
-
     const cursorPos = lastMouseCanvasPosRef.current;
     let destX = cursorPos
       ? Math.round(cursorPos.x - (orig.w || 20) / 2)
@@ -4394,62 +4630,23 @@ export default function VisorMapeoPCB({
       if (Math.abs(destY - orig.y) <= 10) destY = Math.round(orig.y);
     }
 
-    let redPrincipalClon = null;
-    const nuevosPads = (orig.pads || []).map((p, idx) => {
-      const nNorm = normalizarNetName(p.netName);
-      const esGndONc = p.tipo === 'GND' || p.tipo === 'NC' || nNorm === 'GND' || nNorm === 'NC';
-
-      if (conMismaRed) {
-        if (!esGndONc && !redPrincipalClon && p.netName) redPrincipalClon = p.netName;
-        const { fpcRef, ...sinFpc } = p;
-        return {
-          ...sinFpc,
-          valorActualDiodo: '---',
-          valorActualVoltio: '---',
-          valorActualUa: '---',
-          valorActualOhmio: '---',
-          valorActual: '---'
-        };
-      }
-
-      // Modo Molde Limpio (Ctrl + D)
-      const { fpcRef, categoria, colorCustom, ...basePad } = p;
-      const nuevoNet = esGndONc
-        ? (nNorm === 'NC' ? 'NC' : 'GND')
-        : ((orig.pads || []).length === 1 ? nombreNuevo : `${nombreNuevo}_P${p.id || idx + 1}`);
-
-      return {
-        ...basePad,
-        netName: nuevoNet,
-        tipo: esGndONc ? (nNorm === 'NC' ? 'NC' : 'GND') : 'DATA',
-        valorSanoDiodo: esGndONc && nNorm === 'GND' ? '0.000' : '---',
-        valorSanoVoltio: '---',
-        valorSanoUa: '---',
-        valorSanoOhmio: '---',
-        valorActualDiodo: '---',
-        valorActualVoltio: '---',
-        valorActualUa: '---',
-        valorActualOhmio: '---',
-        valorSano: esGndONc && nNorm === 'GND' ? '0.000' : '---',
-        valorActual: '---'
-      };
-    });
-
-    const prefId = (orig.tipo === 'TestPoint' || orig.tipo === 'Pin_FPC') ? 'pin' : 'smd';
-    const nuevoComp = {
-      ...orig,
-      id: `${prefId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      nombre: nombreNuevo,
-      cara: orig.cara || caraPlaca,
+    const nuevoComp = clonarPieza(orig, {
+      modelo: reunirComponentesModelo(componentes, sectores, sectorPlaca),
+      prefijo: TIPO_ABREVIATURAS[orig.tipo] || 'C',
       x: destX,
       y: destY,
-      pads: nuevosPads
-    };
+      conMismaRed
+    });
+    nuevoComp.cara = orig.cara || caraPlaca;
+    const nombreNuevo = nuevoComp.nombre;
+    const redPrincipalClon = conMismaRed
+      ? nuevoComp.pads.find(p => p.tipo !== 'GND' && p.tipo !== 'NC' && esRedPropagable(p.netName))?.netName
+      : null;
 
     guardarSnapshotHistorial();
     setComponentes(prev => [...prev, nuevoComp]);
     setSelectedCompId(nuevoComp.id);
-    setSelectedPadId(nuevosPads[0]?.id || '1');
+    setSelectedPadId(nuevoComp.pads[0]?.id || '1');
     setAvisoHudInline({
       tipo: 'exito',
       texto: conMismaRed
@@ -5043,7 +5240,7 @@ export default function VisorMapeoPCB({
             justifyContent: 'space-between',
             gap: '8px',
             padding: '0 12px',
-            height: '34px',
+            minHeight: '34px',
             backgroundColor: '#0d0f13',
             borderBottom: '1px solid #1f242d',
             flexShrink: 0,
@@ -5119,6 +5316,7 @@ export default function VisorMapeoPCB({
               <button
                 type="button"
                 onClick={() => cadFileInputRef.current && cadFileInputRef.current.click()}
+                disabled={leyendoPdf}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -5132,9 +5330,9 @@ export default function VisorMapeoPCB({
                   fontWeight: 600,
                   cursor: 'pointer'
                 }}
-                title="Abrir archivo Boardview local (.bvr, .brd ASCII, .cad, .asc, .json)"
+                title="Abrir un plano PDF o un archivo Boardview (.bvr, .brd ASCII, .cad, .asc, .json) de tu PC. No se sube."
               >
-                <Upload size={12} /> Abrir CAD
+                <Upload size={12} /> {leyendoPdf ? 'Leyendo...' : 'PDF/CAD'}
               </button>
 
               <button
@@ -5161,7 +5359,7 @@ export default function VisorMapeoPCB({
               <input
                 ref={cadFileInputRef}
                 type="file"
-                accept=".bvr,.brd,.cad,.asc,.json"
+                accept=".pdf,.bvr,.brd,.cad,.asc,.json"
                 style={{ display: 'none' }}
                 onChange={cargarArchivoCadLocal}
               />
@@ -6158,6 +6356,9 @@ export default function VisorMapeoPCB({
           puedeAdoptar={puedeEditarMapa}
           onVolver={volverAMiPlaca}
           onAdoptar={confirmarReemplazoPorExterna}
+          pdf={placaExterna.pdf}
+          ocupado={leyendoPdf}
+          onCambiarPagina={cambiarPaginaPdf}
         />
       )}
 
@@ -6674,6 +6875,7 @@ export default function VisorMapeoPCB({
             onMouseLeave={() => {
               setIsPanning(false);
               terminarArrastre();
+              terminarRecuadro(true);
               setHoveredComp(null);
               lastMouseCanvasPosRef.current = null;
               if (selloGhostGroupRef.current) selloGhostGroupRef.current.style.display = 'none';
@@ -8066,10 +8268,29 @@ export default function VisorMapeoPCB({
                   return (
                     <g
                       key={comp.id}
+                      data-comp-id={comp.id}
                       onMouseDown={(e) => {
+                        omitirClicPadRef.current = false;
                         if (modoConectarPistas) {
                           e.stopPropagation();
                           return;
+                        }
+                        if (seleccionPosible && e.button === 0 && (e.ctrlKey || e.metaKey)) {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          omitirClicPadRef.current = true;
+                          alternarEnGrupo(e, comp);
+                          return;
+                        }
+                        if (seleccionMultiple.length > 0 && e.button === 0) {
+                          const idPad = e.target.closest('[data-pad-id]')?.getAttribute('data-pad-id') ?? null;
+                          const pad = comp.pads.find(p => String(p.id) === idPad);
+                          if (estaSeleccionado(seleccionMultiple, comp.id, pad ? pad.id : null)) {
+                            e.stopPropagation();
+                            iniciarArrastreGrupo(e, comp);
+                            return;
+                          }
+                          limpiarGrupo();
                         }
                         if (tool === 'select') {
                           e.stopPropagation();
@@ -8392,6 +8613,10 @@ export default function VisorMapeoPCB({
                               }}
                               onClick={(e) => {
                                 e.stopPropagation();
+                                if (omitirClicPadRef.current) {
+                                  omitirClicPadRef.current = false;
+                                  return;
+                                }
                                 if (modoFusionPadOrigen) {
                                   fusionarDosPadsEnSmd(modoFusionPadOrigen.compId, comp.id, modoFusionPadOrigen.tipoDestino);
                                   return;
@@ -8415,9 +8640,8 @@ export default function VisorMapeoPCB({
                                   if (!esModoVista) setSidebarAbierto(true);
                                 }
                               }}
-                              onMouseEnter={(e) => actualizarCoordenadasHover(e, comp, pad)}
-                              onMouseMove={(e) => actualizarCoordenadasHover(e, comp, pad)}
-                              onMouseLeave={() => setHoveredComp(null)}
+                              onMouseEnter={(e) => mostrarTooltipPad(e, comp, pad)}
+                              onMouseLeave={() => { if (esModoVista) setHoveredComp(null); }}
                             />
 
                             {/* Número o identificador de pin legible dentro del pad */}
@@ -8599,6 +8823,23 @@ export default function VisorMapeoPCB({
                     onEliminarArista={eliminarAristaRed}
                     onResetearNodosArista={resetearNodosAristaRed}
                     obtenerCategoriaInfo={obtenerColorRed}
+                  />
+                )}
+
+                {seleccionPosible && (
+                  <CapaSeleccionMultiple
+                    componentes={componentesVisibles}
+                    seleccion={seleccionMultiple}
+                    colocando={Boolean(clonesPorColocar) && seleccionMultiple.length > 0}
+                    marcosRef={marcosGrupoRef}
+                    recuadroRef={recuadroNodoRef}
+                    lecturaRef={lecturaClonesRef}
+                    contenedorRef={svgContainerRef}
+                    cursorInicial={clonesPorColocar?.cursor || null}
+                    ultimoDesplazamiento={ultimoDesplazamiento}
+                    getCanvasCoords={getCanvasCoords}
+                    onColocar={colocarClonesGrupo}
+                    onCancelar={() => setClonesPorColocar(null)}
                   />
                 )}
 
@@ -8785,148 +9026,39 @@ export default function VisorMapeoPCB({
               </g>
             </svg>
 
-            {/* TOOLTIP EN HOVER PRO (solo en Modo Consulta para no estorbar al editar o medir) */}
-            {esModoVista && hoveredComp && (() => {
+            {seleccionMultiple.length > 0 && (
+              <BarraSeleccionMultiple
+                cantidad={seleccionMultiple.length}
+                colocando={Boolean(clonesPorColocar)}
+                puedeRepetir={Boolean(ultimoDesplazamiento)}
+                confirmando={confirmarEliminarGrupo}
+                lecturaRef={lecturaClonesRef}
+                elevada={Boolean(reproduccionActiva)}
+                onClonar={iniciarClonadoGrupo}
+                onPedirEliminar={() => setConfirmarEliminarGrupo(true)}
+                onEliminar={eliminarGrupo}
+                onCancelarEliminar={() => setConfirmarEliminarGrupo(false)}
+                onCancelarColocar={() => setClonesPorColocar(null)}
+                onLimpiar={limpiarGrupo}
+              />
+            )}
+
+            {/* Ficha del pad bajo el cursor (solo en Consulta, para no estorbar al editar o medir) */}
+            {esModoVista && hoveredComp && !isPanning && (() => {
               const { comp, pad } = hoveredComp;
-
-              // Diagnóstico visual inteligente
-              let badgeInfo = { texto: 'PENDIENTE DE MEDIR', color: '#9ca3af', bg: 'rgba(156,163,175,0.15)', border: '#4b5563' };
-              if (pad.tipo === 'GND') {
-                badgeInfo = { texto: 'GND • TIERRA', color: '#9ca3af', bg: 'rgba(75,85,99,0.3)', border: '#6b7280' };
-              } else if (pad.tipo === 'NC') {
-                badgeInfo = { texto: 'NO CONECTADO (NC)', color: '#60a5fa', bg: 'rgba(37,99,235,0.2)', border: '#3b82f6' };
-              } else {
-                let valAct = '---';
-                let valSano = '---';
-                if (activeScale === 'diodo') { valAct = pad.valorActualDiodo; valSano = pad.valorSanoDiodo; }
-                else if (activeScale === 'voltio') { valAct = pad.valorActualVoltio; valSano = pad.valorSanoVoltio; }
-                else if (activeScale === 'ua') { valAct = pad.valorActualUa; valSano = pad.valorSanoUa; }
-                else if (activeScale === 'ohmio') { valAct = pad.valorActualOhmio; valSano = pad.valorSanoOhmio; }
-
-                if (valAct === 'OL') {
-                  badgeInfo = { texto: 'LÍNEA ABIERTA (O.L.)', color: '#f97316', bg: 'rgba(249,115,22,0.2)', border: '#f97316' };
-                } else if (valAct && valAct !== '---') {
-                  const numAct = parseFloat(valAct);
-                  const numSano = parseFloat(valSano);
-                  if (!isNaN(numAct)) {
-                    if (activeScale === 'diodo') {
-                      if (numAct < 0.050) badgeInfo = { texto: ' CORTO DETECTADO', color: '#ef4444', bg: 'rgba(239,68,68,0.2)', border: '#ef4444' };
-                      else if (!isNaN(numSano) && Math.abs(numAct - numSano) <= 0.040) badgeInfo = { texto: ' VALOR SANO / NORMAL', color: '#10b981', bg: 'rgba(16,185,129,0.2)', border: '#10b981' };
-                      else badgeInfo = { texto: ' VALOR ALTERADO', color: '#eab308', bg: 'rgba(234,179,8,0.2)', border: '#eab308' };
-                    } else if (activeScale === 'ua') {
-                      if (numAct > 2000) badgeInfo = { texto: ' CONSUMO ALTO / FUGA', color: '#ef4444', bg: 'rgba(239,68,68,0.2)', border: '#ef4444' };
-                      else if (!isNaN(numSano) && Math.abs(numAct - numSano) <= 50) badgeInfo = { texto: ' CONSUMO NORMAL', color: '#10b981', bg: 'rgba(16,185,129,0.2)', border: '#10b981' };
-                      else badgeInfo = { texto: ' CONSUMO ALTERADO', color: '#eab308', bg: 'rgba(234,179,8,0.2)', border: '#eab308' };
-                    } else {
-                      badgeInfo = { texto: `MEDIDO: ${valAct}`, color: '#38bdf8', bg: 'rgba(0,255,255,0.15)', border: '#38bdf8' };
-                    }
-                  }
-                }
-              }
-
-              const totalPadsEnLinea = (pad.netName && pad.netName !== 'GND' && pad.netName !== 'NC')
-                ? componentes.flatMap(c => c.pads).filter(p => p.netName === pad.netName).length
-                : 0;
-
+              const norm = normalizarNetName(pad.netName);
               return (
-                <div
-                  style={{
-                    ...styles.tooltip,
-                    left: `${hoveredCoords.x}px`,
-                    top: `${hoveredCoords.y}px`
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1f242d', paddingBottom: '6px', marginBottom: '8px' }}>
-                    <div>
-                      <span style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '0.9rem' }}>{comp.nombre}</span>
-                      <span style={{ fontSize: '0.7rem', color: '#9ca3af', marginLeft: '6px' }}>({comp.tipo})</span>
-                    </div>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: '#161920', color: '#e5e7eb', padding: '2px 7px', borderRadius: '5px', border: '1px solid #1f242d' }}>
-                      Pin {pad.id}
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Pista / Net:</span>
-                      <strong style={{ fontSize: '0.72rem', color: '#38bdf8', background: 'rgba(0,255,255,0.1)', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(0,255,255,0.25)' }}>
-                        {pad.netName || 'NC'}
-                      </strong>
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Tipo Línea:</span>
-                      {(() => {
-                        const catInfo = obtenerCategoriaInfo(pad.netName || pad.tipo, pad, themeColores);
-                        return (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                            <span style={{
-                              display: 'inline-block',
-                              width: '8px',
-                              height: '8px',
-                              borderRadius: '50%',
-                              backgroundColor: catInfo.color,
-                              flexShrink: 0
-                            }} />
-                            <span style={{ fontSize: '0.68rem', color: catInfo.color, fontWeight: 'bold' }}>
-                              {catInfo.label}
-                            </span>
-                          </div>
-                        );
-                      })()}
-                    </div>
-
-                    {/* Badge de Diagnóstico */}
-                    <div style={{
-                      marginTop: '2px',
-                      padding: '4px 8px',
-                      borderRadius: '6px',
-                      backgroundColor: badgeInfo.bg,
-                      border: `1px solid ${badgeInfo.border}`,
-                      color: badgeInfo.color,
-                      fontSize: '0.68rem',
-                      fontWeight: 'bold',
-                      textAlign: 'center',
-                      letterSpacing: '0.03em'
-                    }}>
-                      {badgeInfo.texto}
-                    </div>
-
-                    {/* Conectados a la misma pista */}
-                    {totalPadsEnLinea > 1 && (
-                      <div style={{ fontSize: '0.65rem', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-                        <span> Conectado a <strong>{totalPadsEnLinea} pads</strong> en esta línea</span>
-                      </div>
-                    )}
-
-                    {/* Tabla 4 escalas */}
-                    <div style={{ marginTop: '4px', borderTop: '1px dashed #1f242d', paddingTop: '6px' }}>
-                      <div style={{ fontSize: '0.65rem', color: '#9ca3af', marginBottom: '4px', fontWeight: 'bold' }}>Valores Sano vs Actual:</div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px', textAlign: 'center' }}>
-                        <div style={{ background: activeScale === 'diodo' ? 'rgba(59,130,246,0.2)' : '#111317', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'diodo' ? '1px solid #3b82f6' : '1px solid #161920' }}>
-                          <div style={{ fontSize: '0.6rem', color: '#60a5fa', fontWeight: 'bold' }}>Diodo</div>
-                          <div style={{ fontSize: '0.68rem', color: '#10b981', fontWeight: 'bold' }}>{pad.valorSanoDiodo || '---'}</div>
-                          <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualDiodo || '---'}</div>
-                        </div>
-                        <div style={{ background: activeScale === 'voltio' ? 'rgba(239,68,68,0.2)' : '#111317', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'voltio' ? '1px solid #ef4444' : '1px solid #161920' }}>
-                          <div style={{ fontSize: '0.6rem', color: '#f87171', fontWeight: 'bold' }}>Voltio</div>
-                          <div style={{ fontSize: '0.68rem', color: '#3b82f6', fontWeight: 'bold' }}>{pad.valorSanoVoltio || '---'}</div>
-                          <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualVoltio || '---'}</div>
-                        </div>
-                        <div style={{ background: activeScale === 'ua' ? 'rgba(16,185,129,0.2)' : '#111317', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'ua' ? '1px solid #10b981' : '1px solid #161920' }}>
-                          <div style={{ fontSize: '0.6rem', color: '#34d399', fontWeight: 'bold' }}>uA</div>
-                          <div style={{ fontSize: '0.68rem', color: '#eab308', fontWeight: 'bold' }}>{pad.valorSanoUa || '---'}</div>
-                          <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualUa || '---'}</div>
-                        </div>
-                        <div style={{ background: activeScale === 'ohmio' ? 'rgba(168,85,247,0.2)' : '#111317', padding: '3px 2px', borderRadius: '4px', border: activeScale === 'ohmio' ? '1px solid #a855f7' : '1px solid #161920' }}>
-                          <div style={{ fontSize: '0.6rem', color: '#c084fc', fontWeight: 'bold' }}>Ohmios</div>
-                          <div style={{ fontSize: '0.68rem', color: '#a855f7', fontWeight: 'bold' }}>{pad.valorSanoOhmio || '---'}</div>
-                          <div style={{ fontSize: '0.62rem', color: '#e5e7eb' }}>{pad.valorActualOhmio || '---'}</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <TooltipPad
+                  comp={comp}
+                  pad={pad}
+                  familia={obtenerCategoriaInfo(pad.netName || pad.tipo, pad, themeColores)}
+                  escala={activeScale}
+                  padsEnLinea={esRedPropagable(pad.netName)
+                    ? componentes.reduce((n, c) => n + c.pads.filter(p => normalizarNetName(p.netName) === norm).length, 0)
+                    : 0}
+                  cursorRef={cursorTooltipRef}
+                  contenedorRef={svgContainerRef}
+                />
               );
             })()}
 
@@ -11444,21 +11576,6 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: '10px'
-  },
-  tooltip: {
-    position: 'absolute',
-    pointerEvents: 'none',
-    backgroundColor: 'rgba(17, 24, 39, 0.96)',
-    backdropFilter: 'blur(10px)',
-    border: '1.5px solid #1f242d',
-    borderRadius: '10px',
-    padding: '12px 14px',
-    zIndex: 999,
-    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.7), 0 0 15px rgba(0, 255, 255, 0.1)',
-    width: '275px',
-    fontSize: '0.75rem',
-    color: '#e5e7eb',
-    lineHeight: '1.4'
   },
   sidebar: {
     width: '390px',

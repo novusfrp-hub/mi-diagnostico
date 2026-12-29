@@ -82,6 +82,24 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     ]
   },
   {
+    id: 'seleccion-multiple',
+    titulo: 'Seleccionar y Clonar Varios Pads o Piezas',
+    categoria: 'edicion',
+    modos: ['Estudio'],
+    atajos: ['Ctrl + Clic', 'Ctrl + Arrastrar', 'Ctrl + D', 'Ctrl + Shift + D', 'Shift', 'Enter', 'Supr', 'Esc'],
+    tags: ['seleccion multiple', 'varios', 'grupo', 'recuadro', 'clonar', 'copiar', 'duplicar', 'fila', 'columna', 'horizontal', 'vertical', 'recto', 'crear fpc', 'pines', 'pads', 'repetir'],
+    resumen: 'Selecciona varios pads o piezas a la vez para clonarlos, moverlos o eliminarlos juntos. Sirve para armar un FPC por filas.',
+    pasos: [
+      'En Modo Estudio, con la herramienta "Puntero", pulsa Ctrl + clic en cada pad o pieza. Otro Ctrl + clic lo quita. También puedes mantener Ctrl y arrastrar un recuadro desde una zona vacía.',
+      'En un conector, Ctrl + clic sobre un pin toma solo ese pin, y sobre el cuerpo toma el conector entero. En las demás piezas se toma siempre la pieza completa.',
+      'Ctrl + D prepara los clones, que siguen al ratón. Mantén Shift para que vayan rectos en horizontal o vertical y haz clic para colocarlos. Esc cancela.',
+      'Los clones quedan seleccionados. Para seguir a la misma distancia pulsa Ctrl + D y después Enter, tantas veces como filas necesites.',
+      'Los clones reciben nombres y redes nuevos, y conservan GND y NC. Los pines FPC sueltos siguen la numeración (J?1_P5, J?1_P6). Los pines clonados dentro de un conector se añaden a ese mismo conector.',
+      'Ctrl + Shift + D conserva las redes y los valores sanos del original.',
+      'Arrastra cualquiera de los seleccionados para mover el grupo (Shift lo mantiene recto), usa Shift + Flechas para moverlo 1 px, o Supr para eliminarlo con confirmación. Ctrl + Z lo deshace en un solo paso.'
+    ]
+  },
+  {
     id: 'duplicar-clonar',
     titulo: 'Duplicar / Clonar Componentes',
     categoria: 'edicion',
@@ -124,7 +142,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     pasos: [
       'En Modo Consulta, cambia el conmutador "2D | 3D" a "3D". Inicia automáticamente en Modo Bitmap.',
       'Usa clic izquierdo y arrastra para rotar 360°, rueda del mouse para zoom y clic derecho para desplazar.',
-      'En la barra inferior 3D alterna "IC: Montado | Rayos X | Sin IC" para ver el encapsulado opaco con su disco blanco Pin 1, traslúcido viendo los balls debajo (clicables), o levantado mostrando solo los pads sobre la PCB.',
+      'En la barra inferior 3D alterna "IC: Montado | Rayos X | Sin IC" para ver el encapsulado opaco con su disco blanco Pin 1, traslúcido con todas sus aristas marcadas y los balls visibles debajo (clicables), o levantado mostrando solo los pads sobre la PCB.',
       'Haz clic sobre cualquier pad, ball BGA, lug de conector, TestPoint o extremo de resistencia/capacitor para iluminar únicamente los terminales de esa línea en rojo coral (#ef4444).',
       'La píldora superior muestra siempre el nombre de la línea activa y el total de puntos; pulsa su botón × para limpiar la selección.'
     ]
@@ -155,6 +173,23 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     pasos: [
       'Por defecto la barra superior muestra en una sola línea el estado en vivo de DMM y MC-Meter junto a sus botones rápidos de Conectar/Desconectar.',
       'Haz clic en "Instrumentos" a la derecha para desplegar o plegar ambos displays completos; tu preferencia se guarda automáticamente en el navegador.'
+    ]
+  },
+  {
+    id: 'pdf-a-placa',
+    titulo: 'Crear la placa desde un plano PDF (PDF/CAD)',
+    categoria: 'documentos',
+    modos: ['Consulta'],
+    atajos: [],
+    tags: ['pdf', 'plano', 'layout', 'convertir', 'importar', 'abrir pdf', 'placa', '3d', 'bitmap', 'contorno', 'ubicacion', 'componentes', 'calcar'],
+    resumen: 'Lee el plano de ubicación de piezas de un PDF y coloca el contorno y las piezas con su nombre, tamaño y tipo. Se procesa en tu PC: el PDF no se sube.',
+    pasos: [
+      'En Modo Consulta pulsa "PDF/CAD" y elige el PDF. Se convierte la página 1.',
+      'Si el plano está en otra página, usa las flechas de página de la franja superior.',
+      'Revisa el resultado en 2D o en 3D. En 3D el alto de cada pieza es aproximado: se calcula por su tipo y su tamaño.',
+      'El plano no trae redes ni pines: los chips y conectores quedan sin pads, y las piezas de dos terminales reciben un pad en cada extremo marcado SIN_NET (línea sin identificar).',
+      'Es una vista temporal. Pulsa "Volver a mi placa" para salir, o "Usar en este modelo" para reemplazar el sector actual. Hazlo en un sector sin foto: las piezas del plano no coinciden con una foto ya cargada.',
+      'El PDF debe ser vectorial, con nombres que se puedan seleccionar. Un plano escaneado no se puede convertir. Se omiten blindajes, agujeros y separadores.'
     ]
   },
   {
@@ -213,6 +248,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     resumen: 'Encuentra cualquier componente o línea al instante, salta pad por pad a lo largo de la red activa y personaliza la paleta de 16 familias eléctricas.',
     pasos: [
       'Pulsa Ctrl + K (o haz clic en el buscador superior) para filtrar cualquier designador (R1401, TP1) o red (VBUS, I2C).',
+      'Pasa el ratón por un pad en 2D para ver su línea, familia, estado y las escalas que tengan valor.',
       'Al seleccionar una línea, usa las flechas ← / → (o los botones < Anterior | Siguiente > abajo) para recorrer cada pad de la red.',
       'Revisa la sección "Dónde medir" en el inspector derecho para ver primero los puntos físicamente más accesibles (TestPoints, FPC y pasivos).',
       'Pulsa "Colores" en la sub-barra para elegir entre el tema clásico o la paleta de 16 familias (gris reservado para GND y rojo coral solo para selección activa).',
@@ -242,7 +278,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     tags: ['cad', 'boardview', 'bvr', 'brd', 'asc', 'importar', 'archivo', 'demo', 'placa demo', 'vista temporal', 'volver a mi placa', 'reemplazar', 'usar en este modelo'],
     resumen: 'Carga archivos Boardview CAD estándar directamente en el navegador para visualizar su contorno, pines y redes en 2D y 3D sin depender de servidores externos.',
     pasos: [
-      'En Modo Consulta, pulsa "Abrir CAD" o "Demo" en la barra superior.',
+      'En Modo Consulta, pulsa "PDF/CAD" o "Demo" en la barra superior.',
       'Selecciona un archivo .bvr, .brd (ASCII), .cad, .asc o .json desde tu PC, o carga la placa demo integrada para probar.',
       'El archivo se abre como vista temporal: tu placa queda intacta y nada se guarda en el modelo. Pulsa "Volver a mi placa" para recuperarla tal como estaba, con sus pistas, secuencias e historial.',
       'Mientras la vista temporal está abierta no se puede cambiar, reasignar ni eliminar sectores.',
@@ -307,7 +343,8 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'R: Rota 90° el componente seleccionado o el fantasma del Sello SMD en 1 Clic.',
       'Alt + Rueda: Ajusta el tamaño del Sello SMD en 1 Clic en vivo sobre la foto.',
       'Shift: Bloquea ángulos 0°/45°/90° en Contorno PCB y alinea recto en dibujo de 2 pasos.',
-      'Shift + Flechas: Mueve la pieza seleccionada 1 px. Alt + Flechas: mueve solo el pad seleccionado (Estudio).',
+      'Ctrl + clic: Selecciona varios pads o piezas. Ctrl + arrastrar en una zona vacía: selecciona con recuadro (Estudio).',
+      'Shift + Flechas: Mueve la pieza o el grupo seleccionado 1 px. Alt + Flechas: mueve solo el pad seleccionado (Estudio).',
       'Supr (Delete): Solicita confirmación para eliminar el componente seleccionado (Estudio).',
       '← / →: Navega los pads de la línea activa (Consulta) o de Medir en Orden (Diagnóstico).',
       'Esc: Cancela la herramienta activa, cierra modales o limpia la selección.'

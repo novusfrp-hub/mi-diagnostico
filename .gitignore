@@ -42,3 +42,6 @@ next-env.d.ts
 
 .vercel
 .env*.local
+
+# Esquematicos PDF de prueba: solo en esta PC, no subir a GitHub ni Vercel
+/pdfs/

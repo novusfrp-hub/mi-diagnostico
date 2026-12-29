@@ -47,6 +47,16 @@ function obtenerConfigAlturaTipo(tipo) {
   }
 }
 
+// Alto máximo respecto al lado corto de la pieza. Evita que una pieza diminuta se vea como una torre.
+const PROPORCION_ALTO = { IC: 0.4, Conector: 0.5, Bobina: 0.8, Capacitor: 0.9, Resistencia: 0.4, Diodo: 0.5, Transistor: 0.5 };
+
+/** Alto estimado por tipo y tamaño (medidas en unidades 3D). */
+function alturaPieza(tipo, ancho, fondo) {
+  const { h } = obtenerConfigAlturaTipo(tipo);
+  const proporcion = PROPORCION_ALTO[tipo];
+  return proporcion ? Math.max(0.18, Math.min(h, Math.min(ancho, fondo) * proporcion)) : h;
+}
+
 /**
  * Agrupa Pin_FPC adyacentes de la misma red activa en un solo punto representativo
  * para mostrar una única etiqueta compacta (ej. "5 pines") en vez de apilar 5-6 etiquetas encima.
@@ -638,7 +648,7 @@ export default function Visor3DProceduralPCB({
       const cfg = obtenerConfigAlturaTipo(comp.tipo);
       const cw = Math.max(0.45, comp.w * normScale);
       const ch = Math.max(0.45, comp.h * normScale);
-      const hVol = cfg.h;
+      const hVol = alturaPieza(comp.tipo, cw, ch);
       const cx3d = to3dX(comp.x + comp.w / 2);
       const cz3d = to3dZ(comp.y + comp.h / 2);
       const cy3d = dir * (boardThick / 2 + hVol / 2 + 0.05);
@@ -698,8 +708,15 @@ export default function Visor3DProceduralPCB({
           scene.add(dotMesh);
           disposables.push(dotGeo);
 
-          // Contorno perimetral (rojo si activo, o sutil en Rayos X para delimitar el chip)
-          if (estaActivo || modoVistaIC3D === 'rayos_x') {
+          // Rayos X: las 12 aristas del encapsulado. Montado: solo el contorno superior si está activo
+          if (modoVistaIC3D === 'rayos_x') {
+            const eGeo = new THREE.EdgesGeometry(geo);
+            const eMat = new THREE.LineBasicMaterial({ color: estaActivo ? COLOR_SELECCION_3D : 0x94a3b8 });
+            const aristas = new THREE.LineSegments(eGeo, eMat);
+            aristas.position.copy(mesh.position);
+            scene.add(aristas);
+            disposables.push(eGeo, eMat);
+          } else if (estaActivo) {
             const yBorder = dir * (boardThick / 2 + ballLift + hVol + 0.04);
             const hw = cw / 2;
             const hh = ch / 2;
@@ -710,7 +727,7 @@ export default function Visor3DProceduralPCB({
               new THREE.Vector3(cx3d - hw, yBorder, cz3d + hh)
             ];
             const bGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
-            const bMat = new THREE.LineBasicMaterial({ color: estaActivo ? COLOR_SELECCION_3D : 0x4b5563 });
+            const bMat = new THREE.LineBasicMaterial({ color: COLOR_SELECCION_3D });
             scene.add(new THREE.LineLoop(bGeo, bMat));
             disposables.push(bGeo, bMat);
           }
@@ -960,10 +977,10 @@ export default function Visor3DProceduralPCB({
         const el = labelRefsMap.current.get(item.key);
         if (!el) return;
         const dir = item.cara === 'B' ? -1 : 1;
-        const cfg = obtenerConfigAlturaTipo(item.tipo);
+        const alto = alturaPieza(item.tipo, item.comp.w * normScale, item.comp.h * normScale);
         projVec.set(
           to3dX(item.x),
-          dir * (boardThick / 2 + cfg.h + 0.8),
+          dir * (boardThick / 2 + alto + 0.8),
           to3dZ(item.y)
         );
         projVec.project(camera);

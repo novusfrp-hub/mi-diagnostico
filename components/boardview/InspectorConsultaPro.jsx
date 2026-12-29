@@ -411,10 +411,16 @@ export default function InspectorConsultaPro({
                 SELECCIÓN
               </div>
               <h3 style={{ margin: '4px 0', fontSize: '1.05rem', fontWeight: 600, color: '#f3f4f6' }}>
-                Selecciona un punto
+                {compActivo ? (
+                  <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace" }}>{compActivo.nombre}</span>
+                ) : 'Selecciona un punto'}
               </h3>
               <p style={{ margin: 0, fontSize: '0.76rem', color: '#8b92a5', lineHeight: 1.45 }}>
-                Explora la placa o utiliza el buscador (<span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", color: '#cbd5e1' }}>Ctrl+K</span>).
+                {compActivo && compActivo.pads.length === 0 ? (
+                  <>{compActivo.tipo} · Cara {compActivo.cara || 'A'}. Esta pieza todavía no tiene pads.</>
+                ) : (
+                  <>Explora la placa o utiliza el buscador (<span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", color: '#cbd5e1' }}>Ctrl+K</span>).</>
+                )}
               </p>
             </div>
 
