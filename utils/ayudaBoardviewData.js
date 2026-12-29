@@ -217,9 +217,12 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     categoria: 'vista3d',
     modos: ['Consulta', 'Estudio'],
     atajos: [],
-    tags: ['unir', 'caras', 'voltear', 'placa superior', 'sandwich', 'doble placa', 'interposer', 'inp', 'inp13000', 'franja', 'separador', 'montada', 'separada', 'oculta', 'ensamble'],
+    tags: ['unir', 'caras', 'intercambiar caras', 'cara a', 'cara b', 'al reves', 'top', 'bottom', 'marco', 'voltear', 'placa superior', 'sandwich', 'doble placa', 'interposer', 'inp', 'inp13000', 'franja', 'separador', 'montada', 'separada', 'oculta', 'ensamble'],
     resumen: 'Une las páginas de un plano PDF que son caras de la misma placa y monta en 3D la placa que descansa encima, con la franja que las separa.',
     pasos: [
+      'La Cara A es la que ves al abrir el equipo; la Cara B va contra el marco. La placa superior es otra placa, montada sobre la cara que lleva la franja.',
+      'Con franja separadora (INP), su cara queda siempre como Cara A. Sin franja, el plano no dice cuál mira hacia ti y se toma la primera página.',
+      'Si quedaron al revés, en Modo Estudio pulsa "Intercambiar caras". Cambia piezas, pistas, fotos y contorno sin perder mediciones; pulsarlo otra vez lo deshace. Borra los pasos anteriores de Ctrl + Z. Después guarda el modelo.',
       'Al abrir el PDF se comparan los contornos. Dos páginas se unen como Cara A y Cara B solo si, al voltear una, su forma coincide con la otra. Si la unión no es correcta, pulsa "Ver por páginas"; "Unir caras" la vuelve a hacer.',
       'Si el plano trae la franja separadora (nombre que empieza por INP), se dibuja como un anillo en su cara. La página cuya forma encaja en esa franja se reconoce como placa superior.',
       'Al pulsar "Usar en este modelo", la placa principal queda en el sector actual y la superior en el sector "Placa superior". Antes se avisa de todo lo que se reemplaza. Cada una se edita y se mide por separado.',

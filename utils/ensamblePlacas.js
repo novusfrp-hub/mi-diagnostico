@@ -97,6 +97,30 @@ function moverPieza(c, { k, dx, dy }) {
   };
 }
 
+/**
+ * La Cara A pasa a ser la B y al revés. Hacerlo dos veces deja todo como estaba.
+ * Recibe y devuelve { componentes, contorno, rutasRedes, ensamble }; no toca nada más de las piezas.
+ */
+export function intercambiarCaras({ componentes, contorno, rutasRedes, ensamble }) {
+  const otra = (cara) => (cara === 'B' ? 'A' : 'B');
+  return {
+    componentes: componentes.map((c) => ({ ...c, cara: otra(c.cara) })),
+    // El contorno se guarda visto desde la Cara A
+    contorno: ensamble?.ejeB ? reflejar(contorno || [], ensamble.ejeB) : (contorno || []),
+    // Las pistas se guardan por cara: "A__VBAT"
+    rutasRedes: Object.fromEntries(Object.entries(rutasRedes || {}).map(([clave, ruta]) => (
+      [/^[AB]__/.test(clave) ? otra(clave[0]) + clave.slice(1) : clave, ruta]
+    ))),
+    ensamble: ensamble?.franja ? { ...ensamble, franja: { ...ensamble.franja, cara: otra(ensamble.franja.cara) } } : ensamble
+  };
+}
+
+/** Si sus caras se intercambian, la placa que va montada encima sigue sobre el mismo lado. */
+export const conMontajeVolteado = (ensamble) => ({
+  ...ensamble,
+  montadaEn: { ...ensamble.montadaEn, cara: ensamble.montadaEn.cara === 'B' ? 'A' : 'B' }
+});
+
 /** Un plano suelto como placa de una sola cara. */
 export function partesPorPagina(planos) {
   return planos.map(({ pagina, placa }) => ({
@@ -117,6 +141,8 @@ export function partesPorPagina(planos) {
  * Junta los planos que forman una misma placa. Devuelve partes:
  * { id, titulo, paginas, placa, sobre?: id de la parte que la sostiene }.
  * Solo une cuando los contornos encajan; lo demás queda como un plano por página.
+ * La Cara A es la que mira al técnico: la que lleva la franja. Sin franja no se sabe, y es la primera página.
+ * En una parte de dos caras, `paginas` va en orden [Cara A, Cara B].
  */
 export function juntarPlanos(planos) {
   const sueltas = partesPorPagina(planos);
@@ -138,14 +164,24 @@ export function juntarPlanos(planos) {
     const franja = otra.placa.franja
       ? { nombre: otra.placa.franja.nombre, cara: 'B', puntos: llevar(otra.placa.franja.puntos, mapa).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })) }
       : (plano.placa.franja ? { ...plano.placa.franja, cara: 'A' } : null);
+    const unida = {
+      componentes: [...plano.placa.componentes, ...otra.placa.componentes.map((c) => moverPieza(c, mapa))],
+      contorno: plano.placa.outline,
+      rutasRedes: plano.placa.rutasRedes,
+      ensamble: { ejeB: ejeDe(plano.placa.outline), ...(franja ? { franja } : {}) }
+    };
+    const voltear = franja?.cara === 'B';
+    const { componentes, contorno, rutasRedes, ensamble } = voltear ? intercambiarCaras(unida) : unida;
     partes.push({
       id: `p${plano.pagina}-${otra.pagina}`,
       titulo: `Págs. ${plano.pagina} y ${otra.pagina}`,
-      paginas: [plano.pagina, otra.pagina],
+      paginas: voltear ? [otra.pagina, plano.pagina] : [plano.pagina, otra.pagina],
       placa: {
         ...plano.placa,
-        componentes: [...plano.placa.componentes, ...otra.placa.componentes.map((c) => moverPieza(c, mapa))],
-        ensamble: { ejeB: ejeDe(plano.placa.outline), ...(franja ? { franja } : {}) }
+        componentes,
+        outline: contorno,
+        rutasRedes,
+        ensamble
       }
     });
   });
@@ -170,7 +206,7 @@ export function juntarPlanos(planos) {
       ...candidata.placa,
       ensamble: { ...candidata.placa.ensamble, montadaEn: { cara: franja.cara, k: Math.round(k * 1e5) / 1e5, dx: redondo(dx), dy: redondo(dy) } }
     };
-    base.titulo = `Principal · ${base.paginas.length > 1 ? `págs. ${base.paginas.join(' y ')}` : `pág. ${base.paginas[0]}`}`;
+    base.titulo = `Principal · ${base.paginas.length > 1 ? `págs. ${[...base.paginas].sort((a, b) => a - b).join(' y ')}` : `pág. ${base.paginas[0]}`}`;
   });
   return partes;
 }

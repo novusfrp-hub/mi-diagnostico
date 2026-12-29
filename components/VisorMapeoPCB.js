@@ -80,7 +80,7 @@ import BoardviewRatsnest, {
 import { exportarVideoAnimacionBoardview } from '../utils/boardviewVideoExporter';
 import { parseBoardviewFile, generarPlacaDemoCad } from '../utils/boardviewCadParser';
 import { buscarPlanosPdf } from '../utils/planoPdfLector';
-import { juntarPlanos, partesPorPagina, reflejar } from '../utils/ensamblePlacas';
+import { conMontajeVolteado, intercambiarCaras, juntarPlanos, partesPorPagina, reflejar } from '../utils/ensamblePlacas';
 import FranjaSeparadora from './boardview/FranjaSeparadora';
 import CarasVecinas, { SaltosEntreCaras, TituloCara } from './boardview/CarasVecinas';
 import useCarasJuntas from './boardview/useCarasJuntas';
@@ -570,7 +570,7 @@ export default function VisorMapeoPCB({
   const [selectedCompId, setSelectedCompId] = useState(() => {
     const secInit = sectorInicial || 'Placa Completa';
     const comps = (sectoresIniciales && sectoresIniciales[secInit]?.componentes) || componentesIniciales;
-    return Array.isArray(comps) && comps.length > 0 ? comps[0]?.id : null;
+    return Array.isArray(comps) && comps.length > 0 ? (comps.find(c => c?.cara !== 'B') || comps[0])?.id : null; // se abre en la Cara A
   });
   const [selectedPadId, setSelectedPadId] = useState('1'); // '1' | '2'
   const [sidebarAbierto, setSidebarAbierto] = useState(() => modoInicial !== 'vista');
@@ -1116,6 +1116,43 @@ export default function VisorMapeoPCB({
     return { principal, extra };
   };
 
+  // La Cara A es la que mira al técnico. Si quedó al revés, se corrige aquí; pulsar otra vez lo deshace.
+  const tieneDosCaras = componentes.some(c => c.cara === 'B') && componentes.some(c => c.cara !== 'B');
+  const cambiarCarasEntreSi = () => {
+    const nueva = intercambiarCaras({ componentes, contorno: contornoPlaca, rutasRedes, ensamble });
+    edicionMapaRealizadaRef.current = true;
+    setComponentes(nueva.componentes);
+    setContornoPlaca(nueva.contorno);
+    setRutasRedes(nueva.rutasRedes);
+    setEnsamble(nueva.ensamble);
+    if (placaExterna) {
+      setCadOutline(nueva.contorno);
+      setPlacaExterna(prev => ({
+        ...prev,
+        editada: true,
+        pdf: prev.pdf && {
+          ...prev.pdf,
+          partes: prev.pdf.partes.map(p => (p.sobre === prev.pdf.activa ? { ...p, placa: { ...p.placa, ensamble: conMontajeVolteado(p.placa.ensamble) } } : p))
+        }
+      }));
+    } else {
+      setImgPlacaCaraAUrl(imgPlacaCaraBUrl || IMAGEN_PREDETERMINADA);
+      setImgPlacaCaraBUrl(imgPlacaCaraAUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraAUrl);
+      setSectores(prev => Object.fromEntries(Object.entries(prev).map(([nombre, sec]) => (
+        [nombre, nombre !== sectorPlaca && sec?.ensamble?.montadaEn?.sector === sectorPlaca ? { ...sec, ensamble: conMontajeVolteado(sec.ensamble) } : sec]
+      ))));
+    }
+    // Los pasos anteriores de Ctrl+Z tienen las caras de antes
+    setHistorialComps([]);
+    setFuturoComps([]);
+    setReproduccionActiva(null);
+    setSelectedCompId(null);
+    setSelectedPadId(null);
+    setCaraPlaca('A');
+    setAvisoHudInline({ tipo: 'exito', texto: 'Caras intercambiadas: la que era Cara B ahora es la Cara A. Pulsa otra vez "Intercambiar caras" para deshacerlo.' });
+    setTimeout(() => fitToView(), 60);
+  };
+
   const bloquearSectorPorPlacaExterna = () => {
     if (!placaExterna) return false;
     window.alert('Estás viendo una placa temporal. Pulsa "Volver a mi placa" antes de cambiar los sectores.');
@@ -1158,7 +1195,7 @@ export default function VisorMapeoPCB({
     const { placa, id, paginas } = partes[0];
     abrirPlacaExterna(nombre, placa, { total, partes, activa: id, unidas: hayUnion ? unir : null }, archivo);
     const sinForma = planos.reduce((n, p) => n + p.placa.sinForma.length, 0);
-    const union = paginas.length > 1 ? `Páginas ${paginas.join(' y ')} unidas como Cara A y Cara B. ` : '';
+    const union = paginas.length > 1 ? `Cara A: página ${paginas[0]}${placa.ensamble.franja ? ' (la de la franja)' : ''}. Cara B: página ${paginas[1]}. ` : '';
     const encima = partes.find(p => p.sobre === id);
     setAvisoHudInline({
       tipo: 'exito',
@@ -6884,6 +6921,17 @@ export default function VisorMapeoPCB({
                   <input type="checkbox" checked={carasJuntas} onChange={alternarCarasJuntas} />
                   Todas las caras
                 </label>
+              )}
+              {puedeEditarMapa && tieneDosCaras && (
+                <button
+                  type="button"
+                  onClick={cambiarCarasEntreSi}
+                  disabled={caraBloqueada}
+                  style={{ ...styles.imgBtn, opacity: caraBloqueada ? 0.5 : 1 }}
+                  title="La Cara A es la que ves al abrir el equipo; la B va contra el marco. Púlsalo si están al revés"
+                >
+                  <ArrowLeftRight size={12} /> Intercambiar caras
+                </button>
               )}
               <label style={styles.checkboxLabel} title="Contornos perimetrales de componentes SMD">
                 <input type="checkbox" checked={showHitbox} onChange={(e) => setShowHitbox(e.target.checked)} />
