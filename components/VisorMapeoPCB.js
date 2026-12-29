@@ -24,6 +24,22 @@ import {
   calcularGeometriaSello,
   construirComponenteSelloSMD
 } from '../utils/smdStampPresets';
+import {
+  reunirComponentesModelo,
+  siguienteDesignador,
+  siguientePinFpcSuelto,
+  leerPinFpcSuelto,
+  siguienteIdPad,
+  esDesignadorProvisional,
+  esNombreRepetido,
+  renombrarRedesPropias,
+  propagarRenombre,
+  renombrarRedesEnRutas,
+  renombrarRedesEnSecuencias,
+  invertirRedes
+} from '../utils/boardviewDesignadores';
+import { moverComponente, moverPad, UMBRAL_ARRASTRE_PX } from '../utils/boardviewMoverPads';
+import CampoNombrePieza from './boardview/CampoNombrePieza';
 
 const Visor3DProceduralPCB = dynamic(() => import('./boardview/Visor3DProceduralPCB'), {
   ssr: false,
@@ -37,7 +53,8 @@ import {
   cargarTemaColoresLineas,
   obtenerColorSemanticoPad,
   COLOR_SELECCION_RESERVADO,
-  COLOR_GND_RESERVADO
+  COLOR_GND_RESERVADO,
+  COLOR_NC_RESERVADO
 } from '../utils/lineColorTheme';
 import BoardviewRatsnest, {
   normalizarConfigRutaNet,
@@ -259,35 +276,25 @@ export const deducirCategoriaDeNet = (netName, pad = null) => {
   return 'generico';
 };
 
-export const obtenerCategoriaInfo = (tipoONet, pad = null) => {
-  const val = String(tipoONet || pad?.netName || pad?.tipo || '').trim().toUpperCase();
-  if (!val) return { id: 'generico', label: ' Pin Genérico (Sin Asignar)', color: '#eab308', bgPill: '#854d0e' };
-  if (val === 'GND' || val.endsWith('_GND')) return { id: 'tierra', label: ' Tierra (GND)', color: '#4b5563', bgPill: '#1f242d' };
-  if (val === 'NC') return { id: 'tierra', label: ' No Conectado (NC)', color: '#1e3a8a', bgPill: '#1e3a8a' };
+const ETIQUETAS_CATEGORIA = {
+  alimentacion: 'Alimentación (Voltajes / Power)',
+  actuadores: 'Salidas de Potencia / Actuador',
+  sensado: 'Sensado (Térmico / ADC / Sensores)',
+  control: 'Control y Sincronización',
+  comunicacion: 'Comunicación (Buses / Protocolos)',
+  custom: 'Red Personalizada',
+  tierra: 'Tierra (GND)',
+  generico: 'Pin Genérico (Sin Asignar)'
+};
 
-  const catId = deducirCategoriaDeNet(val, pad) || 'generico';
-  if (catId === 'alimentacion') {
-    return { id: 'alimentacion', label: ' Alimentación (Voltajes / Power)', color: '#ef4444', bgPill: '#7f1d1d' };
-  }
-  if (catId === 'actuadores') {
-    return { id: 'actuadores', label: ' Salidas de Potencia / Actuador', color: '#f97316', bgPill: '#7c2d12' };
-  }
-  if (catId === 'sensado') {
-    return { id: 'sensado', label: ' Sensado (Térmico / ADC / Sensores)', color: '#06b6d4', bgPill: '#083344' };
-  }
-  if (catId === 'control') {
-    return { id: 'control', label: ' Control y Sincronización', color: '#10b981', bgPill: '#065f46' };
-  }
-  if (catId === 'tierra') {
-    return { id: 'tierra', label: ' Tierra (GND)', color: '#4b5563', bgPill: '#1f242d' };
-  }
-  if (catId === 'custom') {
-    return { id: 'custom', label: ' Red Personalizada', color: '#8b5cf6', bgPill: '#5b21b6' };
-  }
-  if (catId === 'comunicacion') {
-    return { id: 'comunicacion', label: ' Comunicación (Buses / Protocolos)', color: '#6366f1', bgPill: '#3730a3' };
-  }
-  return { id: 'generico', label: ' Pin Genérico (Sin Asignar)', color: '#eab308', bgPill: '#854d0e' };
+// Texto de la categoría + color de la red. El color sale siempre del tema de líneas,
+// para que la misma red se vea igual en Consulta, Diagnóstico y Estudio.
+export const obtenerCategoriaInfo = (tipoONet, pad = null, tema = null) => {
+  const val = String(tipoONet || pad?.netName || pad?.tipo || '').trim().toUpperCase();
+  const color = obtenerColorSemanticoPad(val, pad, tema);
+  if (val === 'NC') return { id: 'tierra', label: 'No Conectado (NC)', color };
+  const id = val ? deducirCategoriaDeNet(val, pad) : 'generico';
+  return { id, label: ETIQUETAS_CATEGORIA[id] || ETIQUETAS_CATEGORIA.generico, color };
 };
 
 const IMAGEN_PREDETERMINADA = '/pcb_motherboard_bg.png';
@@ -737,10 +744,10 @@ export default function VisorMapeoPCB({
   // Lógica de Arrastre de Componente en Modo Selección
   const [isDraggingComp, setIsDraggingComp] = useState(false);
   const [dragCompId, setDragCompId] = useState(null);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const arrastreRef = useRef(null); // gesto en curso; no pasa por estado para no redibujar todo en cada mousemove
+  const ajusteTecladoRef = useRef(null); // agrupa las pulsaciones seguidas en un solo Ctrl+Z
   // Evita más de un snapshot por gesto: se toma justo ANTES del primer cambio real
   const snapshotGestoTomadoRef = useRef(false);
-  const snapshotRenombrarTomadoRef = useRef(false);
 
   // Lógica de matriz de clonación
   const [matrizActiva, setMatrizActiva] = useState(false);
@@ -868,6 +875,11 @@ export default function VisorMapeoPCB({
   // Estados exclusivos de Modo Consulta IDE
   const [modalColoresAbierto, setModalColoresAbierto] = useState(false);
   const [themeColores, setThemeColores] = useState(() => cargarTemaColoresLineas());
+  // Pistas y video solo necesitan el color de la red
+  const obtenerColorRed = useCallback(
+    (red, pad = null) => ({ color: obtenerColorSemanticoPad(red, pad, themeColores) }),
+    [themeColores]
+  );
   const [inspectorConsultaAbierto, setInspectorConsultaAbierto] = useState(true);
   const [mostrarBusesColores, setMostrarBusesColores] = useState(true);
   const [mostrarGridConsulta, setMostrarGridConsulta] = useState(false);
@@ -1006,9 +1018,10 @@ export default function VisorMapeoPCB({
   const [futuroComps, setFuturoComps] = useState([]);
   const [estadoCargaImagen, setEstadoCargaImagen] = useState(null);
 
-  const guardarSnapshotHistorial = useCallback(() => {
+  // redes: { RED_ANTERIOR: redNueva } si el cambio renombra redes (las secuencias también las usan)
+  const guardarSnapshotHistorial = useCallback((redes = null) => {
     edicionMapaRealizadaRef.current = true;
-    setHistorialComps(prev => [...prev.slice(-30), { componentes, rutasRedes }]);
+    setHistorialComps(prev => [...prev.slice(-30), { componentes, rutasRedes, ...(redes ? { redes } : {}) }]);
     setFuturoComps([]);
   }, [componentes, rutasRedes]);
 
@@ -1023,7 +1036,9 @@ export default function VisorMapeoPCB({
     edicionMapaRealizadaRef.current = true;
     const snapPrevio = historialComps[historialComps.length - 1];
     setHistorialComps(prev => prev.slice(0, prev.length - 1));
-    setFuturoComps(prev => [{ componentes, rutasRedes }, ...prev]);
+    const redesPrevias = snapPrevio?.redes;
+    if (redesPrevias) setSecuencias(prev => renombrarRedesEnSecuencias(prev, invertirRedes(redesPrevias)));
+    setFuturoComps(prev => [{ componentes, rutasRedes, ...(redesPrevias ? { redes: redesPrevias } : {}) }, ...prev]);
     if (Array.isArray(snapPrevio)) {
       setComponentes(snapPrevio);
     } else if (snapPrevio && typeof snapPrevio === 'object') {
@@ -1036,7 +1051,9 @@ export default function VisorMapeoPCB({
     if (futuroComps.length === 0) return;
     const snapSiguiente = futuroComps[0];
     setFuturoComps(prev => prev.slice(1));
-    setHistorialComps(prev => [...prev, { componentes, rutasRedes }]);
+    const redesSiguientes = snapSiguiente?.redes;
+    if (redesSiguientes) setSecuencias(prev => renombrarRedesEnSecuencias(prev, redesSiguientes));
+    setHistorialComps(prev => [...prev, { componentes, rutasRedes, ...(redesSiguientes ? { redes: redesSiguientes } : {}) }]);
     if (Array.isArray(snapSiguiente)) {
       setComponentes(snapSiguiente);
     } else if (snapSiguiente && typeof snapSiguiente === 'object') {
@@ -1055,6 +1072,8 @@ export default function VisorMapeoPCB({
 
   const avanzarRef = useRef(null);
   const retrocederRef = useRef(null);
+  const moverConTecladoRef = useRef(null);
+  const cancelarArrastreRef = useRef(null);
   const guardarManualRef = useRef(null);
   const pinFpcActivoParaVincularRef = useRef(pinFpcActivoParaVincular);
   useEffect(() => { pinFpcActivoParaVincularRef.current = pinFpcActivoParaVincular; }, [pinFpcActivoParaVincular]);
@@ -1068,6 +1087,21 @@ export default function VisorMapeoPCB({
     const handleKeyDown = (e) => {
       if (e.key === 'Shift' || e.key === 'Control') {
         setIsShiftDown(true);
+      }
+      // Esc durante un arrastre: la pieza vuelve a su sitio
+      if (e.key === 'Escape' && arrastreRef.current) {
+        cancelarArrastreRef.current?.();
+        return;
+      }
+      // Shift + flechas: mueve la pieza 1 px | Alt + flechas: solo el pad seleccionado
+      const paso = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (paso && e.shiftKey !== e.altKey && !e.ctrlKey && !e.metaKey && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+        if (moverConTecladoRef.current?.(paso[0], paso[1], e.altKey)) {
+          e.preventDefault();
+          return;
+        }
+      } else if (!['Shift', 'Alt'].includes(e.key)) {
+        ajusteTecladoRef.current = null;
       }
       // Ctrl + K: Enfocar buscador omnibox
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
@@ -1778,81 +1812,84 @@ export default function VisorMapeoPCB({
     return { x, y };
   };
 
-  // Renombrar componente de forma autónoma y sincronizar automáticamente sus pines asociados (ej: L5000 ➔ L5000_P1 y L5000_P2)
-  const renombrarComponente = (compId, nuevoNombre) => {
-    setComponentes(prev => prev.map(comp => {
-      if (comp.id !== compId) return comp;
-      const oldNombre = comp.nombre;
-      const nombreLimpio = nuevoNombre.trim();
-      const nUpper = nombreLimpio.toUpperCase();
+  // Piezas de todos los sectores: un nombre provisional no se repite en ninguna parte del modelo
+  const componentesModelo = () => reunirComponentesModelo(componentes, sectores, sectorPlaca);
 
-      // Detección inteligente del tipo por nomenclatura estándar de esquemáticos
-      let tipoDetectado = comp.tipo;
-      if (/^(L|FL|PL|LB)\d/i.test(nUpper) || /^BOBINA/i.test(nUpper)) {
-        tipoDetectado = 'Bobina';
-      } else if (/^(D|ZD|PD)\d/i.test(nUpper) || /^DIODO/i.test(nUpper)) {
-        tipoDetectado = 'Diodo';
-      } else if (/^(R|PR)\d/i.test(nUpper) || /^RESISTENCIA/i.test(nUpper)) {
-        tipoDetectado = 'Resistencia';
-      } else if (/^(C|PC)\d/i.test(nUpper) || /^CAP/i.test(nUpper)) {
-        tipoDetectado = 'Capacitor';
+  // Renombrar componente de forma autónoma y sincronizar automáticamente sus pines asociados (ej: L5000 ➔ L5000_P1 y L5000_P2)
+  const aplicarPiezaRenombrada = (antes, despues) => {
+    const { componentes: actualizados, redes } = propagarRenombre(componentes, antes, despues);
+    guardarSnapshotHistorial(redes);
+    setComponentes(actualizados);
+    setRutasRedes(prev => renombrarRedesEnRutas(prev, redes));
+    setSecuencias(prev => renombrarRedesEnSecuencias(prev, redes));
+  };
+
+  const renombrarComponente = (compId, nuevoNombre) => {
+    const comp = componentes.find(c => c.id === compId);
+    const nombreLimpio = nuevoNombre.trim();
+    if (!puedeEditarMapa || !comp || !nombreLimpio || nombreLimpio === comp.nombre) return;
+    if (esNombreRepetido(componentes, compId, nombreLimpio)) {
+      setAvisoHudInline({ tipo: 'aviso', texto: `Ya hay otra pieza llamada ${nombreLimpio} en este sector. Se conservó ${comp.nombre}.` });
+      return;
+    }
+    const oldNombre = comp.nombre;
+    const nUpper = nombreLimpio.toUpperCase();
+
+    // Detección inteligente del tipo por nomenclatura estándar de esquemáticos
+    let tipoDetectado = comp.tipo;
+    if (/^(L|FL|PL|LB)\d/i.test(nUpper) || /^BOBINA/i.test(nUpper)) {
+      tipoDetectado = 'Bobina';
+    } else if (/^(D|ZD|PD)\d/i.test(nUpper) || /^DIODO/i.test(nUpper)) {
+      tipoDetectado = 'Diodo';
+    } else if (/^(R|PR)\d/i.test(nUpper) || /^RESISTENCIA/i.test(nUpper)) {
+      tipoDetectado = 'Resistencia';
+    } else if (/^(C|PC)\d/i.test(nUpper) || /^CAP/i.test(nUpper)) {
+      tipoDetectado = 'Capacitor';
+    }
+
+    const esSerie = tipoDetectado === 'Bobina' || tipoDetectado === 'Diodo' || tipoDetectado === 'Resistencia';
+
+    const padsActualizados = comp.pads.map(pad => {
+      // Si la pieza PASA A SER Bobina, Diodo o Resistencia (en serie) y su pin 2 estaba en GND, se libera.
+      // Si ya era de ese tipo, el GND lo puso el técnico y se respeta.
+      if (esSerie && tipoDetectado !== comp.tipo && pad.id === '2' && (pad.tipo === 'GND' || pad.netName === 'GND')) {
+        const sufijoPad = tipoDetectado === 'Diodo' ? 'K' : 'P2';
+        return {
+          ...pad,
+          tipo: 'DATA',
+          netName: `${nombreLimpio}_${sufijoPad}`,
+          valorSanoDiodo: '---',
+          valorActualDiodo: '---',
+          valorSanoVoltio: '---',
+          valorActualVoltio: '---',
+          valorSanoUa: '---',
+          valorActualUa: '---',
+          valorSanoOhmio: '---',
+          valorActualOhmio: '---'
+        };
       }
 
-      const esSerie = tipoDetectado === 'Bobina' || tipoDetectado === 'Diodo' || tipoDetectado === 'Resistencia';
+      // Red propia y mismo tipo: se conserva el final del nombre (U?1_A1 pasa a U1401_A1)
+      if (tipoDetectado === comp.tipo && pad.netName?.startsWith(`${oldNombre}_`)) {
+        return { ...pad, netName: nombreLimpio + pad.netName.slice(oldNombre.length) };
+      }
 
-      const padsActualizados = comp.pads.map(pad => {
-        // Si el componente es o pasa a ser Bobina, Diodo o Resistencia (En Serie)
-        // y el Pin 2 estaba conectado a GND con 0.000, ¡LO LIBERAMOS A SERIE AUTOMÁTICAMENTE!
-        if (esSerie && pad.id === '2' && (pad.tipo === 'GND' || pad.netName === 'GND')) {
-          const sufijoPad = tipoDetectado === 'Diodo' ? 'K' : 'P2';
-          return {
-            ...pad,
-            tipo: 'DATA',
-            netName: nombreLimpio ? `${nombreLimpio}_${sufijoPad}` : 'P2',
-            valorSanoDiodo: '---',
-            valorActualDiodo: '---',
-            valorSanoVoltio: '---',
-            valorActualVoltio: '---',
-            valorSanoUa: '---',
-            valorActualUa: '---',
-            valorSanoOhmio: '---',
-            valorActualOhmio: '---'
-          };
-        }
+      // Si el pin tenía el formato NombreAnterior_P1 o NombreAnterior_P2 o similar, o estaba sin nombre
+      if (!pad.netName || pad.netName === `${oldNombre}_P${pad.id}` || pad.netName.startsWith(`${oldNombre}_`) || pad.netName === '---') {
+        const sufijoPad = (tipoDetectado === 'Diodo')
+          ? (pad.id === '1' ? 'A' : 'K')
+          : `P${pad.id}`;
+        return {
+          ...pad,
+          netName: `${nombreLimpio}_${sufijoPad}`
+        };
+      }
 
-        // Si el pin tenía el formato NombreAnterior_P1 o NombreAnterior_P2 o similar, o estaba sin nombre
-        if (!pad.netName || pad.netName === `${oldNombre}_P${pad.id}` || pad.netName.startsWith(`${oldNombre}_`) || pad.netName === '---') {
-          const sufijoPad = (tipoDetectado === 'Diodo')
-            ? (pad.id === '1' ? 'A' : 'K')
-            : `P${pad.id}`;
-          return {
-            ...pad,
-            netName: nombreLimpio ? `${nombreLimpio}_${sufijoPad}` : pad.netName
-          };
-        }
+      if (pad.netName === oldNombre) return { ...pad, netName: nombreLimpio };
+      return pad;
+    });
 
-        // Para componentes en serie con nombres temporales anteriores
-        if (esSerie && pad.tipo !== 'GND' && pad.tipo !== 'NC') {
-          if (pad.netName.includes('_P') || pad.netName.startsWith('L') || pad.netName.startsWith('C') || pad.netName.startsWith('D')) {
-            const sufijoPad = (tipoDetectado === 'Diodo')
-              ? (pad.id === '1' ? 'A' : 'K')
-              : `P${pad.id}`;
-            return {
-              ...pad,
-              netName: nombreLimpio ? `${nombreLimpio}_${sufijoPad}` : pad.netName
-            };
-          }
-        }
-        return pad;
-      });
-
-      return {
-        ...comp,
-        nombre: nuevoNombre,
-        tipo: tipoDetectado,
-        pads: padsActualizados
-      };
-    }));
+    aplicarPiezaRenombrada(comp, { ...comp, nombre: nombreLimpio, tipo: tipoDetectado, pads: padsActualizados });
   };
 
   // Invertir Pines (1 ↔ 2)
@@ -2159,6 +2196,85 @@ export default function VisorMapeoPCB({
   };
 
   // Eventos del Mouse
+  // Arrastre de piezas y pads. Con Alt sobre un pad se mueve solo ese pad.
+  const iniciarArrastre = (e, comp) => {
+    const nodoPad = e.target.closest('[data-pad-id]');
+    const pad = nodoPad ? comp.pads.find(p => String(p.id) === nodoPad.getAttribute('data-pad-id')) : null;
+    if (pad) setSelectedPadId(pad.id);
+    const soloPad = Boolean(pad && e.altKey && comp.pads.length > 1);
+    if (e.altKey) e.preventDefault();
+    arrastreRef.current = {
+      compId: comp.id,
+      padId: soloPad ? pad.id : null,
+      nodo: soloPad ? nodoPad : e.currentTarget,
+      inicio: null,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      dx: 0,
+      dy: 0,
+      activo: false
+    };
+  };
+
+  const moverArrastre = (e) => {
+    const gesto = arrastreRef.current;
+    if (!(e.buttons & 1)) { // el botón se soltó fuera de la ventana
+      terminarArrastre();
+      return;
+    }
+    if (!gesto.activo) {
+      if (Math.hypot(e.clientX - gesto.clientX, e.clientY - gesto.clientY) < UMBRAL_ARRASTRE_PX) return;
+      gesto.activo = true;
+      // Al seleccionar puede aparecer una barra que desplaza la placa: se mide aquí, no al pulsar
+      gesto.inicio = getCanvasCoords(gesto);
+      setIsDraggingComp(true);
+      setDragCompId(gesto.compId);
+    }
+    const coords = getCanvasCoords(e);
+    gesto.dx = Math.round(coords.x - gesto.inicio.x);
+    gesto.dy = Math.round(coords.y - gesto.inicio.y);
+    gesto.nodo.setAttribute('transform', `translate(${gesto.dx} ${gesto.dy})`);
+  };
+
+  const terminarArrastre = (cancelar = false) => {
+    const gesto = arrastreRef.current;
+    if (!gesto) return;
+    arrastreRef.current = null;
+    gesto.nodo.removeAttribute('transform');
+    if (!gesto.activo) return;
+    setIsDraggingComp(false);
+    setDragCompId(null);
+    if (cancelar || (!gesto.dx && !gesto.dy)) return;
+    guardarSnapshotHistorial();
+    setComponentes(prev => prev.map(c => {
+      if (c.id !== gesto.compId) return c;
+      return gesto.padId !== null ? moverPad(c, gesto.padId, gesto.dx, gesto.dy) : moverComponente(c, gesto.dx, gesto.dy);
+    }));
+  };
+
+  // Ajuste fino con teclado. Devuelve false si no hay nada que mover, y la tecla conserva su uso normal.
+  const moverConTeclado = (dx, dy, soloPad) => {
+    if (!puedeEditarMapa || modoMedicionGuiada || tool !== 'select' || arrastreRef.current) return false;
+    const comp = componentes.find(c => c.id === selectedCompId);
+    if (!comp) return false;
+    const padId = soloPad && comp.pads.length > 1 ? selectedPadId : null;
+    if (padId !== null && !comp.pads.some(p => p.id === padId)) return false;
+    const clave = `${comp.id}|${padId ?? ''}`;
+    const ahora = Date.now();
+    const anterior = ajusteTecladoRef.current;
+    if (!anterior || anterior.clave !== clave || ahora - anterior.t > 1000) guardarSnapshotHistorial();
+    ajusteTecladoRef.current = { clave, t: ahora };
+    setComponentes(prev => prev.map(c => {
+      if (c.id !== comp.id) return c;
+      return padId !== null ? moverPad(c, padId, dx, dy) : moverComponente(c, dx, dy);
+    }));
+    return true;
+  };
+  useEffect(() => {
+    moverConTecladoRef.current = moverConTeclado;
+    cancelarArrastreRef.current = () => terminarArrastre(true);
+  });
+
   const handleMouseDown = (e) => {
     if (e.target.closest('.interactive-handle')) return;
     const coords = getCanvasCoords(e);
@@ -2211,7 +2327,7 @@ export default function VisorMapeoPCB({
           escala: selloEscala,
           dimsCustom: selloDimsCustom,
           rotado90: selloRotado90,
-          componentesExistentes: componentes,
+          componentesExistentes: componentesModelo(),
           tipoAbreviaturas: TIPO_ABREVIATURAS
         });
         guardarSnapshotHistorial();
@@ -2286,13 +2402,8 @@ export default function VisorMapeoPCB({
       return;
     }
 
-    if (isDraggingComp && dragCompId) {
-      const newX = Math.round(coords.x - dragOffset.x);
-      const newY = Math.round(coords.y - dragOffset.y);
-      const compArrastrado = componentes.find(c => c.id === dragCompId);
-      if (!compArrastrado || (compArrastrado.x === newX && compArrastrado.y === newY)) return;
-      guardarSnapshotUnaVez(snapshotGestoTomadoRef);
-      setComponentes(prev => prev.map(c => c.id === dragCompId ? { ...c, x: newX, y: newY } : c));
+    if (arrastreRef.current) {
+      moverArrastre(e);
       return;
     }
 
@@ -2418,14 +2529,13 @@ export default function VisorMapeoPCB({
       const stepY = rows > 1 ? lockedDeltaY / (rows - 1) : 0;
 
       const previews = [];
-      let cloneIndex = 1;
 
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           if (r === 0 && c === 0) continue;
           previews.push({
             id: `clone_temp_${r}_${c}`,
-            nombre: `${compPiloto.nombre}_M${cloneIndex++}`,
+            nombrePiloto: compPiloto.nombre,
             tipo: compPiloto.tipo,
             x: compPiloto.x + c * stepX,
             y: compPiloto.y + r * stepY,
@@ -2460,9 +2570,8 @@ export default function VisorMapeoPCB({
       return;
     }
 
-    if (isDraggingComp) {
-      setIsDraggingComp(false);
-      setDragCompId(null);
+    if (arrastreRef.current) {
+      terminarArrastre();
       return;
     }
 
@@ -2523,11 +2632,18 @@ export default function VisorMapeoPCB({
       setIsMatrixDragging(false);
       if (matrixClonesPreview.length > 0) {
         guardarSnapshotHistorial();
-        const consolidados = matrixClonesPreview.map(clone => ({
-          ...clone,
-          id: `smd_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-          cara: clone.cara || caraPlaca
-        }));
+        const consolidados = [];
+        matrixClonesPreview.forEach(({ nombrePiloto, ...clone }) => {
+          const nombre = siguienteDesignador([...componentesModelo(), ...consolidados], TIPO_ABREVIATURAS[clone.tipo] || 'C');
+          consolidados.push({
+            ...clone,
+            id: `smd_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+            nombre,
+            cara: clone.cara || caraPlaca,
+            // Las redes con nombre propio se comparten; las provisionales no, o quedarían unidas entre sí
+            pads: renombrarRedesPropias(clone.pads, nombrePiloto, nombre)
+          });
+        });
         setComponentes(prev => [...prev, ...consolidados]);
         setMatrixClonesPreview([]);
       }
@@ -2539,8 +2655,7 @@ export default function VisorMapeoPCB({
     if (!rectTemp) return;
     const totalPines = Math.max(2, Math.min(80, parseInt(peineFpcPines) || 20));
     const filas = peineFpcFilas === 1 ? 1 : 2;
-    const numFpc = componentes.filter(c => c.tipo === 'Pin_FPC').length + 1;
-    const nombreSugerido = `J${numFpc}`;
+    const nombreSugerido = siguienteDesignador(componentesModelo(), 'J');
 
     const esHorizontal = rectTemp.w >= rectTemp.h;
     const pinesPorFila = Math.ceil(totalPines / filas);
@@ -2644,10 +2759,7 @@ export default function VisorMapeoPCB({
   const confirmBoxComponentCreation = (boxTemp, tipo) => {
     if (!boxTemp) return;
     const prefix = tipo === 'IC' ? 'U' : 'J';
-    const existentes = new Set(componentes.map(c => String(c.nombre || '').trim().toUpperCase()));
-    let num = componentes.filter(c => c.tipo === tipo).length + 1401;
-    while (existentes.has(`${prefix}${num}`.toUpperCase())) num += 1;
-    const nombreSugerido = `${prefix}${num}`;
+    const nombreSugerido = siguienteDesignador(componentesModelo(), prefix);
     const pinSize = Math.max(6, Math.min(12, Math.round(Math.min(boxTemp.w, boxTemp.h) * 0.16)));
 
     const nuevoComp = tipo === 'Conector'
@@ -2720,9 +2832,10 @@ export default function VisorMapeoPCB({
   const confirmSinglePinCreation = (padTemp, tipo) => {
     if (!padTemp) return;
     const esTP = tipo === 'TestPoint';
-    const numPines = componentes.filter(c => c.tipo === tipo).length + 1;
-    const nombreSugerido = esTP ? `TP${numPines}` : `J${numPines}_P1`;
-    const netSugerido = esTP ? `TP_${numPines}` : `FPC_P${numPines}`;
+    // Un pin FPC continúa el conector del pin seleccionado: J?1_P1, J?1_P2...
+    const nombreSugerido = esTP
+      ? siguienteDesignador(componentesModelo(), 'TP')
+      : siguientePinFpcSuelto(componentesModelo(), componentes.find(c => c.id === selectedCompId));
 
     const nuevoComp = {
       id: `pin_${Date.now()}`,
@@ -2736,7 +2849,7 @@ export default function VisorMapeoPCB({
       pads: [
         {
           id: '1',
-          netName: netSugerido,
+          netName: nombreSugerido,
           tipo: 'DATA',
           forma: esTP ? 'circle' : 'rect',
           x_rel: 0,
@@ -2778,8 +2891,7 @@ export default function VisorMapeoPCB({
     let maxY = Math.max(pad1Temp.y + pad1Temp.h, pad2Temp.y + pad2Temp.h);
 
     const prefix = TIPO_ABREVIATURAS[tipoDrawing] || 'C';
-    const numComp = componentes.filter(c => c.tipo === tipoDrawing).length + 1401;
-    const nombreSugerido = `${prefix}${numComp}`;
+    const nombreSugerido = siguienteDesignador(componentesModelo(), prefix);
 
     const isGndDefault = tipoDrawing === 'Capacitor';
     const pad1Net = (tipoDrawing === 'Diodo') ? `${nombreSugerido}_A` : `${nombreSugerido}_P1`;
@@ -2885,11 +2997,9 @@ export default function VisorMapeoPCB({
   // Añadir un Pin extra a cualquier componente existente (Transistores, ICs o conectores)
   const agregarPinAComponente = (compId) => {
     guardarSnapshotHistorial();
-    let nuevoPadIdCreado = null;
+    const nuevoId = siguienteIdPad(componentes.find(c => c.id === compId)?.pads);
     setComponentes(prev => prev.map(comp => {
       if (comp.id !== compId) return comp;
-      const nuevoId = String(comp.pads.length + 1);
-      nuevoPadIdCreado = nuevoId;
       const ultimoPad = comp.pads[comp.pads.length - 1] || { x_rel: 0, y_rel: 0, w: 20, h: 20 };
       const nuevoPad = {
         id: nuevoId,
@@ -2919,7 +3029,7 @@ export default function VisorMapeoPCB({
         pads: nuevosPads
       };
     }));
-    if (nuevoPadIdCreado) setSelectedPadId(nuevoPadIdCreado);
+    setSelectedPadId(nuevoId);
   };
 
   // Eliminar un pin de un componente multi-pin (si solo tiene 1 pin, abre confirmación para eliminar el componente)
@@ -3104,7 +3214,7 @@ export default function VisorMapeoPCB({
   const obtenerColorDePad = (pad, compId) => {
     if (!pad) return '#d4af37';
     if (pad.tipo === 'GND' || pad.netName === 'GND') return COLOR_GND_RESERVADO;
-    if (pad.tipo === 'NC' || pad.netName === 'NC') return '#1e3a8a';
+    if (pad.tipo === 'NC' || pad.netName === 'NC') return COLOR_NC_RESERVADO;
 
     // En Modo Consulta IDE: Rojo coral (#ef4444) reservado exclusivamente para selección activa
     if (esModoVista) {
@@ -3118,8 +3228,7 @@ export default function VisorMapeoPCB({
       return '#b89758';
     }
 
-    const catInfo = obtenerCategoriaInfo(pad.netName || pad.tipo, pad);
-    const colorBaseRed = catInfo.color;
+    const colorBaseRed = obtenerColorSemanticoPad(pad.netName || pad.tipo, pad, themeColores);
 
     let valAct = '---';
     let valSano = '---';
@@ -3653,8 +3762,7 @@ export default function VisorMapeoPCB({
     const maxY = Math.max(ay2, by2);
 
     const prefix = TIPO_ABREVIATURAS[tipoDestino] || 'R';
-    const existentesMismoTipo = componentes.filter(c => c.tipo === tipoDestino).length;
-    const nombreNuevo = `${prefix}${1401 + existentesMismoTipo}`;
+    const nombreNuevo = siguienteDesignador(componentesModelo(), prefix);
     const nuevoId = `smd_${Date.now()}`;
 
     const nuevoComp = {
@@ -4229,7 +4337,7 @@ export default function VisorMapeoPCB({
         rutasRedes,
         caraPlaca,
         pasos,
-        obtenerCategoriaInfo,
+        obtenerCategoriaInfo: obtenerColorRed,
         nombreTitulo: titulo || 'Secuencia PCB',
         nombreArchivo: `${(nombreModelo || 'placa').replace(/\s+/g, '_')}_${(titulo || 'secuencia').replace(/\s+/g, '_')}.webm`,
         velocidad: reproduccionActiva?.velocidad || 1,
@@ -4247,7 +4355,7 @@ export default function VisorMapeoPCB({
     } finally {
       setExportandoVideoProgreso(null);
     }
-  }, [puedeEditarMapa, exportandoVideoProgreso, capaActiva, imgEsquemaUrl, caraPlaca, imgPlacaCaraBUrl, imgPlacaCaraAUrl, esquemaSize, placaSize, componentesVisibles, rutasRedes, nombreModelo, reproduccionActiva?.velocidad]);
+  }, [puedeEditarMapa, exportandoVideoProgreso, capaActiva, imgEsquemaUrl, caraPlaca, imgPlacaCaraBUrl, imgPlacaCaraAUrl, esquemaSize, placaSize, componentesVisibles, rutasRedes, nombreModelo, reproduccionActiva?.velocidad, obtenerColorRed]);
 
   // --- Duplicado Rápido de Componente (Ctrl + D: Molde Limpio | Ctrl + Shift + D: Misma Red | +Alt: Bloqueo Eje H/V) ---
   const duplicarComponenteSeleccionado = useCallback((conMismaRed = false, bloquearEje = false) => {
@@ -4256,17 +4364,10 @@ export default function VisorMapeoPCB({
     if (!orig) return;
 
     const prefix = TIPO_ABREVIATURAS[orig.tipo] || 'C';
-    const regexPref = new RegExp(`^${prefix}(\\d+)$`, 'i');
-    let maxNum = orig.tipo === 'TestPoint' || orig.tipo === 'Pin_FPC' ? 0 : 1400;
-    componentes.forEach(c => {
-      if (!c || !c.nombre) return;
-      const m = String(c.nombre).trim().match(regexPref);
-      if (m) {
-        const val = parseInt(m[1], 10);
-        if (!Number.isNaN(val) && val > maxNum) maxNum = val;
-      }
-    });
-    const nombreNuevo = `${prefix}${maxNum + 1}`;
+    const modelo = reunirComponentesModelo(componentes, sectores, sectorPlaca);
+    const nombreNuevo = orig.tipo === 'Pin_FPC' && (orig.pads || []).length === 1
+      ? siguientePinFpcSuelto(modelo, orig)
+      : siguienteDesignador(modelo, prefix);
 
     const cursorPos = lastMouseCanvasPosRef.current;
     let destX = cursorPos
@@ -4355,7 +4456,7 @@ export default function VisorMapeoPCB({
         ? ` Clon de continuidad${ejeBloqueadoLabel}: ${nombreNuevo}${redPrincipalClon ? ` (${redPrincipalClon})` : ''}`
         : ` Molde limpio${ejeBloqueadoLabel}: ${nombreNuevo}`
     });
-  }, [puedeEditarMapa, selectedCompId, componentes, caraPlaca, guardarSnapshotHistorial]);
+  }, [puedeEditarMapa, selectedCompId, componentes, sectores, sectorPlaca, caraPlaca, guardarSnapshotHistorial]);
 
   useEffect(() => {
     duplicarCompRef.current = duplicarComponenteSeleccionado;
@@ -5668,9 +5769,9 @@ export default function VisorMapeoPCB({
                     color: tool === 'pan' ? '#ffffff' : '#9ca3af',
                     boxShadow: tool === 'pan' ? '0 0 8px rgba(124,58,237,0.6)' : 'none'
                   }}
-                  title="Arrastrar / Panear lienzo (Mover vista)"
+                  title="Desplaza la vista sin mover piezas (también con el botón central del ratón)"
                 >
-                  <Move size={13} /> Mover
+                  <Move size={13} /> Mover vista
                 </button>
 
                 {/* Separador sutil */}
@@ -6572,7 +6673,7 @@ export default function VisorMapeoPCB({
             onMouseUp={handleMouseUp}
             onMouseLeave={() => {
               setIsPanning(false);
-              setIsDraggingComp(false);
+              terminarArrastre();
               setHoveredComp(null);
               lastMouseCanvasPosRef.current = null;
               if (selloGhostGroupRef.current) selloGhostGroupRef.current.style.display = 'none';
@@ -7945,7 +8046,7 @@ export default function VisorMapeoPCB({
                   onActualizarRutaArista={actualizarRutaArista}
                   onEliminarArista={eliminarAristaRed}
                   onResetearNodosArista={resetearNodosAristaRed}
-                  obtenerCategoriaInfo={obtenerCategoriaInfo}
+                  obtenerCategoriaInfo={obtenerColorRed}
                 />
 
                 {/* RENDERIZADO DE COMPONENTES SMD DE LA CARA ACTIVA */}
@@ -7974,12 +8075,8 @@ export default function VisorMapeoPCB({
                           e.stopPropagation();
                           setSelectedCompId(comp.id);
                           if (!esModoVista) setSidebarAbierto(true);
-                          if (puedeEditarMapa && !modoMedicionGuiada && !pinFpcActivoParaVincular) {
-                            snapshotGestoTomadoRef.current = false;
-                            setIsDraggingComp(true);
-                            setDragCompId(comp.id);
-                            const coords = getCanvasCoords(e);
-                            setDragOffset({ x: coords.x - comp.x, y: coords.y - comp.y });
+                          if (e.button === 0 && puedeEditarMapa && !modoMedicionGuiada && !pinFpcActivoParaVincular) {
+                            iniciarArrastre(e, comp);
                           }
                         } else if (tool === 'drawSMD' && drawingStep === 0) {
                           e.stopPropagation();
@@ -8141,7 +8238,7 @@ export default function VisorMapeoPCB({
                         );
 
                         return (
-                          <g key={pad.id}>
+                          <g key={pad.id} data-pad-id={pad.id}>
                             {/* ESTADO 1: MEDICIÓN ACTIVA CON AUTOHOLD (CARRERA LÁSER PERIMETRAL + RADAR) */}
                             {isPadSelected && autoHoldActivo && (
                               <g style={{ pointerEvents: 'none' }}>
@@ -8288,7 +8385,10 @@ export default function VisorMapeoPCB({
                               vectorEffect="non-scaling-stroke"
                               style={{ cursor: (pinFpcActivoParaVincular || modoConectarPistas) ? 'crosshair' : 'pointer', transition: 'fill 0.2s' }}
                               onMouseDown={(e) => {
-                                e.stopPropagation();
+                                // En edición el gesto sube a la pieza, para poder arrastrarla también desde un pad
+                                const puedeArrastrar = tool === 'select' && e.button === 0 && puedeEditarMapa &&
+                                  !modoFusionPadOrigen && !modoConectarPistas && !pinFpcActivoParaVincular && !modoMedicionGuiada;
+                                if (!puedeArrastrar) e.stopPropagation();
                               }}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -8322,7 +8422,8 @@ export default function VisorMapeoPCB({
 
                             {/* Número o identificador de pin legible dentro del pad */}
                             {(() => {
-                              const idStr = String(pad.id || '');
+                              // Un pin FPC suelto muestra su número en el conector (J?1_P3 → 3)
+                              const idStr = String(leerPinFpcSuelto(comp)?.pin ?? pad.id ?? '');
                               const factorLen = idStr.length >= 3 ? 0.36 : (idStr.length === 2 ? 0.45 : 0.62);
                               const fontSizePad = Math.max(2.2, Math.min(8, Math.min(pad.w, pad.h) * factorLen));
                               return (
@@ -8339,7 +8440,7 @@ export default function VisorMapeoPCB({
                                     userSelect: 'none'
                                   }}
                                 >
-                                  {pad.id}
+                                  {idStr}
                                 </text>
                               );
                             })()}
@@ -8497,7 +8598,7 @@ export default function VisorMapeoPCB({
                     onActualizarRutaArista={actualizarRutaArista}
                     onEliminarArista={eliminarAristaRed}
                     onResetearNodosArista={resetearNodosAristaRed}
-                    obtenerCategoriaInfo={obtenerCategoriaInfo}
+                    obtenerCategoriaInfo={obtenerColorRed}
                   />
                 )}
 
@@ -8756,7 +8857,7 @@ export default function VisorMapeoPCB({
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>Tipo Línea:</span>
                       {(() => {
-                        const catInfo = obtenerCategoriaInfo(pad.netName || pad.tipo, pad);
+                        const catInfo = obtenerCategoriaInfo(pad.netName || pad.tipo, pad, themeColores);
                         return (
                           <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                             <span style={{
@@ -9231,18 +9332,12 @@ export default function VisorMapeoPCB({
                   {/* Info General Componente */}
                   <div style={styles.infoCard}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <input
-                        type="text"
-                        value={compActivo.nombre}
-                        disabled={!puedeEditarMapa}
-                        onChange={(e) => {
-                          if (!puedeEditarMapa) return;
-                          guardarSnapshotUnaVez(snapshotRenombrarTomadoRef);
-                          renombrarComponente(compActivo.id, e.target.value);
-                        }}
-                        onFocus={() => { snapshotRenombrarTomadoRef.current = false; }}
-                        style={{ ...styles.inputDark, width: '120px', fontWeight: 'bold', fontSize: '0.9rem', color: '#38bdf8', opacity: puedeEditarMapa ? 1 : 0.7 }}
-                        title={puedeEditarMapa ? "Editar nombre/número del componente (actualiza automáticamente sus pines P1 y P2)" : "Cambiar a Modo 1. Placa Buena para renombrar"}
+                      <CampoNombrePieza
+                        key={compActivo.id}
+                        compId={compActivo.id}
+                        nombre={compActivo.nombre}
+                        editable={puedeEditarMapa}
+                        onConfirmar={renombrarComponente}
                       />
                       <select
                         value={compActivo.tipo}
@@ -9254,13 +9349,13 @@ export default function VisorMapeoPCB({
                           const antiguoPrefix = TIPO_ABREVIATURAS[antiguoTipo] || 'C';
                           const nuevoPrefix = TIPO_ABREVIATURAS[nuevoTipo] || 'C';
 
-                          guardarSnapshotHistorial();
-                          setComponentes(prev => prev.map(c => {
-                            if (c.id !== compActivo.id) return c;
-
+                          const cambiarTipo = (c) => {
                             let nuevoNombre = c.nombre;
-                            if (nuevoNombre.startsWith(antiguoPrefix)) {
+                            if (esDesignadorProvisional(nuevoNombre)) {
+                              nuevoNombre = siguienteDesignador(componentesModelo(), nuevoPrefix);
+                            } else if (nuevoNombre.startsWith(antiguoPrefix)) {
                               nuevoNombre = nuevoPrefix + nuevoNombre.slice(antiguoPrefix.length);
+                              if (esNombreRepetido(componentes, c.id, nuevoNombre)) nuevoNombre = siguienteDesignador(componentesModelo(), nuevoPrefix);
                             }
 
                             let nuevosPads = c.pads;
@@ -9317,12 +9412,7 @@ export default function VisorMapeoPCB({
                                 return p;
                               });
                             } else {
-                              nuevosPads = c.pads.map(p => {
-                                if (p.netName && p.netName.startsWith(`${c.nombre}_`)) {
-                                  return { ...p, netName: p.netName.replace(`${c.nombre}_`, `${nuevoNombre}_`) };
-                                }
-                                return p;
-                              });
+                              nuevosPads = renombrarRedesPropias(c.pads, c.nombre, nuevoNombre);
                             }
 
                             return {
@@ -9331,7 +9421,8 @@ export default function VisorMapeoPCB({
                               nombre: nuevoNombre,
                               pads: nuevosPads
                             };
-                          }));
+                          };
+                          aplicarPiezaRenombrada(compActivo, cambiarTipo(compActivo));
                         }}
                         style={styles.selectDark}
                         title="Cambiar tipo de componente"
@@ -9669,7 +9760,7 @@ export default function VisorMapeoPCB({
                           } else if (compActivo.tipo === 'TestPoint') {
                             labelPin = `TP ${p.id}`;
                           } else if (compActivo.tipo === 'Pin_FPC') {
-                            labelPin = `J ${p.id}`;
+                            labelPin = `Pin ${leerPinFpcSuelto(compActivo)?.pin ?? p.id}`;
                           }
 
                           return (
@@ -9744,6 +9835,7 @@ export default function VisorMapeoPCB({
                           <label style={styles.label}>Tipo de Línea (Categoría)</label>
                           <SelectorTipoLinea
                             valor={padActivo.netName || padActivo.tipo || 'DATA'}
+                            colorDeRed={obtenerColorRed}
                             nombreComponente={compActivo?.nombre || ''}
                             idPad={padActivo?.id || ''}
                             onChange={(val, cat) => {
@@ -9951,7 +10043,7 @@ export default function VisorMapeoPCB({
                           <strong style={{ fontSize: '0.82rem', color: '#38bdf8' }}>{padActivo.netName || 'Sin Net'}</strong>
                         </div>
                         {(() => {
-                          const catInfo = obtenerCategoriaInfo(padActivo.netName || padActivo.tipo, padActivo);
+                          const catInfo = obtenerCategoriaInfo(padActivo.netName || padActivo.tipo, padActivo, themeColores);
                           return (
                             <span style={{
                               fontSize: '0.64rem',

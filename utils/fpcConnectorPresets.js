@@ -69,7 +69,7 @@ export function construirConectorDesdePreset({
   rect,
   tipoPreset = 'fpc_bateria_hibrido',
   totalPines = 8,
-  nombreSugerido = 'J1401',
+  nombreSugerido = 'J?1',
   cara = 'A'
 }) {
   const x = Math.round(rect.x);

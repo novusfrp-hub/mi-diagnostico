@@ -49,6 +49,39 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     ]
   },
   {
+    id: 'mover-piezas-pads',
+    titulo: 'Mover Piezas, Pines y Pads',
+    categoria: 'edicion',
+    modos: ['Estudio'],
+    atajos: ['Arrastrar', 'Alt + Arrastrar', 'Shift + Flechas', 'Alt + Flechas', 'Esc', 'Ctrl + Z'],
+    tags: ['mover', 'arrastrar', 'desplazar', 'pin', 'pad', 'testpoint', 'corregir posicion', 'ajuste fino', 'flechas', 'mover vista', 'alt', 'shift'],
+    resumen: 'Corrige la posición de una pieza ya colocada, o de uno solo de sus pads, sin borrarla ni perder sus mediciones.',
+    pasos: [
+      'En Modo Estudio, con la herramienta "Puntero", arrastra la pieza desde el cuerpo o desde cualquiera de sus pads: se mueve completa. Un TestPoint o un pin FPC suelto se arrastra directamente.',
+      'Mantén Alt al empezar a arrastrar un pad para mover solo ese pad. Los demás se quedan en su sitio.',
+      'Para el ajuste fino usa Shift + Flechas (mueve la pieza 1 px) o Alt + Flechas (mueve solo el pad seleccionado).',
+      'Las pistas se vuelven a trazar al soltar. Esc durante el arrastre devuelve la pieza a su sitio y Ctrl + Z deshace el movimiento.',
+      'En un IC con matriz calibrada, cambiar después su tamaño vuelve a repartir los pads según la matriz.',
+      '"Mover vista" desplaza la placa en pantalla, no las piezas.'
+    ]
+  },
+  {
+    id: 'nombres-provisionales',
+    titulo: 'Nombres de Piezas y Pines (C?1, J?1_P2)',
+    categoria: 'edicion',
+    modos: ['Estudio'],
+    atajos: ['Enter', 'Esc'],
+    tags: ['nombre', 'numero', 'numeracion', 'renombrar', 'designador', 'provisional', 'signo de pregunta', 'esquema', 'c?1', 'pin', 'conector', 'repetido'],
+    resumen: 'Toda pieza nueva recibe un nombre provisional con "?" hasta que escribas el que indica el esquema. Las placas ya guardadas conservan sus nombres.',
+    pasos: [
+      'Al crear una pieza aparece como C?1, R?1, U?1, J?1 o TP?1. El número provisional no se repite en ningún sector del modelo.',
+      'Selecciónala, escribe en el inspector el nombre del esquema (por ejemplo C1401) y pulsa Enter o sal del campo. Esc descarta el cambio.',
+      'Sus redes propias (C?1_P1) cambian con ella, también en los pads que estaban unidos, en sus pistas y en las secuencias. Las redes con nombre propio (VBUS, I2C_SDA) no se tocan.',
+      'Dos piezas del mismo sector no pueden llevar el mismo nombre: aparece un aviso y se conserva el anterior.',
+      'Los pines FPC sueltos se numeran dentro de un conector: con un pin seleccionado, el siguiente continúa la cuenta (J?1_P1, J?1_P2). Sin un pin FPC seleccionado empieza otro conector.'
+    ]
+  },
+  {
     id: 'duplicar-clonar',
     titulo: 'Duplicar / Clonar Componentes',
     categoria: 'edicion',
@@ -59,6 +92,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     pasos: [
       'Selecciona cualquier componente en Modo Estudio y ubica el cursor donde quieres la copia.',
       'Ctrl + D: Duplica el componente como molde limpio (mismo tamaño/forma, red nueva).',
+      'La copia recibe el siguiente nombre provisional libre (C?2). Los clones de la matriz también: comparten las redes con nombre propio, pero no las provisionales.',
       'Ctrl + Shift + D: Duplica heredando la misma red y valores sanos (ideal para pines paralelos en la misma línea).',
       'Ctrl + Alt + D (o Ctrl + Alt + Shift + D): Duplica bloqueando estrictamente el eje Horizontal o Vertical respecto al original.'
     ]
@@ -173,7 +207,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     id: 'consulta-omnibox-colores',
     titulo: 'Buscador Rápido, Navegador de Línea y Colores por Familias',
     categoria: 'consulta',
-    modos: ['Consulta'],
+    modos: ['Consulta', 'Diagnóstico', 'Estudio'],
     atajos: ['Ctrl + K', '←', '→', 'Esc'],
     tags: ['buscar', 'omnibox', 'ctrl+k', 'navegar', 'anterior', 'siguiente', 'colores', 'familias', 'donde medir', 'inspector', 'espejo'],
     resumen: 'Encuentra cualquier componente o línea al instante, salta pad por pad a lo largo de la red activa y personaliza la paleta de 16 familias eléctricas.',
@@ -181,7 +215,8 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Pulsa Ctrl + K (o haz clic en el buscador superior) para filtrar cualquier designador (R1401, TP1) o red (VBUS, I2C).',
       'Al seleccionar una línea, usa las flechas ← / → (o los botones < Anterior | Siguiente > abajo) para recorrer cada pad de la red.',
       'Revisa la sección "Dónde medir" en el inspector derecho para ver primero los puntos físicamente más accesibles (TestPoints, FPC y pasivos).',
-      'Pulsa "Colores" en la sub-barra para elegir entre el tema clásico o la paleta de 16 familias (gris reservado para GND y rojo coral solo para selección activa).'
+      'Pulsa "Colores" en la sub-barra para elegir entre el tema clásico o la paleta de 16 familias (gris reservado para GND y rojo coral solo para selección activa).',
+      'La misma red tiene el mismo color en Consulta, Diagnóstico y Estudio. En Consulta se ve con "Buses" activado. En Diagnóstico y Estudio, un pad con medición actual cambia a verde (correcto), naranja (alterado) o rojo (corto).'
     ]
   },
   {
@@ -262,7 +297,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     titulo: 'Atajos de Teclado Generales',
     categoria: 'atajos',
     modos: ['Consulta', 'Diagnóstico', 'Estudio'],
-    atajos: ['Ctrl + S', 'Ctrl + Z', 'Ctrl + Y', 'Ctrl + K', 'R', 'Supr', 'Esc'],
+    atajos: ['Ctrl + S', 'Ctrl + Z', 'Ctrl + Y', 'Ctrl + K', 'Shift + Flechas', 'Alt + Flechas', 'R', 'Supr', 'Esc'],
     tags: ['atajos', 'teclado', 'teclas', 'guardar', 'deshacer', 'rehacer', 'rotar', 'eliminar', 'cancelar', 'salir'],
     resumen: 'Resumen rápido de todos los atajos de teclado activos en el visor Boardview.',
     pasos: [
@@ -272,6 +307,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'R: Rota 90° el componente seleccionado o el fantasma del Sello SMD en 1 Clic.',
       'Alt + Rueda: Ajusta el tamaño del Sello SMD en 1 Clic en vivo sobre la foto.',
       'Shift: Bloquea ángulos 0°/45°/90° en Contorno PCB y alinea recto en dibujo de 2 pasos.',
+      'Shift + Flechas: Mueve la pieza seleccionada 1 px. Alt + Flechas: mueve solo el pad seleccionado (Estudio).',
       'Supr (Delete): Solicita confirmación para eliminar el componente seleccionado (Estudio).',
       '← / →: Navega los pads de la línea activa (Consulta) o de Medir en Orden (Diagnóstico).',
       'Esc: Cancela la herramienta activa, cierra modales o limpia la selección.'

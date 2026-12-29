@@ -186,6 +186,7 @@ export default function SelectorTipoLinea({
   tiposCustom = [],
   onAgregarTipo,
   onEliminarTipo,
+  colorDeRed = null, // (red, pad) => ({ color }); Board View pasa aquí su tema de líneas
   nombreComponente = '',
   idPad = ''
 }) {
@@ -383,7 +384,12 @@ export default function SelectorTipoLinea({
     }
   };
 
+  const colorDeCategoria = (key) => (colorDeRed
+    ? colorDeRed('', { tipo: key === 'tierra' ? 'GND' : 'DATA', categoria: key }).color
+    : CATEGORIAS_LINEAS[key]?.color);
+
   const getPillColor = (tipo) => {
+    if (colorDeRed) return colorDeRed(tipo).color;
     if (!tipo) return '#eab308';
     const t = String(tipo).toUpperCase().trim();
     if (t === 'GND') return '#4b5563';
@@ -614,7 +620,7 @@ export default function SelectorTipoLinea({
               flexWrap: 'wrap'
             }}>
               <div style={{ fontSize: '0.78rem', color: '#cbd5e1' }}>
-                ¿Guardar <strong>"{busqueda.trim().toUpperCase().replace(/\s+/g, '_')}"</strong> en <span style={{ color: CATEGORIAS_LINEAS[categoriaActiva]?.color || '#f97316', fontWeight: 'bold' }}>{CATEGORIAS_LINEAS[categoriaActiva]?.shortLbl || categoriaActiva}</span>?
+                ¿Guardar <strong>"{busqueda.trim().toUpperCase().replace(/\s+/g, '_')}"</strong> en <span style={{ color: colorDeCategoria(categoriaActiva) || '#f97316', fontWeight: 'bold' }}>{CATEGORIAS_LINEAS[categoriaActiva]?.shortLbl || categoriaActiva}</span>?
               </div>
               <div style={{ display: 'flex', gap: '6px' }}>
                 <button
@@ -699,6 +705,7 @@ export default function SelectorTipoLinea({
           }}>
             {Object.keys(CATEGORIAS_LINEAS).map((key) => {
               const cat = CATEGORIAS_LINEAS[key];
+              const colorCat = colorDeCategoria(key);
               const IconComp = cat.icon;
               const isSelected = categoriaActiva === key;
               const count = obtenerItemsCategoria(key).length;
@@ -711,7 +718,7 @@ export default function SelectorTipoLinea({
                   style={{
                     padding: '6px 12px',
                     borderRadius: '8px',
-                    border: isSelected ? `1px solid ${cat.color}` : '1px solid #161920',
+                    border: isSelected ? `1px solid ${colorCat}` : '1px solid #161920',
                     background: isSelected ? 'rgba(255,255,255,0.08)' : '#111317',
                     color: isSelected ? '#fff' : '#94a3b8',
                     fontSize: '0.74rem',
@@ -724,13 +731,13 @@ export default function SelectorTipoLinea({
                     transition: 'all 0.15s'
                   }}
                 >
-                  <IconComp size={13} color={cat.color} />
+                  <IconComp size={13} color={colorCat} />
                   <span>{cat.shortLbl}</span>
                   <span style={{
                     fontSize: '0.65rem',
                     padding: '1px 5px',
                     borderRadius: '10px',
-                    background: isSelected ? cat.color : '#1f242d',
+                    background: isSelected ? colorCat : '#1f242d',
                     color: isSelected ? '#000' : '#fff'
                   }}>
                     {count}

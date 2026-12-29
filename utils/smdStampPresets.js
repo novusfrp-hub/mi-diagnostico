@@ -2,6 +2,8 @@
 // Presets físicos y constructor en 1 clic para componentes pasivos SMD de 2 pines
 // (Capacitor, Resistencia, Bobina, Diodo). 100% cliente, retrocompatible con Firestore.
 
+import { siguienteDesignador } from './boardviewDesignadores';
+
 export const SMD_STAMP_PRESETS = {
   '01005': { label: '01005', w: 14, h: 8, padFrac: 0.34 },
   '0201': { label: '0201', w: 20, h: 11, padFrac: 0.34 },
@@ -79,21 +81,6 @@ export function calcularGeometriaSello({
 }
 
 /**
- * Genera el siguiente designador libre (ej. C1401, R1402) evitando colisiones si se borraron piezas previas.
- */
-function siguienteNombreLibre(componentesExistentes, tipo, tipoAbreviaturas) {
-  const prefix = tipoAbreviaturas[tipo] || 'C';
-  const existentes = new Set(
-    (componentesExistentes || []).map(c => String(c.nombre || '').trim().toUpperCase())
-  );
-  let numero = (componentesExistentes || []).filter(c => c.tipo === tipo).length + 1401;
-  while (existentes.has(`${prefix}${numero}`.toUpperCase())) {
-    numero += 1;
-  }
-  return `${prefix}${numero}`;
-}
-
-/**
  * Construye un componente SMD completo de 2 pines centrado en (xCentro, yCentro) en 1 solo clic.
  */
 export function construirComponenteSelloSMD({
@@ -112,7 +99,7 @@ export function construirComponenteSelloSMD({
   const x = Math.round(xCentro - geom.w / 2);
   const y = Math.round(yCentro - geom.h / 2);
 
-  const nombreSugerido = siguienteNombreLibre(componentesExistentes, tipo, tipoAbreviaturas);
+  const nombreSugerido = siguienteDesignador(componentesExistentes, tipoAbreviaturas[tipo] || 'C');
   const isGndDefault = tipo === 'Capacitor';
   const pad1Net = tipo === 'Diodo' ? `${nombreSugerido}_A` : `${nombreSugerido}_P1`;
   const pad2Net = isGndDefault ? 'GND' : (tipo === 'Diodo' ? `${nombreSugerido}_K` : `${nombreSugerido}_P2`);
