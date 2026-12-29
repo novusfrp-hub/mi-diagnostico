@@ -1,7 +1,7 @@
 /* eslint-disable */
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { doc, setDoc, addDoc, collection, getDocs, deleteDoc, updateDoc, getDoc, onSnapshot } from 'firebase/firestore';
+import { doc, setDoc, addDoc, collection, getDocs, deleteDoc, updateDoc, getDoc, onSnapshot, runTransaction } from 'firebase/firestore';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
 import { db, auth } from '../firebase';
 import { Sun, Moon, ArrowLeft, RefreshCcw, RefreshCw, Zap, Smartphone, AlertTriangle, ChevronRight, Home, Shield, ShieldCheck, Camera, CheckCircle2, XCircle, Settings, Plus, Save, X, Trash2, Edit, ChevronDown, ChevronUp, CornerDownRight, LogOut, Lightbulb, Usb, Map, Play, Flame, ClipboardList, History, Printer, FileText, MessageCircle, Link, Monitor, Mic, MicOff, Cpu, Image as ImageIcon, Maximize2, Search, User, Users, Lock, Pin, RotateCcw, Copy, Check, Eye, Activity, Wrench } from 'lucide-react';
@@ -28,6 +28,7 @@ import MCMeterPopoutWindow from '../components/MCMeterPopoutWindow';
 import MultimetroMiniHUD from '../components/MultimetroMiniHUD';
 import MarshallSuiteDualHUD from '../components/MarshallSuiteDualHUD';
 import ModalAyudaDocs from '../components/boardview/ModalAyudaDocs';
+import { esCorreoSuperAdmin } from '../utils/rolesUsuario';
 
 const LETRAS_FILAS = [
   'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'R', 'T', 'U', 'V', 'W', 'Y',
@@ -1467,19 +1468,12 @@ export default function AppDiagnostico() {
   const [modalAuthAbierto, setModalAuthAbierto] = useState(false);
   const [modalGestionUsuariosAbierto, setModalGestionUsuariosAbierto] = useState(false);
 
-  const CORREOS_SUPER_ADMIN = useMemo(() => [
-    'andres.novus59249@gmail.com',
-    'marshallcell@gmail.com'
-  ], []);
-
   const esSuperAdmin = useMemo(() => {
     if (!usuarioActual) return false;
-    const email = (usuarioActual.email || '').toLowerCase().trim();
-    if (CORREOS_SUPER_ADMIN.includes(email) || email.includes('marshall') || email.includes('novus')) return true;
-    if (perfilUsuario?.rol === 'super_admin') return true;
-    if (estaAutenticado && !perfilUsuario) return true;
-    return false;
-  }, [usuarioActual, perfilUsuario, estaAutenticado, CORREOS_SUPER_ADMIN]);
+    if (esCorreoSuperAdmin(usuarioActual.email)) return true;
+    // Sin perfil cargado no se concede ningún permiso
+    return perfilUsuario?.rol === 'super_admin';
+  }, [usuarioActual, perfilUsuario]);
 
   const esEditor = useMemo(() => {
     if (esSuperAdmin) return true;
@@ -2221,16 +2215,7 @@ export default function AppDiagnostico() {
     if (!mod) return mod;
     try {
       const copia = JSON.parse(JSON.stringify(mod));
-      const rescatarValor = (sano, actual) => {
-        if (sano !== undefined && sano !== null && String(sano).trim() !== '' && sano !== '---') {
-          return sano;
-        }
-        if (actual !== undefined && actual !== null && String(actual).trim() !== '' && actual !== '---') {
-          return actual;
-        }
-        return sano !== undefined ? sano : '---';
-      };
-
+      // Las mediciones de diagnóstico (valorActual*) nunca se copian a valorSano*: pueden venir de una placa dañada.
       const limpiarPadsBoardview = (listaComps) => {
         if (!Array.isArray(listaComps)) return listaComps;
         return listaComps.map(comp => {
@@ -2241,15 +2226,8 @@ export default function AppDiagnostico() {
               if (!p) return p;
               const netUpper = typeof p.netName === 'string' ? p.netName.trim().toUpperCase() : '';
               const esGnd = p.tipo === 'GND' || netUpper === 'GND';
-              const esNc = p.tipo === 'NC' || netUpper === 'NC';
               return {
                 ...p,
-                ...(!esGnd && !esNc ? {
-                  valorSanoDiodo: rescatarValor(p.valorSanoDiodo, p.valorActualDiodo),
-                  valorSanoVoltio: rescatarValor(p.valorSanoVoltio, p.valorActualVoltio),
-                  valorSanoUa: rescatarValor(p.valorSanoUa, p.valorActualUa),
-                  valorSanoOhmio: rescatarValor(p.valorSanoOhmio, p.valorActualOhmio)
-                } : {}),
                 valorActualDiodo: esGnd ? '0.000' : '---',
                 valorActualVoltio: esGnd ? '0.000' : '---',
                 valorActualUa: esGnd ? '0' : '---',
@@ -2683,14 +2661,18 @@ export default function AppDiagnostico() {
 
   // AUTH Y RBAC EN TIEMPO REAL
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
+    let dejarDeEscucharPerfil = null;
+    const unsub = onAuthStateChanged(auth, (user) => {
+      // Cerrar la escucha de la cuenta anterior antes de cambiar de usuario
+      if (dejarDeEscucharPerfil) dejarDeEscucharPerfil();
+      dejarDeEscucharPerfil = null;
+      setPerfilUsuario(null);
       setUsuarioActual(user);
       if (user) {
         setEstaAutenticado(true);
         const docRef = doc(db, 'usuarios', user.uid);
-        const unsubDoc = onSnapshot(docRef, async (snap) => {
-          const emailUser = (user.email || '').toLowerCase().trim();
-          const esAdminMaestro = CORREOS_SUPER_ADMIN.includes(emailUser) || emailUser.includes('marshall') || emailUser.includes('novus');
+        dejarDeEscucharPerfil = onSnapshot(docRef, async (snap) => {
+          const esAdminMaestro = esCorreoSuperAdmin(user.email);
 
           if (snap.exists()) {
             const data = snap.data();
@@ -2702,31 +2684,41 @@ export default function AppDiagnostico() {
               } catch (e) {}
             }
             setPerfilUsuario(data);
-          } else {
+          } else if (!snap.metadata.fromCache) {
             const nuevoPerfil = {
               uid: user.uid,
               email: user.email || '',
               nombre: user.displayName || (esAdminMaestro ? 'Andrés (Marshall Pro)' : 'Técnico'),
               taller: esAdminMaestro ? 'Laboratorio Marshall Cell' : 'Taller Técnico',
               rol: esAdminMaestro ? 'super_admin' : 'tecnico',
-              estado: 'activo',
+              // Sin aprobación previa (cuenta nueva o perfil eliminado) siempre queda pendiente
+              estado: esAdminMaestro ? 'activo' : 'pendiente',
               fechaRegistro: new Date().toISOString()
             };
             try {
-              await setDoc(docRef, nuevoPerfil);
-              setPerfilUsuario(nuevoPerfil);
+              // Transacción: no pisar el perfil completo que el formulario de registro pueda estar creando
+              const perfilFinal = await runTransaction(db, async (tx) => {
+                const actual = await tx.get(docRef);
+                if (actual.exists()) return actual.data();
+                tx.set(docRef, nuevoPerfil);
+                return nuevoPerfil;
+              });
+              if (auth.currentUser?.uid === user.uid) setPerfilUsuario(perfilFinal);
             } catch (e) {
-              setPerfilUsuario(nuevoPerfil);
+              console.error('No se pudo crear el perfil de usuario:', e);
             }
           }
+        }, (e) => {
+          console.error('No se pudo leer el perfil de usuario:', e);
         });
-        return () => unsubDoc();
       } else {
-        setPerfilUsuario(null);
         setEstaAutenticado(false);
       }
     });
-    return () => unsub();
+    return () => {
+      if (dejarDeEscucharPerfil) dejarDeEscucharPerfil();
+      unsub();
+    };
   }, []);
 
   const recargarPerfilActual = async () => {
@@ -2749,11 +2741,11 @@ export default function AppDiagnostico() {
   const guardarPasoFirebase = async () => { if (!formId || !formPregunta) { setMensajeAdmin(' ID y pregunta obligatorios.'); return; } setMensajeAdmin('Guardando...'); try { const datosAGuardar = { pregunta: formPregunta, esFinal: formEsFinal, opciones: formEsFinal ? [] : formOpciones, imgUrl: formImgUrl, imgTipo: formImgTipo, videoUrl: formVideoUrl, tabsNota: formTabsNota.filter(t => t.titulo.trim() !== '' && t.contenido.trim() !== ''), esFallaEnSerie: formEsFallaSerie, tituloFallaSerie: formEsFallaSerie ? formTituloSerie : null, descFallaSerie: formEsFallaSerie ? formDescSerie : null }; await setDoc(doc(db, "pasos", formId), datosAGuardar); setMensajeAdmin(' ¡Guardado!'); cargarFallasEnSerie(); setTimeout(() => { setVistaAdmin('lista'); cargarTodosLosPasos(); }, 1000); } catch (e) { setMensajeAdmin(' Error: ' + e.message); } };
 
   // HISTORIAL Y BITÁCORA
-  const cargarHistorialCasos = async () => { try { const qs = await getDocs(collection(db, "historial_reparaciones")); const arr = []; qs.forEach((doc) => arr.push({ id: doc.id, ...doc.data() })); arr.sort((a, b) => new Date(b.fecha) - new Date(a.fecha)); setCasosGuardados(arr); } catch (e) { } };
+  const cargarHistorialCasos = async () => { try { const qs = await getDocs(collection(db, "historial_reparaciones")); const arr = []; qs.forEach((doc) => arr.push({ id: doc.id, ...doc.data() })); arr.sort((a, b) => new Date(b.fecha) - new Date(a.fecha)); setCasosGuardados(arr); } catch (e) { setCasosGuardados([]); alert(e?.code === 'permission-denied' ? 'Inicia sesión con una cuenta activa para ver el historial de reparaciones.' : 'No se pudo cargar el historial de reparaciones.'); } };
   const abrirHistorial = () => { setHistorialCasosVisible(true); cargarHistorialCasos(); };
   const prepararNuevoCaso = () => { setFormCaso({ marca: '', modelo: '', tecnico: 'Marshall Cell', sintomas: '', protocolo: '', solucionEmpleada: '', imgUrl: '', estadoReparacion: 'Pendiente', hardware: { cpu: '', memoria: '', pmic: '' }, consumoUsb: { voltaje: '', corriente: '', comportamiento: '', conBateria: '', sinBateria: '' }, consumoFuente: { inicial: '', postPower: '', comportamiento: '' }, lineasAfectadas: [] }); setCasoEditando(null); setMensajeCaso(''); setBitacoraVisible(true); };
-  const guardarBitacora = async (e) => { e.preventDefault(); setMensajeCaso('Guardando...'); try { if (casoEditando) { await updateDoc(doc(db, "historial_reparaciones", casoEditando), { ...formCaso }); } else { await addDoc(collection(db, "historial_reparaciones"), { ...formCaso, fecha: new Date().toISOString() }); } setMensajeCaso(' ¡Registrado!'); setTimeout(() => { setBitacoraVisible(false); cargarHistorialCasos(); }, 1000); } catch (e) { setMensajeCaso(' Error.'); } };
-  const eliminarCaso = async (id) => { if (window.confirm('¿Seguro de eliminar este caso?')) { try { await deleteDoc(doc(db, "historial_reparaciones", id)); cargarHistorialCasos(); } catch (error) { } } };
+  const guardarBitacora = async (e) => { e.preventDefault(); setMensajeCaso('Guardando...'); try { if (casoEditando) { await updateDoc(doc(db, "historial_reparaciones", casoEditando), { ...formCaso }); } else { await addDoc(collection(db, "historial_reparaciones"), { ...formCaso, fecha: new Date().toISOString() }); } setMensajeCaso(' ¡Registrado!'); setTimeout(() => { setBitacoraVisible(false); cargarHistorialCasos(); }, 1000); } catch (e) { setMensajeCaso(e?.code === 'permission-denied' ? ' Error: inicia sesión con una cuenta activa.' : ' Error.'); } };
+  const eliminarCaso = async (id) => { if (window.confirm('¿Seguro de eliminar este caso?')) { try { await deleteDoc(doc(db, "historial_reparaciones", id)); cargarHistorialCasos(); } catch (error) { alert(error?.code === 'permission-denied' ? 'Solo un Editor o Super Admin puede eliminar casos.' : 'No se pudo eliminar el caso.'); } } };
   const abrirReporte = (caso) => { setCasoReporte(caso); setReporteVisible(true); setHistorialCasosVisible(false); };
   const imprimirReporte = async () => { if (!casoReporte) return; try { const { pdf } = await import('@react-pdf/renderer'); const ReportePDF = (await import('../components/pdfx/ReportePDF')).default; const blob = await pdf(<ReportePDF caso={casoReporte} />).toBlob(); window.open(URL.createObjectURL(blob), '_blank'); } catch (error) { alert("Error generando PDF."); } };
   const enviarWhatsApp = () => {
@@ -5284,7 +5276,7 @@ export default function AppDiagnostico() {
             <motion.div initial={{ y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ ...estilos.modalCard, ...t.fondoPrincipal, ...t.bordeFantasma, width: '100%', maxWidth: '800px' }}>
               <div style={estilos.modalHeader}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  {vistaAdmin === 'formulario' && <button onClick={() => setVistaAdmin('lista')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#0058bc' }}><ArrowLeft size={20} /></button>}
+                  {vistaAdmin === 'formulario' && esSuperAdmin && <button onClick={() => setVistaAdmin('lista')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#0058bc' }}><ArrowLeft size={20} /></button>}
                   <h3 style={{ margin: 0, ...t.textoPrincipal }}> Editor de Flujos (Admin)</h3>
                 </div>
                 <div style={{ display: 'flex', gap: '10px' }}>
@@ -5305,7 +5297,13 @@ export default function AppDiagnostico() {
                 </div>
               )}
 
-              {vistaAdmin === 'lista' && (
+              {vistaAdmin !== 'login' && !esSuperAdmin && (
+                <div style={estilos.modalBody}>
+                  <p style={{ ...t.textoPrincipal, textAlign: 'center', margin: '40px 0' }}>Solo el Super Admin puede editar los flujos de diagnóstico.</p>
+                </div>
+              )}
+
+              {vistaAdmin === 'lista' && esSuperAdmin && (
                 <div style={estilos.modalBody}>
                   <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
                     <button onClick={prepararNuevoPaso} style={estilos.btnPrimarioGuardar}>+ Nueva Pregunta / Paso</button>
@@ -5326,7 +5324,7 @@ export default function AppDiagnostico() {
                 </div>
               )}
 
-              {vistaAdmin === 'formulario' && (
+              {vistaAdmin === 'formulario' && esSuperAdmin && (
                 <div style={estilos.modalBody}>
                   <label style={estilos.labelForm}>ID Único</label>
                   <input style={estilos.inputLigero} value={formId} onChange={(e) => setFormId(e.target.value.toLowerCase().replace(/\s+/g, '_'))} readOnly={formId === 'inicio'} />

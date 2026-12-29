@@ -1,0 +1,103 @@
+rules_version = '2';
+
+// Reglas de Firestore de mi-diagnostico.
+// Roles (coleccion usuarios, campo `rol`): tecnico | editor | super_admin.
+// Estados (campo `estado`): pendiente | activo | bloqueado.
+// Todo lo que no aparece aqui queda denegado.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function conSesion() {
+      return request.auth != null;
+    }
+
+    function perfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+
+    // Igual que la app: solo "pendiente" y "bloqueado" impiden trabajar
+    function perfilHabilitado() {
+      return !(perfil().get('estado', 'activo') in ['pendiente', 'bloqueado']);
+    }
+
+    // Mantener igual que utils/rolesUsuario.js. Exige correo verificado para que
+    // nadie obtenga acceso registrando una direccion que no es suya.
+    function esPropietario() {
+      return conSesion()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'andres.novus59249@gmail.com',
+          'marshallcell@gmail.com'
+        ];
+    }
+
+    function esSuperAdmin() {
+      return esPropietario()
+        || (conSesion() && perfilHabilitado() && perfil().rol == 'super_admin');
+    }
+
+    function esEditor() {
+      return esPropietario()
+        || (conSesion() && perfilHabilitado() && perfil().rol in ['editor', 'super_admin']);
+    }
+
+    function esUsuarioActivo() {
+      return esPropietario() || (conSesion() && perfilHabilitado());
+    }
+
+    match /usuarios/{uid} {
+      function esSuPerfil() {
+        return conSesion() && request.auth.uid == uid;
+      }
+
+      function camposPersonales() {
+        return ['uid', 'email', 'nombre', 'taller', 'telefono', 'fechaRegistro', 'ultimoAcceso'];
+      }
+
+      function identidadCorrecta() {
+        return request.resource.data.uid == uid
+          && request.resource.data.email.lower() == request.auth.token.email.lower();
+      }
+
+      allow get: if esSuPerfil() || esSuperAdmin();
+      allow list: if esSuperAdmin();
+
+      // Registro propio: siempre como tecnico pendiente de aprobacion.
+      // El caso propio va ANTES de esSuperAdmin(): al registrarse el perfil aun no
+      // existe, y leerlo primero hace fallar la regla.
+      allow create: if (esSuPerfil()
+          && identidadCorrecta()
+          && request.resource.data.keys().hasOnly(camposPersonales().concat(['rol', 'estado']))
+          && request.resource.data.rol == 'tecnico'
+          && request.resource.data.estado == 'pendiente')
+        || esSuperAdmin();
+
+      // Nadie cambia su propio rol ni su estado
+      allow update: if (esSuPerfil()
+          && identidadCorrecta()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(camposPersonales()))
+        || esSuperAdmin();
+
+      allow delete: if esSuperAdmin() && request.auth.uid != uid;
+    }
+
+    // Biblioteca de modelos y boardviews: la app la muestra sin iniciar sesion
+    match /hardware_db/{modeloId} {
+      allow read: if true;
+      allow create, update: if esEditor();
+      allow delete: if esSuperAdmin();
+    }
+
+    // Flujos de diagnostico: /api/diagnostico los lee sin sesion
+    match /pasos/{pasoId} {
+      allow read: if true;
+      allow write: if esSuperAdmin();
+    }
+
+    // Bitacora de reparaciones, compartida entre los usuarios activos
+    match /historial_reparaciones/{casoId} {
+      allow read, create, update: if esUsuarioActivo();
+      allow delete: if esEditor();
+    }
+  }
+}

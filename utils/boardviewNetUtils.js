@@ -384,3 +384,36 @@ export function actualizarPadConPropagacion({
     };
   });
 }
+
+/**
+ * Copia valorActual* a valorSano* solo en los pads y escalas cuyo valor sano está vacío.
+ * No modifica el arreglo recibido. Nunca llamar automáticamente al guardar: la medición
+ * puede venir de una placa dañada y contaminaría la referencia.
+ */
+export function copiarActualASanoVacio(componentes = []) {
+  const esValido = (v) => v !== undefined && v !== null && String(v).trim() !== '' && v !== '---';
+  let copiados = 0;
+  const nuevos = componentes.map(comp => {
+    if (!comp || !Array.isArray(comp.pads)) return comp;
+    let cambio = false;
+    const pads = comp.pads.map(p => {
+      if (!p) return p;
+      const net = normalizarNetName(p.netName);
+      if (p.tipo === 'GND' || p.tipo === 'NC' || net === 'GND' || net === 'NC') return p;
+      const extra = {};
+      ['diodo', 'voltio', 'ua', 'ohmio'].forEach(escala => {
+        const sano = getPropSano(escala);
+        const actual = p[getPropActual(escala)];
+        if (!esValido(p[sano]) && esValido(actual)) {
+          extra[sano] = actual;
+          copiados++;
+        }
+      });
+      if (Object.keys(extra).length === 0) return p;
+      cambio = true;
+      return { ...p, ...extra };
+    });
+    return cambio ? { ...comp, pads } : comp;
+  });
+  return { componentes: nuevos, copiados };
+}

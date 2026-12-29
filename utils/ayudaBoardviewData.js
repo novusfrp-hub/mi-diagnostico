@@ -202,14 +202,16 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     id: 'importador-cad-local',
     titulo: 'Importador CAD Local (.bvr / .brd / .cad / .asc)',
     categoria: 'documentos',
-    modos: ['Estudio', 'Consulta'],
-    atajos: [],
-    tags: ['cad', 'boardview', 'bvr', 'brd', 'asc', 'importar', 'archivo', 'demo', 'placa demo'],
+    modos: ['Consulta', 'Diagnóstico', 'Estudio'],
+    atajos: ['Ctrl + S'],
+    tags: ['cad', 'boardview', 'bvr', 'brd', 'asc', 'importar', 'archivo', 'demo', 'placa demo', 'vista temporal', 'volver a mi placa', 'reemplazar', 'usar en este modelo'],
     resumen: 'Carga archivos Boardview CAD estándar directamente en el navegador para visualizar su contorno, pines y redes en 2D y 3D sin depender de servidores externos.',
     pasos: [
-      'Pulsa el botón "Importar CAD" en la barra de herramientas.',
+      'En Modo Consulta, pulsa "Abrir CAD" o "Demo" en la barra superior.',
       'Selecciona un archivo .bvr, .brd (ASCII), .cad, .asc o .json desde tu PC, o carga la placa demo integrada para probar.',
-      'El archivo se procesa en memoria local y respeta tus modelos guardados en Firebase.'
+      'El archivo se abre como vista temporal: tu placa queda intacta y nada se guarda en el modelo. Pulsa "Volver a mi placa" para recuperarla tal como estaba, con sus pistas, secuencias e historial.',
+      'Mientras la vista temporal está abierta no se puede cambiar, reasignar ni eliminar sectores.',
+      'Para quedarte con esa placa, pasa a Modo Estudio y pulsa "Usar en este modelo" o Guardar (Ctrl + S). Se pide confirmación antes de reemplazar el sector.'
     ]
   },
   {
@@ -218,10 +220,11 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     categoria: 'diagnostico',
     modos: ['Diagnóstico'],
     atajos: ['←', '→', 'Esc'],
-    tags: ['diagnostico', 'multimetro', 'usb', 'medir', 'diodo', 'voltio', 'ohmio', 'corto', 'autohold', 'medir en orden'],
+    tags: ['diagnostico', 'multimetro', 'usb', 'medir', 'diodo', 'voltio', 'ohmio', 'corto', 'autohold', 'medir en orden', 'valor sano', 'placa buena', 'referencia'],
     resumen: 'Protege tu plantilla de referencia (valores sanos) mientras mides una placa dañada, con lectura en vivo desde multímetro USB y comparación automática.',
     pasos: [
       'Cambia al modo "Diagnóstico" en la cabecera superior (tus valores sanos quedan protegidos y las mediciones de prueba se guardan solo en tu navegador).',
+      'Guardar nunca convierte una medición de prueba en valor sano. Si la placa medida estaba buena, usa "Pasar a Placa Buena" en Diagnóstico, o "Son de placa buena" en el aviso que aparece al guardar en Estudio (este último solo rellena los valores sanos vacíos).',
       'Selecciona la escala activa (Diodo, Voltio, µA u Ohmio) coincidiendo con el dial de tu multímetro.',
       'Usa "Medir en Orden" y las teclas ← / → para avanzar pad por pad y detectar cortos o líneas alteradas en tiempo real.'
     ]
@@ -264,7 +267,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     resumen: 'Resumen rápido de todos los atajos de teclado activos en el visor Boardview.',
     pasos: [
       'Ctrl + S: Guardar Boardview manualmente en Firebase y respaldo local (Estudio).',
-      'Ctrl + Z / Ctrl + Y (o Ctrl + Shift + Z): Deshacer y rehacer cambios en componentes, contorno y pistas.',
+      'Ctrl + Z / Ctrl + Y (o Ctrl + Shift + Z): Deshacer y rehacer cambios en componentes y pistas. Cada arrastre, cambio de tamaño o cambio de nombre cuenta como un solo paso.',
       'Ctrl + K: Abrir buscador rápido de componentes y redes (Modo Consulta).',
       'R: Rota 90° el componente seleccionado o el fantasma del Sello SMD en 1 Clic.',
       'Alt + Rueda: Ajusta el tamaño del Sello SMD en 1 Clic en vivo sobre la foto.',

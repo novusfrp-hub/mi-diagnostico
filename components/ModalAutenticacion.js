@@ -11,6 +11,7 @@ import {
 } from 'firebase/auth';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
+import { esCorreoSuperAdmin } from '../utils/rolesUsuario';
 
 export const PREFIJOS_PAISES = [
   { codigo: '+51', pais: 'Perú', bandera: '🇵🇪' },
@@ -175,8 +176,8 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
         taller: taller.trim(),
         telefono: telFinal,
         email: email.trim().toLowerCase(),
-        rol: (email.trim().toLowerCase() === 'andres.novus59249@gmail.com' || email.trim().toLowerCase().includes('marshall') || email.trim().toLowerCase().includes('novus')) ? 'super_admin' : 'tecnico',
-        estado: (email.trim().toLowerCase() === 'andres.novus59249@gmail.com' || email.trim().toLowerCase().includes('marshall') || email.trim().toLowerCase().includes('novus')) ? 'activo' : 'pendiente',
+        rol: esCorreoSuperAdmin(email) ? 'super_admin' : 'tecnico',
+        estado: esCorreoSuperAdmin(email) ? 'activo' : 'pendiente',
         fechaRegistro: new Date().toISOString(),
         ultimoAcceso: new Date().toISOString()
       };

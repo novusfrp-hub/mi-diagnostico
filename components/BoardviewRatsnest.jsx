@@ -31,6 +31,34 @@ export function crearEdgeKey(padKeyA, padKeyB) {
 }
 
 /**
+ * Clave única de un pad dentro de rutasRedes. Usar siempre esta función: el separador es ":".
+ */
+export function crearPadKey(compId, padId) {
+  return `${compId}:${padId}`;
+}
+
+/**
+ * Devuelve los dos padKeys de una arista en formato "comp:pad".
+ * También lee aristas antiguas guardadas como "comp__pad__comp__pad".
+ */
+export function extraerExtremosEdgeKey(edgeKey) {
+  if (typeof edgeKey !== 'string') return null;
+  const partes = edgeKey.split('__');
+  if (partes.length === 2) return partes[0] && partes[1] ? partes : null;
+  const extremos = [];
+  for (let i = 0; i < partes.length; i++) {
+    if (partes[i].includes(':')) {
+      extremos.push(partes[i]);
+    } else {
+      if (i + 1 >= partes.length) return null;
+      extremos.push(crearPadKey(partes[i], partes[i + 1]));
+      i++;
+    }
+  }
+  return extremos.length === 2 ? extremos : null;
+}
+
+/**
  * Normaliza la configuración de una red en rutasRedes manteniendo 100% retrocompatibilidad:
  * - Sin entrada: modo 'secuencial' por defecto (respeta orden de dibujo 1→N).
  * - Formato legacy { [edgeKey]: [...] }: interpretado como modo 'mst' con esos nodos.
@@ -93,11 +121,10 @@ export function construirAristasManuales(pads, edgeKeysGuardados) {
   const aristas = [];
   const vistos = new Set();
   edgeKeysGuardados.forEach(rawKey => {
-    if (typeof rawKey !== 'string') return;
-    const partes = rawKey.split('__');
-    if (partes.length !== 2) return;
-    const [kA, kB] = partes;
-    if (!kA || !kB || kA === kB) return;
+    const extremos = extraerExtremosEdgeKey(rawKey);
+    if (!extremos) return;
+    const [kA, kB] = extremos;
+    if (kA === kB) return;
     const padA = mapaPads.get(kA);
     const padB = mapaPads.get(kB);
     if (!padA || !padB) return;

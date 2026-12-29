@@ -4,22 +4,8 @@
 // 2. Migración exacta de aristas y codos al fusionar 2 pads sueltos en 1 componente SMD.
 // 3. Auto-conexión al pad más cercano cuando se asigna una red en modo 'manual' a un pad nuevo.
 
-import { normalizarConfigRutaNet, crearEdgeKey } from '../components/BoardviewRatsnest';
+import { normalizarConfigRutaNet, crearEdgeKey, crearPadKey, extraerExtremosEdgeKey } from '../components/BoardviewRatsnest';
 import { normalizarNetName, esRedPropagable } from './boardviewNetUtils';
-
-function extraerExtremosEdgeKey(edgeKey) {
-  if (typeof edgeKey !== 'string') return null;
-  // padKey tiene formato "${compId}__${padId}" y edgeKey "${padKeyA}__${padKeyB}".
-  // Como compId puede contener "_" pero no "__", dividimos por "__".
-  const parts = edgeKey.split('__');
-  if (parts.length === 4) {
-    return [`${parts[0]}__${parts[1]}`, `${parts[2]}__${parts[3]}`];
-  }
-  if (parts.length === 2) {
-    return [parts[0], parts[1]];
-  }
-  return null;
-}
 
 /**
  * Limpia aristas/nodos huérfanos tras eliminar uno o varios padKeys y,
@@ -179,7 +165,7 @@ export function autoConectarPadEnRedManual(rutasRedes = {}, componentes = [], co
   const cfg = normalizarConfigRutaNet(rawConfig);
   if (cfg.modo !== 'manual' || !Array.isArray(cfg.aristas)) return rutasRedes;
 
-  const nuevoPadKey = `${compObjetivo.id}__${padObjetivo.id}`;
+  const nuevoPadKey = crearPadKey(compObjetivo.id, padObjetivo.id);
   // Si ya participa en alguna arista de esta red, no duplicar conexión
   const yaConectado = cfg.aristas.some((ek) => {
     const par = extraerExtremosEdgeKey(ek);
@@ -203,7 +189,7 @@ export function autoConectarPadEnRedManual(rutasRedes = {}, componentes = [], co
       const d = Math.abs(px - nx) + Math.abs(py - ny);
       if (d < mejorDist) {
         mejorDist = d;
-        mejorKey = `${c.id}__${p.id}`;
+        mejorKey = crearPadKey(c.id, p.id);
       }
     });
   });
