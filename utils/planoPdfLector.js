@@ -4,7 +4,7 @@
 
 import { interpretarPlano } from './planoPdfGeometria';
 
-const multiplicar = (a, b) => [
+export const multiplicar = (a, b) => [
   a[0] * b[0] + a[2] * b[1],
   a[1] * b[0] + a[3] * b[1],
   a[0] * b[2] + a[2] * b[3],
@@ -15,7 +15,7 @@ const multiplicar = (a, b) => [
 const aplicar = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 
 /** Convierte los datos de un trazo (0 mover, 1 línea, 2 cúbica, 3 cuadrática, 4 cerrar) en listas de puntos. */
-function trazarSubcaminos(datos, m) {
+export function trazarSubcaminos(datos, m) {
   const salida = [];
   let pts = null;
   let ult = [0, 0];

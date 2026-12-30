@@ -178,7 +178,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'En Modo Estudio, selecciona "+ Dibujar SMD" → "Conector (J)" y elige el preset ("FPC Batería Híbrido", "FPC B2B Doble Fila", "FPC Fila Simple" o "Caja Libre") y cantidad de pines.',
       'Arrastra el rectángulo sobre el conector de la foto: genera automáticamente los 2 lugs extremos (VBAT, GND) y los pines centrales clicables.',
       'En el Visor 3D del Boardview, cada lug metálico grueso y pin central se ilumina independientemente en rojo coral cuando pertenece a la línea activa.',
-      'El visor 3D reconoce el tipo de conector por la posición de sus pads, también en los que vienen de un PDF. Dos filas: carcasa entre las filas y un contacto por pin. Una fila en un borde: zócalo de cable flexible con su palanca. Otra disposición (tarjeta SIM o SD, antena, contacto de resorte): base baja con los pads a la vista. Las alturas son aproximadas.',
+      'El visor 3D reconoce el tipo de conector por la posición de sus pads, también en los que vienen de un PDF. Dos filas: carcasa entre las filas, un contacto por pin y los extremos metálicos en forma de C que unen ambas filas. Una fila en un borde: zócalo de cable flexible con su palanca. Otra disposición (tarjeta SIM o SD, antena, contacto de resorte): base baja con los pads a la vista. Las alturas son aproximadas.',
       'En la pestaña independiente "FPC Batería", usa el selector "2D | 3D" para inspeccionar el conector de batería en 3D y hacer clic directo sobre cualquier lug o pin.'
     ]
   },
@@ -213,6 +213,25 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Si el plano solo dibuja cajas (como el del Note 20), no trae redes ni pines: los chips y conectores quedan sin pads, y las piezas de dos terminales reciben un pad en cada extremo marcado SIN_NET (línea sin identificar).',
       'Es una vista temporal. Pulsa "Volver a mi placa" para salir. Para conservarla, en Modo Estudio pulsa "Usar en este modelo" (reemplaza el sector actual) y después guarda. Hazlo antes de medir: en la vista temporal no se guardan las mediciones de Diagnóstico. Hazlo en un sector sin foto: las piezas del plano no coinciden con una foto ya cargada.',
       'El PDF debe ser vectorial: un plano escaneado no se puede convertir. Se omiten blindajes y agujeros. Si alguna pieza queda "sin forma reconocible", añádela a mano.'
+    ]
+  },
+  {
+    id: 'lineas-del-esquema',
+    titulo: 'Poner las líneas a los pads leyendo el esquema PDF',
+    categoria: 'documentos',
+    modos: ['Estudio'],
+    atajos: ['Ctrl + Z', 'Ctrl + S', 'Esc'],
+    tags: ['esquema', 'esquematico', 'lineas', 'redes', 'nets', 'asignar', 'automatico', 'pdf', 'orcad', 'xiaomi', 'redmi', 'pines', 'gnd', 'netlist', 'leer esquema', 'continuidad'],
+    resumen: 'Lee las conexiones del esquema y da a cada pad su línea, sin escribirlas una por una. El PDF se procesa en tu PC y no se sube.',
+    pasos: [
+      'Abre en Modo Estudio una placa creada desde un plano con pads reales, como la del Redmi 9A. Pulsa "Líneas del esquema", elige el PDF del esquema (no el del plano) y pulsa "Leer esquema".',
+      'Antes de cambiar nada verás cuántos pads recibirán línea y qué piezas quedan fuera. Si te parece bien, pulsa "Asignar". Ctrl + Z lo deshace todo de una vez. Guarda con Ctrl + S.',
+      'El plano no numera los pads. El programa prueba las posiciones posibles de cada pieza y solo acepta las que hacen coincidir todos los GND del plano con los del esquema.',
+      'Quedan "por confirmar", sobre todo, las resistencias, bobinas y condensadores con una línea distinta en cada lado y sin GND: no se sabe qué pad es cuál. Compruébalo con el multímetro y asígnala con "Unir a" (mira "Asignar una línea a varios pads").',
+      'Los pads que ya tenían línea no se tocan. Los pines que el esquema deja sin conectar siguen como SIN_NET.',
+      'Un nombre como N_R1902_2 es una unión que el esquema no nombra: es la que llega al pin 2 de R1902.',
+      'Funciona con esquemas hechos en OrCAD y con texto seleccionable, como los de Xiaomi. Los de Samsung usan otro formato y todavía no se leen.',
+      'El esquema leído queda vinculado al modelo en este navegador, para abrirlo desde una pieza en "Placa + esquema". Si había otro PDF vinculado, lo reemplaza.'
     ]
   },
   {

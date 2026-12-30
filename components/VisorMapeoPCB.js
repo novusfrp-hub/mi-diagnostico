@@ -5,7 +5,7 @@ import {
   Settings, Edit, Edit3, Play, HelpCircle, Activity, Check, AlertTriangle,
   Map, Eye, EyeOff, Clipboard, RefreshCw, ChevronRight, ChevronLeft, CheckCircle2,
   Image as ImageIcon, Upload, RotateCcw, X, Link, Search, RotateCw, Lock, Zap, ArrowLeftRight, Tag, Gauge, FolderOpen, MousePointer, Usb,
-  Palette, PanelRight, Crosshair, FlipHorizontal, Grid, Hexagon
+  Palette, PanelRight, Crosshair, FlipHorizontal, Grid, FileText, Hexagon
 } from 'lucide-react';
 import SelectorTipoLinea from './SelectorTipoLinea';
 import BandejaPinesFPC from './BandejaPinesFPC';
@@ -92,9 +92,11 @@ import useCarasJuntas from './boardview/useCarasJuntas';
 import useFotoGuia from './boardview/useFotoGuia';
 import ControlesFotoGuia from './boardview/ControlesFotoGuia';
 import ModalFotoGuia from './boardview/ModalFotoGuia';
+import ModalLineasEsquema from './boardview/ModalLineasEsquema';
 import AgujerosPlaca from './boardview/AgujerosPlaca';
 import { pasoEntreCaras } from '../utils/disposicionCaras';
 import EtiquetaPieza from './boardview/EtiquetaPieza';
+import { aplicarAsignaciones } from '../utils/esquemaAPlaca';
 import { guardarEsquemaLocal, leerEsquemaLocal, borrarEsquemaLocal } from '../utils/esquemaPdfLocal';
 import {
   repararRutasTrasEliminarPads,
@@ -953,6 +955,7 @@ export default function VisorMapeoPCB({
   const cadFileInputRef = useRef(null);
   const planosPdfRef = useRef(null); // planos del último PDF abierto, solo en memoria
   const [leyendoPdf, setLeyendoPdf] = useState(false);
+  const [modalLineasEsquema, setModalLineasEsquema] = useState(false);
 
   // Demo, CAD o PDF abierto encima de la placa del modelo: { nombre, respaldo, pdf: { pagina, total, planos } | null, documento }.
   // Mientras no sea null, nada de lo que se ve se guarda en el modelo ni en sus borradores.
@@ -2650,6 +2653,16 @@ export default function VisorMapeoPCB({
     setSelectedPadId(pads[0].pad.id);
     const cambiados = res.cambiados > 0 ? ` ${res.cambiados} ${res.cambiados === 1 ? 'tenía' : 'tenían'} otra línea.` : '';
     setAvisoHudInline({ tipo: dudosas.length > 0 ? 'aviso' : 'exito', texto: `${norm} asignada a ${pads.length} ${pads.length === 1 ? 'pad' : 'pads'}.${cambiados}${pendientes}` });
+  };
+
+  // Líneas leídas del esquema: todas en un solo paso de Ctrl + Z
+  const asignarLineasDeEsquema = (asignaciones) => {
+    guardarSnapshotHistorial();
+    edicionMapaRealizadaRef.current = true;
+    setComponentes(prev => aplicarAsignaciones(prev, asignaciones, deducirCategoriaDeNet));
+    setModalLineasEsquema(false);
+    const lineas = new Set(asignaciones.map(a => a.red)).size;
+    setAvisoHudInline({ tipo: 'exito', texto: `${asignaciones.length} pads con línea (${lineas} líneas distintas). Si no te convence, Ctrl + Z lo deshace todo.` });
   };
 
   const grupoSoloLinea = tienePadsSueltos(componentesVisibles, seleccionMultiple);
@@ -6342,6 +6355,15 @@ export default function VisorMapeoPCB({
                       title="Trazar contorno real de la placa sobre la foto para modo Bitmap 2D y 3D"
                     >
                       <Hexagon size={13} /> Contorno PCB
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setModalLineasEsquema(true)}
+                      style={{ ...styles.toolBtn, display: 'flex', alignItems: 'center', gap: '4px', background: 'transparent', color: '#9ca3af', border: '1px solid transparent' }}
+                      title="Leer el esquema PDF y poner a cada pad su línea"
+                    >
+                      <FileText size={13} /> Líneas del esquema
                     </button>
                   </>
                 )}
@@ -11815,6 +11837,16 @@ export default function VisorMapeoPCB({
           inicial={fotoGuia.guia.ajuste}
           onAplicar={fotoGuia.aplicar}
           onCerrar={fotoGuia.cerrarAjuste}
+        />
+      )}
+
+      {modalLineasEsquema && puedeEditarMapa && (
+        <ModalLineasEsquema
+          componentes={componentes}
+          documento={documentoEsquema}
+          onDocumento={cambiarDocumentoEsquema}
+          onAsignar={asignarLineasDeEsquema}
+          onCerrar={() => setModalLineasEsquema(false)}
         />
       )}
 

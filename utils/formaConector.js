@@ -37,7 +37,31 @@ function probar(pads, eje, ancho) {
 const extremos = (items) => ({ a1: Math.min(...items.map((i) => i.a)), a2: Math.max(...items.map((i) => i.a + i.la)) });
 
 /**
- * Devuelve { tipo, eje, filas, paso, cuerpo, conInterior }:
+ * Los dos extremos de un conector de dos filas, donde la pieza metálica une ambas filas en forma de C.
+ * Cada uno: { brazos: pads que hacen de brazo, centro: pad vertical o null, a, b1, b2 } en medidas de la pieza.
+ */
+function puntasDe(f1, f2, resto, a1, a2) {
+  const comun = mediana([...f1, ...f2].map((i) => i.la));
+  const b1 = Math.min(...[...f1, ...f2].map((i) => i.b));
+  const b2 = Math.max(...[...f1, ...f2].map((i) => i.b + i.lb));
+  return [-1, 1].map((lado) => {
+    const borde = lado < 0 ? a1 : a2;
+    const ultimos = [f1, f2].map((f) => f.reduce((p, q) => ((q.a - p.a) * lado > 0 ? q : p)));
+    const centro = resto.find((i) => i.lb > i.la && (lado < 0 ? i.a + i.la / 2 < borde + comun : i.a + i.la / 2 > borde - comun)) || null;
+    const anchos = ultimos.every((i) => i.la > comun * 1.4 || centro);
+    return {
+      lado,
+      brazos: anchos ? ultimos.map((i) => i.pad) : [],
+      centro: centro ? centro.pad : null,
+      a: centro ? (lado < 0 ? Math.min(borde, centro.a) : Math.max(borde, centro.a + centro.la)) : borde,
+      b1,
+      b2
+    };
+  });
+}
+
+/**
+ * Devuelve { tipo, eje, filas, paso, cuerpo, conInterior, puntas }:
  * - 'dos_filas': conector placa a placa o FPC con pines a ambos lados. La carcasa va entre las filas.
  * - 'una_fila': zócalo de cable flexible, con los pines en un borde y el cuerpo hacia el otro.
  * - 'suelto': tarjeta, antena, contacto de resorte u otra disposición. Solo una base baja bajo los pads.
@@ -67,6 +91,7 @@ export function formaConector(comp) {
         filas: [f1, f2].map((f) => f.map((i) => i.pad)),
         paso: pasoDe([f1, f2]),
         cuerpo: caja(a1, a2, b1 - largo * 0.3, b2 + largo * 0.3),
+        puntas: comp.pads.some((p) => p.rol === 'lug') ? [] : puntasDe(f1, f2, resto, a1, a2),
         conInterior: resto.some((i) => i.b + i.lb > b1 && i.b < b2 && i.a > a1 + (a2 - a1) * 0.1 && i.a + i.la < a2 - (a2 - a1) * 0.1)
       };
     }

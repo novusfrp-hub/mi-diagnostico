@@ -1,0 +1,222 @@
+// utils/esquemaAPlaca.js
+// Decide qué pad de la placa es cada pin del esquema y propone su línea. El plano no numera los pads, pero sí
+// marca los de GND: solo se acepta una numeración si todos los GND caen en su sitio. Si varias encajan, se
+// asignan únicamente los pads en los que todas coinciden; el resto queda sin tocar.
+
+import { padConLinea } from './asignarLinea';
+import { normalizarNetName } from './boardviewNetUtils';
+
+const FILAS_BGA = 'ABCDEFGHJKLMNPRTUVWY'; // sin I, O, Q, S, X, Z
+const indiceFila = (letras) => (letras.length === 1
+  ? FILAS_BGA.indexOf(letras)
+  : (FILAS_BGA.indexOf(letras[0]) + 1) * FILAS_BGA.length + FILAS_BGA.indexOf(letras[1]));
+const BOLA = /^([A-Z]{1,2})(\d{1,3})$/;
+
+const esGnd = (pad) => normalizarNetName(pad.netName) === 'GND';
+const sinNombre = (pad) => ['', 'SIN_NET', '---'].includes(normalizarNetName(pad.netName));
+const centro = (p) => [p.x_rel + p.w / 2, p.y_rel + p.h / 2];
+
+// Las ocho formas de girar o voltear una pieza. `espejo` dice si la voltea.
+const GIROS = [false, true].flatMap((espejo) => [0, 1, 2, 3].map((g) => ({
+  espejo,
+  aplicar: ([x, y]) => {
+    let [a, b] = espejo ? [-x, y] : [x, y];
+    for (let i = 0; i < g; i++) [a, b] = [-b, a];
+    return [a, b];
+  }
+})));
+
+/** Bolas por letra y número: cada una al pad que ocupa su lugar en la cuadrícula. */
+function* numeracionesBga(pads, pines) {
+  const bolas = pines.map((p) => {
+    const [, letras, col] = p.num.match(BOLA);
+    return [Number(col), indiceFila(letras)];
+  });
+  const rango = (v) => [Math.min(...v), Math.max(...v)];
+  const [c1, c2] = rango(bolas.map((b) => b[0]));
+  const [f1, f2] = rango(bolas.map((b) => b[1]));
+  for (const { espejo, aplicar } of GIROS) {
+    const pos = pads.map((p) => aplicar(centro(p)));
+    const [x1, x2] = rango(pos.map((p) => p[0]));
+    const [y1, y2] = rango(pos.map((p) => p[1]));
+    const enGrilla = pos.map(([x, y]) => [
+      x2 > x1 ? c1 + ((x - x1) / (x2 - x1)) * (c2 - c1) : c1,
+      y2 > y1 ? f1 + ((y - y1) / (y2 - y1)) * (f2 - f1) : f1
+    ]);
+    const usados = new Set();
+    const orden = bolas.map(([c, f]) => {
+      let mejor = -1;
+      let d = 0.6;
+      enGrilla.forEach(([x, y], i) => {
+        const e = Math.hypot(x - c, y - f);
+        if (e < d && !usados.has(i)) { d = e; mejor = i; }
+      });
+      if (mejor >= 0) usados.add(mejor);
+      return mejor;
+    });
+    if (usados.size === pads.length) yield { espejo, orden };
+  }
+}
+
+/** Filas o lados de una pieza con pines numerados 1, 2, 3... */
+function* numeracionesCorridas(pads, total) {
+  const pos = pads.map(centro);
+  const xs = pos.map((p) => p[0]);
+  const ys = pos.map((p) => p[1]);
+  const [x1, x2, y1, y2] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const medio = [(x1 + x2) / 2, (y1 + y2) / 2];
+  const area = (i) => pads[i].w * pads[i].h;
+  const todos = pads.map((_, i) => i);
+
+  // Los pads de sujeción (o el central de un chip) llevan los últimos números
+  const comun = [...todos].sort((a, b) => area(a) - area(b))[Math.floor(total / 2)];
+  const raros = todos.filter((i) => area(i) > area(comun) * 1.6 || area(i) < area(comun) / 1.6);
+  const repartos = [{ normales: todos, extras: [] }];
+  if (raros.length > 0 && raros.length <= 6 && total - raros.length >= 4) repartos.push({ normales: todos.filter((i) => !raros.includes(i)), extras: raros });
+  // Conectores con cuatro pads en las puntas del mismo tamaño que los demás
+  if (total >= 14) {
+    const puntas = [[x1, y1], [x2, y1], [x1, y2], [x2, y2]].map(([x, y]) => (
+      [...todos].sort((a, b) => Math.hypot(xs[a] - x, ys[a] - y) - Math.hypot(xs[b] - x, ys[b] - y))[0]
+    ));
+    if (new Set(puntas).size === 4) repartos.push({ normales: todos.filter((i) => !puntas.includes(i)), extras: puntas });
+  }
+
+  const giro = (indices, [mx, my]) => [...indices].sort((a, b) => Math.atan2(ys[a] - my, xs[a] - mx) - Math.atan2(ys[b] - my, xs[b] - mx));
+  const ordenesExtra = (extras) => {
+    if (extras.length < 2) return [extras];
+    const rueda = giro(extras, medio);
+    return [rueda, [...rueda].reverse()].flatMap((r) => r.map((_, k) => [...r.slice(k), ...r.slice(0, k)]))
+      .concat([[...extras].sort((a, b) => xs[a] - xs[b] || ys[a] - ys[b]), [...extras].sort((a, b) => ys[a] - ys[b] || xs[a] - xs[b])]);
+  };
+
+  for (const { normales, extras } of repartos) {
+    for (const { espejo, aplicar } of GIROS) {
+      const p = new Map(normales.map((i) => [i, aplicar(pos[i])]));
+      const vx = [...p.values()].map((q) => q[0]);
+      const vy = [...p.values()].map((q) => q[1]);
+      const [a1, a2, b1, b2] = [Math.min(...vx), Math.max(...vx), Math.min(...vy), Math.max(...vy)];
+      const [ancho, alto] = [a2 - a1, b2 - b1];
+      const porX = (l) => [...l].sort((a, b) => p.get(a)[0] - p.get(b)[0]);
+      const porY = (l) => [...l].sort((a, b) => p.get(a)[1] - p.get(b)[1]);
+      const izquierda = normales.filter((i) => p.get(i)[0] < a1 + ancho * 0.2);
+      const derecha = normales.filter((i) => p.get(i)[0] > a2 - ancho * 0.2);
+      const ordenes = [];
+      if (izquierda.length + derecha.length === normales.length && ancho > 0) {
+        const [izq, der] = [porY(izquierda), porY(derecha)];
+        ordenes.push([...izq, ...[...der].reverse()]); // en U, lo habitual
+        if (izq.length === der.length) {
+          ordenes.push([...izq, ...der]);
+          ordenes.push(izq.flatMap((v, i) => [v, der[i]])); // en zigzag
+        }
+      } else if (alto > 0 && ancho > 0) {
+        // Cuatro lados: baja por la izquierda, sigue por abajo, sube por la derecha y vuelve por arriba
+        const lado = (i) => {
+          const [x, y] = p.get(i);
+          const d = [(x - a1) / ancho, (b2 - y) / alto, (a2 - x) / ancho, (y - b1) / alto];
+          return d.indexOf(Math.min(...d));
+        };
+        const lados = [0, 1, 2, 3].map((l) => normales.filter((i) => lado(i) === l));
+        ordenes.push([...porY(lados[0]), ...porX(lados[1]), ...porY(lados[2]).reverse(), ...porX(lados[3]).reverse()]);
+      } else {
+        ordenes.push(alto > 0 ? porY(normales) : porX(normales));
+      }
+      for (const o of ordenes) for (const e of ordenesExtra(extras)) yield { espejo, orden: [...o, ...e] };
+    }
+  }
+}
+
+/** Numeraciones posibles que respetan los GND. Cada una dice, por pad, el índice de su pin. */
+function numeracionesValidas(comp, pines) {
+  const n = comp.pads.length;
+  const encaja = (pinDePad) => comp.pads.every((p, i) => esGnd(p) === (pines[pinDePad[i]].red === 'GND'));
+  if (n === 1) return encaja([0]) ? [{ pinDePad: [0] }] : [];
+  if (n === 2) return [[0, 1], [1, 0]].filter(encaja).map((pinDePad) => ({ pinDePad }));
+
+  const invertir = (orden, pinesEnOrden) => {
+    const r = new Array(n);
+    orden.forEach((pad, k) => { r[pad] = pinesEnOrden[k]; });
+    return r;
+  };
+  let candidatas = [];
+  if (pines.every((p) => BOLA.test(p.num)) && new Set(pines.map((p) => p.num)).size === n) {
+    candidatas = [...numeracionesBga(comp.pads, pines)].map(({ espejo, orden }) => ({ espejo, pinDePad: invertir(orden, pines.map((_, i) => i)) }));
+  } else {
+    const orden = pines.map((p, i) => [Number(p.num), i]).sort((a, b) => a[0] - b[0]);
+    if (orden.every(([num], k) => num === k + 1)) {
+      candidatas = [...numeracionesCorridas(comp.pads, n)].map((c) => ({ espejo: c.espejo, pinDePad: invertir(c.orden, orden.map((o) => o[1])) }));
+    }
+  }
+  return candidatas.filter((c) => encaja(c.pinDePad));
+}
+
+/**
+ * Cruza la placa con el esquema: { asignaciones: [{ comp, pad, red }], resumen }.
+ * Nunca propone cambios en pads que ya tienen línea.
+ */
+export function cruzarEsquema(componentes, redes) {
+  const resumen = { completas: 0, parciales: 0, dudosas: [], distintas: [], sinEsquema: [] };
+  const casos = componentes.map((comp) => {
+    const pines = redes.get(comp.nombre);
+    if (!pines) { resumen.sinEsquema.push(comp.nombre); return null; }
+    // Si ya se nombraron pads a mano no cambian, y el resto se cruza igual
+    if (pines.length !== comp.pads.length) { resumen.distintas.push(comp.nombre); return null; }
+    const validas = numeracionesValidas(comp, pines);
+    if (validas.length === 0) { resumen.distintas.push(comp.nombre); return null; }
+    return { comp, pines, validas };
+  }).filter(Boolean);
+
+  // El sentido en que se numeran los chips es el mismo en toda la cara. Lo dicen los BGA que solo encajan de un modo:
+  // en ellos tienen que coincidir la cuadrícula y los GND, así que no aciertan por casualidad.
+  const votos = new Map();
+  casos.forEach(({ comp, pines, validas }) => {
+    if (!/^U\d/.test(comp.nombre) || comp.pads.length < 8 || !BOLA.test(pines[0].num)) return;
+    const sentidos = new Set(validas.map((v) => v.espejo));
+    if (sentidos.size !== 1) return;
+    const v = votos.get(comp.cara) || [0, 0];
+    v[validas[0].espejo ? 1 : 0] += 1;
+    votos.set(comp.cara, v);
+  });
+
+  const asignaciones = [];
+  casos.forEach(({ comp, pines, validas }) => {
+    const [normal, volteado] = votos.get(comp.cara) || [0, 0];
+    const claro = Math.max(normal, volteado) >= 2 && Math.min(normal, volteado) <= Math.max(normal, volteado) * 0.1;
+    const utiles = /^U\d/.test(comp.nombre) && comp.pads.length > 2 && claro ? validas.filter((v) => v.espejo === volteado > normal) : validas;
+    if (utiles.length === 0) { resumen.distintas.push(comp.nombre); return; }
+    let dudosos = 0;
+    comp.pads.forEach((pad, i) => {
+      const posibles = new Set(utiles.map((v) => pines[v.pinDePad[i]].red));
+      if (posibles.size > 1) { dudosos += 1; return; }
+      const [red] = posibles;
+      if (red && red !== 'GND' && sinNombre(pad)) asignaciones.push({ comp, pad, red });
+    });
+    if (dudosos === 0) resumen.completas += 1;
+    else if (dudosos < comp.pads.length) resumen.parciales += 1;
+    else resumen.dudosas.push(comp.nombre);
+  });
+  return { asignaciones, resumen };
+}
+
+/** Pone las líneas propuestas. `categoriaDe(red)` decide la familia; si la línea ya existía, manda la suya. */
+export function aplicarAsignaciones(componentes, asignaciones, categoriaDe) {
+  const categorias = new Map();
+  componentes.forEach((c) => c.pads.forEach((p) => {
+    const red = normalizarNetName(p.netName);
+    if (p.categoria && !categorias.has(red)) categorias.set(red, p.categoria);
+  }));
+  const porPieza = new Map();
+  asignaciones.forEach(({ comp, pad, red }) => porPieza.set(comp.id, (porPieza.get(comp.id) || new Map()).set(pad.id, red)));
+  return componentes.map((comp) => {
+    const nuevas = porPieza.get(comp.id);
+    if (!nuevas) return comp;
+    return {
+      ...comp,
+      pads: comp.pads.map((pad) => {
+        const red = nuevas.get(pad.id);
+        if (!red || !sinNombre(pad)) return pad;
+        if (!categorias.has(red)) categorias.set(red, categoriaDe(red));
+        return padConLinea(pad, red, categorias.get(red));
+      })
+    };
+  });
+}
