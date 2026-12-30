@@ -152,16 +152,16 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
   },
   {
     id: 'visor-3d-procedural',
-    titulo: 'Visor 3D Procedural (IC Rayos X, Balls BGA, Cara A / Cara B)',
+    titulo: 'Visor 3D Procedural (IC Rayos X, Balls BGA, Conectores, Cara A / Cara B)',
     categoria: 'vista3d',
     modos: ['Consulta'],
     atajos: ['Arrastrar', 'Rueda', 'Clic derecho'],
-    tags: ['3d', 'rotar', 'isometrica', 'cara a', 'cara b', 'dar la vuelta', 'etiquetas', 'nombres', 'pildora', 'testpoint', 'redondos', 'ic montado', 'rayos x', 'sin ic', 'balls', 'esferas', 'punto blanco'],
-    resumen: 'Visualiza la placa en 3D con el contorno recortado, ICs con balls BGA y punto guía blanco Pin 1 (Montado | Rayos X | Sin IC), TestPoints redondos, terminales independientes y píldora de línea activa.',
+    tags: ['3d', 'rotar', 'isometrica', 'cara a', 'cara b', 'dar la vuelta', 'etiquetas', 'nombres', 'pildora', 'testpoint', 'redondos', 'ic montado', 'rayos x', 'sin ic', 'solo pads', 'balls', 'esferas', 'punto blanco'],
+    resumen: 'Visualiza la placa en 3D con el contorno recortado, ICs con balls BGA y punto guía blanco Pin 1 (Montado | Rayos X | Solo pads), TestPoints redondos, terminales independientes y píldora de línea activa.',
     pasos: [
       'En Modo Consulta, cambia el conmutador "2D | 3D" a "3D". Inicia automáticamente en Modo Bitmap.',
       'Usa clic izquierdo y arrastra para rotar 360°, rueda del mouse para zoom y clic derecho para desplazar.',
-      'En la barra inferior 3D alterna "IC: Montado | Rayos X | Sin IC" para ver el encapsulado opaco con su disco blanco Pin 1, traslúcido con todas sus aristas marcadas y los balls visibles debajo (clicables), o levantado mostrando solo los pads sobre la PCB.',
+      'En la barra inferior 3D alterna "Montado | Rayos X | Solo pads" para ver el encapsulado opaco con su disco blanco Pin 1, traslúcido con todas sus aristas marcadas y los balls visibles debajo (clicables), o levantado mostrando solo los pads sobre la PCB. "Solo pads" también quita la carcasa de los conectores.',
       'Haz clic sobre cualquier pad, ball BGA, lug de conector, TestPoint o extremo de resistencia/capacitor para iluminar únicamente los terminales de esa línea en rojo coral (#ef4444).',
       'La píldora superior muestra siempre el nombre de la línea activa y el total de puntos; pulsa su botón × para limpiar la selección.'
     ]
@@ -172,12 +172,13 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     categoria: 'vista3d',
     modos: ['Estudio', 'Consulta', 'Diagnóstico'],
     atajos: ['Esc'],
-    tags: ['conector', 'fpc', 'bateria', 'hibrido', 'lugs', 'b2b', 'doble fila', 'fila simple', 'vbat', 'gnd', 'bat_id', 'bat_thm', '3d'],
+    tags: ['conector', 'fpc', 'bateria', 'hibrido', 'lugs', 'b2b', 'doble fila', 'fila simple', 'zif', 'franja', 'pines', 'carcasa', 'antena', 'sim', 'vbat', 'gnd', 'bat_id', 'bat_thm', '3d'],
     resumen: 'Planta conectores reales (FPC Batería Híbrido con 2 lugs de potencia + pines centrales, o FPC B2B doble fila) en Boardview 2D/3D y alterna 2D | 3D en la pestaña FPC Batería.',
     pasos: [
       'En Modo Estudio, selecciona "+ Dibujar SMD" → "Conector (J)" y elige el preset ("FPC Batería Híbrido", "FPC B2B Doble Fila", "FPC Fila Simple" o "Caja Libre") y cantidad de pines.',
       'Arrastra el rectángulo sobre el conector de la foto: genera automáticamente los 2 lugs extremos (VBAT, GND) y los pines centrales clicables.',
       'En el Visor 3D del Boardview, cada lug metálico grueso y pin central se ilumina independientemente en rojo coral cuando pertenece a la línea activa.',
+      'El visor 3D reconoce el tipo de conector por la posición de sus pads, también en los que vienen de un PDF. Dos filas: carcasa entre las filas y un contacto por pin. Una fila en un borde: zócalo de cable flexible con su palanca. Otra disposición (tarjeta SIM o SD, antena, contacto de resorte): base baja con los pads a la vista. Las alturas son aproximadas.',
       'En la pestaña independiente "FPC Batería", usa el selector "2D | 3D" para inspeccionar el conector de batería en 3D y hacer clic directo sobre cualquier lug o pin.'
     ]
   },

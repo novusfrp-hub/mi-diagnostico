@@ -13,6 +13,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Image as ImageIcon, Layers, X } from 'lucide-react';
 import { normalizarNetName, esRedPropagable } from '../../utils/boardviewNetUtils';
 import { cajaDe, puntoDentro } from '../../utils/ensamblePlacas';
+import { agregarConector3D, medidasPadConector } from './conectores3D';
 
 const CAMPO_VISION = 40;
 // Distancia a la que la placa entera cabe en la ventana, sea cual sea su forma
@@ -121,123 +122,10 @@ function agruparEtiquetasPinesActivos(pinesActivos) {
   return grupos;
 }
 
-/**
- * Construye una carcasa hueca realista de conector FPC (base delgada + 4 paredes + isla central)
- * para que todos los pines individuales queden visibles alrededor/dentro sin quedar tapados.
- */
-function agregarCarcasaHuecaFpc({ scene, disposables, cx3d, cz3d, cw, ch, dir, boardThick, matBase, matWall }) {
-  const wallH = 1.15;
-  const wallT = Math.max(0.24, Math.min(cw, ch) * 0.11);
-  const baseH = 0.16;
-
-  // Base fina del canal
-  const baseGeo = new THREE.BoxGeometry(cw * 0.94, baseH, ch * 0.94);
-  const baseMesh = new THREE.Mesh(baseGeo, matBase);
-  baseMesh.position.set(cx3d, dir * (boardThick / 2 + baseH / 2), cz3d);
-  scene.add(baseMesh);
-  disposables.push(baseGeo);
-
-  // Paredes Norte / Sur
-  const nsGeo = new THREE.BoxGeometry(cw, wallH, wallT);
-  const wallN = new THREE.Mesh(nsGeo, matWall);
-  wallN.position.set(cx3d, dir * (boardThick / 2 + wallH / 2), cz3d - (ch / 2 - wallT / 2));
-  const wallS = new THREE.Mesh(nsGeo, matWall);
-  wallS.position.set(cx3d, dir * (boardThick / 2 + wallH / 2), cz3d + (ch / 2 - wallT / 2));
-  scene.add(wallN, wallS);
-  disposables.push(nsGeo);
-
-  // Paredes Este / Oeste
-  const ewGeo = new THREE.BoxGeometry(wallT, wallH, Math.max(0.2, ch - wallT * 2));
-  const wallW = new THREE.Mesh(ewGeo, matWall);
-  wallW.position.set(cx3d - (cw / 2 - wallT / 2), dir * (boardThick / 2 + wallH / 2), cz3d);
-  const wallE = new THREE.Mesh(ewGeo, matWall);
-  wallE.position.set(cx3d + (cw / 2 - wallT / 2), dir * (boardThick / 2 + wallH / 2), cz3d);
-  scene.add(wallW, wallE);
-  disposables.push(ewGeo);
-
-  // Isla central si el conector es suficientemente ancho para 2 filas
-  const horizontal = cw >= ch;
-  const minor = horizontal ? ch : cw;
-  const major = horizontal ? cw : ch;
-  if (minor > wallT * 4.5 && major > minor * 1.3) {
-    const islandT = Math.max(0.26, minor * 0.28);
-    const islandL = Math.max(0.5, major - wallT * 3.2);
-    const islandH = 0.88;
-    const islandGeo = new THREE.BoxGeometry(horizontal ? islandL : islandT, islandH, horizontal ? islandT : islandL);
-    const islandMesh = new THREE.Mesh(islandGeo, matBase);
-    islandMesh.position.set(cx3d, dir * (boardThick / 2 + islandH / 2), cz3d);
-    scene.add(islandMesh);
-    disposables.push(islandGeo);
-  }
-}
-
-/**
- * Construye un conector FPC Batería Híbrido 3D realista:
- * carcasa plástica central + nervadura aislante + 2 lengüetas metálicas gruesas (lugs) en los extremos
- * iluminadas de forma independiente según su línea activa.
- */
-function agregarConectorBateriaHibrido3D({
-  scene,
-  disposables,
-  pickableMeshes,
-  comp,
-  cx3d,
-  cz3d,
-  cw,
-  ch,
-  dir,
-  boardThick,
-  normScale,
-  to3dX,
-  to3dZ,
-  getMat,
-  esPadActivo3D,
-  esPadGnd3D
-}) {
-  const horizontal = cw >= ch;
-  const wallH = 1.05;
-  const baseH = 0.16;
-  const matBase = getMat(0x14171e);
-  const matWall = getMat(0x222731);
-
+/** Lengüetas metálicas de potencia (lugs) del conector de batería, clicables e iluminadas según su línea. */
+function agregarLugs3D({ scene, disposables, pickableMeshes, comp, capa, getMat, esPadActivo3D, esPadGnd3D }) {
+  const { dir, grosor: boardThick, escala: normScale, x: to3dX, z: to3dZ } = capa;
   const lugs = (comp.pads || []).filter(p => p.rol === 'lug');
-  const bayRatio = 0.62;
-  const bayW = horizontal ? cw * bayRatio : cw * 0.92;
-  const bayD = horizontal ? ch * 0.92 : ch * bayRatio;
-
-  // Base de cavidad central
-  const baseGeo = new THREE.BoxGeometry(bayW, baseH, bayD);
-  const baseMesh = new THREE.Mesh(baseGeo, matBase);
-  baseMesh.position.set(cx3d, dir * (boardThick / 2 + baseH / 2), cz3d);
-  scene.add(baseMesh);
-  disposables.push(baseGeo);
-
-  // Paredes laterales largas del alojamiento central
-  const railT = Math.max(0.2, Math.min(cw, ch) * 0.11);
-  const railGeo = new THREE.BoxGeometry(horizontal ? bayW : railT, wallH, horizontal ? railT : bayD);
-  const offsetRail = (horizontal ? bayD : bayW) / 2 - railT / 2;
-
-  const rail1 = new THREE.Mesh(railGeo, matWall);
-  rail1.position.set(horizontal ? cx3d : cx3d - offsetRail, dir * (boardThick / 2 + wallH / 2), horizontal ? cz3d - offsetRail : cz3d);
-  const rail2 = new THREE.Mesh(railGeo, matWall);
-  rail2.position.set(horizontal ? cx3d : cx3d + offsetRail, dir * (boardThick / 2 + wallH / 2), horizontal ? cz3d + offsetRail : cz3d);
-  scene.add(rail1, rail2);
-  disposables.push(railGeo);
-
-  // Nervadura aislante central si tiene 3+ pines centrales (2 filas)
-  const nCentro = (comp.pads || []).length - lugs.length;
-  if (nCentro >= 3) {
-    const ribT = Math.max(0.18, Math.min(cw, ch) * 0.16);
-    const ribL = Math.max(0.4, (horizontal ? bayW : bayD) - railT * 1.4);
-    const ribH = 0.85;
-    const ribGeo = new THREE.BoxGeometry(horizontal ? ribL : ribT, ribH, horizontal ? ribT : ribL);
-    const ribMesh = new THREE.Mesh(ribGeo, matBase);
-    ribMesh.position.set(cx3d, dir * (boardThick / 2 + ribH / 2), cz3d);
-    scene.add(ribMesh);
-    disposables.push(ribGeo);
-  }
-
-  // 2 Lengüetas metálicas gruesas de potencia (lugs) clicables e iluminables individualmente
   const lugH3d = 0.94;
   lugs.forEach((lugPad) => {
     const lw = Math.max(0.35, lugPad.w * normScale);
@@ -686,9 +574,9 @@ export default function Visor3DProceduralPCB({
     }
 
     // 2. Los Pin_FPC sueltos se renderizan limpios como pines dorados individuales (sin auto-carcasa negra encima).
-    // La carcasa hueca de conector 3D solo se dibuja cuando el usuario crea explícitamente un componente tipo "Conector".
+    // La carcasa solo se dibuja en las piezas de tipo "Conector".
 
-    // 3. Cuerpos 3D de Componentes (IC, Conector hueco si multi-pin, Pasivos con terminales metálicos)
+    // 3. Cuerpos 3D de Componentes (IC, Conector según sus pads, Pasivos con terminales metálicos)
     const matCache = new Map();
     const getMat = (hex) => {
       if (!matCache.has(hex)) {
@@ -702,6 +590,8 @@ export default function Visor3DProceduralPCB({
     const rectPadsList = [];
     const circlePadsList = [];
     const bgaBallsList = [];
+    const contactosList = []; // pines que suben por la carcasa de los conectores
+    const formasConector = new Map();
 
     const icRayosXMat = new THREE.MeshLambertMaterial({
       color: 0x181b22,
@@ -739,7 +629,7 @@ export default function Visor3DProceduralPCB({
 
       (comp.pads || []).forEach(pad => {
         if (comp.tipo === 'Conector' && pad.rol === 'lug') {
-          // Los lugs metálicos gruesos se renderizan en 3D con volumen propio dentro de agregarConectorBateriaHibrido3D
+          // Los lugs se dibujan con volumen propio en agregarLugs3D
           return;
         }
         const esCircular = pad.forma === 'circle' || comp.tipo === 'TestPoint';
@@ -842,40 +732,12 @@ export default function Visor3DProceduralPCB({
             disposables.push(bGeo, bMat);
           }
         }
-      } else if (comp.tipo === 'Conector' && (comp.subtipo === 'fpc_bateria_hibrido' || comp.pads?.some(p => p.rol === 'lug'))) {
-        agregarConectorBateriaHibrido3D({
-          scene,
-          disposables,
-          pickableMeshes,
-          comp,
-          cx3d,
-          cz3d,
-          cw,
-          ch,
-          dir,
-          boardThick,
-          normScale,
-          to3dX,
-          to3dZ,
-          getMat,
-          esPadActivo3D,
-          esPadGnd3D
-        });
-      } else if (comp.tipo === 'Conector' && (comp.pads?.length || 0) >= 4) {
-        // Conector FPC explícito con marco hueco e isla central: la carcasa plástica siempre permanece oscura
-        // para que únicamente se iluminen en rojo coral los pines activos individuales.
-        agregarCarcasaHuecaFpc({
-          scene,
-          disposables,
-          cx3d,
-          cz3d,
-          cw,
-          ch,
-          dir,
-          boardThick,
-          matBase: getMat(0x14171e),
-          matWall: getMat(0x222731)
-        });
+      } else if (comp.tipo === 'Conector' && (comp.pads?.length || 0) > 0) {
+        // La carcasa siempre queda oscura: solo se iluminan en rojo coral los pines de la línea activa
+        const { forma, contactos } = agregarConector3D({ scene, disposables, getMat, comp, capa, soloPads: modoVistaIC3D === 'sin_ic' });
+        formasConector.set(comp, forma);
+        contactosList.push(...contactos);
+        agregarLugs3D({ scene, disposables, pickableMeshes, comp, capa, getMat, esPadActivo3D, esPadGnd3D });
       } else if (esPasivo2Pin) {
         // Geometría SMD realista: cada terminal metálico se ilumina DE FORMA INDEPENDIENTE según su pad,
         // manteniendo el cuerpo central en su color físico real (jamás pinta toda la resistencia en rojo).
@@ -974,11 +836,14 @@ export default function Visor3DProceduralPCB({
 
       rectPadsList.forEach(({ comp, pad, capa }, idx) => {
         const { dir, grosor: boardThick, escala: normScale, x: to3dX, z: to3dZ } = capa;
-        const pw = Math.max(0.22, pad.w * normScale);
-        const ph = Math.max(0.22, pad.h * normScale);
+        const forma = formasConector.get(comp);
+        const medidas = forma ? medidasPadConector(pad, forma, normScale) : null;
+        const pw = medidas ? medidas.w : Math.max(0.22, pad.w * normScale);
+        const ph = medidas ? medidas.h : Math.max(0.22, pad.h * normScale);
         const px = comp.x + pad.x_rel + pad.w / 2;
         const py = comp.y + pad.y_rel + pad.h / 2;
-        const esPinFpc = comp.tipo === 'Pin_FPC' || comp.tipo === 'Conector';
+        // Con carcasa, el pad es la soldadura plana y el contacto sube aparte
+        const esPinFpc = comp.tipo === 'Pin_FPC' || forma?.tipo === 'suelto';
         const scaleY = esPinFpc ? 2.4 : 1;
         const yOffset = esPinFpc ? 0.22 : 0.09;
 
@@ -996,6 +861,27 @@ export default function Visor3DProceduralPCB({
       scene.add(rectPadsInstanced);
       pickableMeshes.push(rectPadsInstanced);
       disposables.push(padGeo, padMat);
+    }
+
+    // 4A bis. Contactos de los conectores (una sola llamada de dibujo para todos)
+    let contactosInstanced = null;
+    if (contactosList.length > 0) {
+      const geo = new THREE.BoxGeometry(1, 1, 1);
+      const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      contactosInstanced = new THREE.InstancedMesh(geo, mat, contactosList.length);
+      const dummy = new THREE.Object3D();
+      const color = new THREE.Color();
+      contactosList.forEach(({ comp, pad, posicion, tamano }, idx) => {
+        dummy.position.set(...posicion);
+        dummy.scale.set(...tamano);
+        dummy.updateMatrix();
+        contactosInstanced.setMatrixAt(idx, dummy.matrix);
+        aplicarColorPad(color, comp, pad);
+        contactosInstanced.setColorAt(idx, color);
+      });
+      scene.add(contactosInstanced);
+      pickableMeshes.push(contactosInstanced);
+      disposables.push(geo, mat);
     }
 
     // 4B. InstancedMesh para TestPoints y pads circulares BGA (100% redondos con CylinderGeometry)
@@ -1189,6 +1075,9 @@ export default function Visor3DProceduralPCB({
         const hit = hits[0];
         if (hit.object === rectPadsInstanced && hit.instanceId !== undefined && rectPadsList[hit.instanceId]) {
           const { comp, pad } = rectPadsList[hit.instanceId];
+          elegirPad(comp, pad);
+        } else if (hit.object === contactosInstanced && contactosList[hit.instanceId]) {
+          const { comp, pad } = contactosList[hit.instanceId];
           elegirPad(comp, pad);
         } else if (hit.object === circlePadsInstanced && hit.instanceId !== undefined && circlePadsList[hit.instanceId]) {
           const { comp, pad } = circlePadsList[hit.instanceId];
@@ -1490,13 +1379,12 @@ export default function Visor3DProceduralPCB({
             marginLeft: '2px',
             gap: '1px'
           }}
-          title="Modo de visualización 3D de circuitos integrados (IC / BGA)"
+          title="Modo de visualización 3D de circuitos integrados (IC / BGA) y conectores"
         >
-          <span style={{ fontSize: '0.64rem', color: '#6b7280', padding: '0 4px', fontWeight: 600 }}>IC:</span>
           {[
             { id: 'montado', label: 'Montado' },
             { id: 'rayos_x', label: 'Rayos X' },
-            { id: 'sin_ic', label: 'Sin IC' }
+            { id: 'sin_ic', label: 'Solo pads' }
           ].map((opt) => {
             const act = modoVistaIC3D === opt.id;
             return (
@@ -1512,6 +1400,7 @@ export default function Visor3DProceduralPCB({
                   color: act ? '#93c5fd' : '#8b92a5',
                   fontSize: '0.68rem',
                   fontWeight: 600,
+                  whiteSpace: 'nowrap',
                   cursor: 'pointer'
                 }}
               >
