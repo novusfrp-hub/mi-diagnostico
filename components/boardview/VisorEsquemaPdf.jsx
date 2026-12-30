@@ -1,11 +1,13 @@
 // components/boardview/VisorEsquemaPdf.jsx
-// Muestra un PDF y salta al sitio donde aparece la pieza seleccionada en la placa.
+// Muestra un PDF y salta al sitio donde aparece la pieza seleccionada en la placa. Al revés, un clic en el nombre
+// de una pieza o de una línea la marca en la placa.
 // El arrastre y el zoom mueven el DOM directamente (sin setState) y la página solo se redibuja al soltar.
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Crosshair, Maximize, Search, ZoomIn, ZoomOut } from 'lucide-react';
 import { abrirDocumentoPdf, ubicarTextos } from '../../utils/planoPdfLector';
 import { crearIndice } from '../../utils/esquemaPdfIndice';
+import { pareceDesignador, textoEnPunto } from '../../utils/esquemaClicPlaca';
 
 const MONO = "Consolas, 'JetBrains Mono', monospace";
 const ZOOM_MAX = 16;
@@ -21,10 +23,11 @@ const botonIcono = {
   cursor: 'pointer'
 };
 
-export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = null }) {
+export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = null, destinoDe = null, onElegirDestino = null }) {
   const [estado, setEstado] = useState({ archivo: null, documento: null });
   const [vista, setVista] = useState({ pagina: 1, resultados: [], idx: 0, buscado: '' });
   const [texto, setTexto] = useState('');
+  const [faltante, setFaltante] = useState(null); // pieza del esquema pulsada que no está en la placa
   const [medida, setMedida] = useState(null); // tamaño de la página actual a escala 1
 
   const cajaRef = useRef(null);
@@ -33,6 +36,8 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
   const detalleRef = useRef(null);
   const entradaRef = useRef(null);
   const marcaRef = useRef(null);
+  const senaladoRef = useRef(null); // recuadro del nombre bajo el cursor
+  const quietoRef = useRef(false); // el próximo resultado se marca sin mover la hoja
   const onFalloRef = useRef(onFallo);
   useEffect(() => { onFalloRef.current = onFallo; });
   const camaraRef = useRef({ x: 0, y: 0, z: 1 });
@@ -74,17 +79,62 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
   }, [archivo]);
 
   const irAObjetivo = () => {
+    setFaltante(null);
     const resultados = documento.indice.buscarNombre(objetivo);
     setTexto('');
     setVista(v => ({ pagina: resultados[0]?.pagina || v.pagina, resultados, idx: 0, buscado: objetivo }));
   };
 
   // Saltar cuando cambia la pieza seleccionada en la placa o cuando el PDF termina de abrirse
-  const [ultimo, setUltimo] = useState({ objetivo: null, documento: null });
+  // `propio`: pieza elegida desde este mismo esquema; no hay que saltar, ya se está viendo
+  const [ultimo, setUltimo] = useState({ objetivo: null, documento: null, propio: null });
   if (documento && (ultimo.objetivo !== objetivo || ultimo.documento !== documento)) {
-    setUltimo({ objetivo, documento });
-    if (objetivo) irAObjetivo();
+    setUltimo({ objetivo, documento, propio: null });
+    if (objetivo && objetivo !== ultimo.propio) irAObjetivo();
   }
+
+  // Nombres de la página que existen en la placa
+  const textosPagina = useMemo(() => documento?.indice.textosDe(vista.pagina) || [], [documento, vista.pagina]);
+  const pulsables = useMemo(() => (destinoDe ? textosPagina.filter((t) => destinoDe(t.texto)) : []), [textosPagina, destinoDe]);
+  const enHoja = (e) => {
+    const r = cajaRef.current.getBoundingClientRect();
+    const { x, y, z } = camaraRef.current;
+    return [(e.clientX - r.left - x) / z, (e.clientY - r.top - y) / z, 5 / z];
+  };
+
+  // Directo sobre el DOM: el cursor se mueve muchas veces por segundo
+  const senalar = (e) => {
+    const nodo = senaladoRef.current;
+    if (!nodo) return;
+    const t = e && e.buttons === 0 ? textoEnPunto(pulsables, ...enHoja(e)) : null;
+    cajaRef.current.style.cursor = t ? 'pointer' : 'grab';
+    nodo.style.display = t ? 'block' : 'none';
+    if (!t) return;
+    const { x, y, z } = camaraRef.current;
+    nodo.style.transform = `translate(${x + t.x * z - 3}px, ${y + t.y * z - 3}px)`;
+    nodo.style.width = `${t.w * z + 6}px`;
+    nodo.style.height = `${t.h * z + 6}px`;
+  };
+
+  const elegirEnHoja = (e) => {
+    const punto = enHoja(e);
+    const t = textoEnPunto(pulsables, ...punto);
+    if (!t) {
+      const otro = destinoDe && textoEnPunto(textosPagina, ...punto);
+      setFaltante(otro && pareceDesignador(otro.texto) ? otro.texto : null);
+      return;
+    }
+    const destino = destinoDe(t.texto);
+    const elegida = onElegirDestino?.(destino); // nombre de la pieza que queda seleccionada
+    const lista = documento.indice.buscarNombre(destino.nombre);
+    const resultados = lista.includes(t) ? lista : [t];
+    quietoRef.current = t !== actual;
+    senalar(null);
+    setFaltante(null);
+    setTexto('');
+    setUltimo((u) => ({ ...u, propio: elegida || null }));
+    setVista((v) => ({ ...v, resultados, idx: resultados.indexOf(t), buscado: t.texto }));
+  };
 
   const buscar = () => {
     if (!documento || !texto.trim()) return;
@@ -98,7 +148,10 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
     return { ...v, idx, pagina: v.resultados[idx].pagina };
   });
 
-  const irAPagina = (pagina) => setVista({ pagina, resultados: [], idx: 0, buscado: '' });
+  const irAPagina = (pagina) => {
+    setFaltante(null);
+    setVista({ pagina, resultados: [], idx: 0, buscado: '' });
+  };
 
   // Dibuja nítida solo la parte visible
   const dibujarDetalle = useCallback(async () => {
@@ -220,6 +273,7 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
     if (!paginaLista) return;
     const caja = cajaRef.current;
     if (!caja) return;
+    if (quietoRef.current && actual) { quietoRef.current = false; colocar(camaraRef.current); return; }
     if (!actual) { ajustar(); return; }
     const entera = Math.min(caja.clientWidth / medida.w, caja.clientHeight / medida.h);
     const z = Math.max(entera, Math.min(ZOOM_MAX, LETRA_LEGIBLE / Math.max(0.5, Math.min(actual.w, actual.h))));
@@ -261,10 +315,13 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
     if (e.button !== 0 && e.button !== 1) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    senalar(null);
     const caja = e.currentTarget;
     const inicio = { cx: e.clientX, cy: e.clientY, ...camaraRef.current };
     const mover = (ev) => colocar({ z: inicio.z, x: inicio.x + ev.clientX - inicio.cx, y: inicio.y + ev.clientY - inicio.cy });
-    const soltar = () => {
+    const soltar = (ev) => {
+      const quieto = Math.hypot(ev.clientX - inicio.cx, ev.clientY - inicio.cy) < 4;
+      if (ev.type === 'pointerup' && e.button === 0 && quieto && documento && paginaLista) elegirEnHoja(ev);
       caja.removeEventListener('pointermove', mover);
       caja.removeEventListener('pointerup', soltar);
       caja.removeEventListener('pointercancel', soltar);
@@ -328,6 +385,12 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
         </span>
       </div>
 
+      {faltante && !sinResultado && (
+        <div role="status" style={{ padding: '5px 10px', backgroundColor: '#261c0c', color: '#f59e0b', fontSize: '11px', flexShrink: 0 }}>
+          <span style={{ fontFamily: MONO }}>{faltante}</span> está en el esquema, pero no en esta placa.
+        </div>
+      )}
+
       {sinResultado && (
         <div role="status" style={{ padding: '5px 10px', backgroundColor: '#261c0c', color: '#f59e0b', fontSize: '11px', flexShrink: 0 }}>
           {documento.conTexto
@@ -339,6 +402,8 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
       <div
         ref={cajaRef}
         onPointerDown={iniciarArrastre}
+        onPointerMove={senalar}
+        onPointerLeave={() => senalar(null)}
         style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden', cursor: 'grab', touchAction: 'none', backgroundColor: '#161920' }}
       >
         <div
@@ -348,6 +413,7 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
           <canvas ref={baseRef} style={{ width: '100%', height: '100%', display: 'block' }} />
         </div>
         <canvas ref={detalleRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', visibility: 'hidden' }} />
+        <div ref={senaladoRef} data-senalado-esquema style={{ display: 'none', position: 'absolute', left: 0, top: 0, boxSizing: 'border-box', border: '1px solid #2563eb', borderRadius: '3px', pointerEvents: 'none' }} />
         {paginaLista && actual && (
           <div
             ref={marcaRef}

@@ -178,7 +178,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'En Modo Estudio, selecciona "+ Dibujar SMD" → "Conector (J)" y elige el preset ("FPC Batería Híbrido", "FPC B2B Doble Fila", "FPC Fila Simple" o "Caja Libre") y cantidad de pines.',
       'Arrastra el rectángulo sobre el conector de la foto: genera automáticamente los 2 lugs extremos (VBAT, GND) y los pines centrales clicables.',
       'En el Visor 3D del Boardview, cada lug metálico grueso y pin central se ilumina independientemente en rojo coral cuando pertenece a la línea activa.',
-      'El visor 3D reconoce el tipo de conector por la posición de sus pads, también en los que vienen de un PDF. Dos filas: carcasa entre las filas, un contacto por pin y los extremos metálicos en forma de C que unen ambas filas. Una fila en un borde: zócalo de cable flexible con su palanca. Otra disposición (tarjeta SIM o SD, antena, contacto de resorte): base baja con los pads a la vista. Las alturas son aproximadas.',
+      'El visor 3D reconoce el tipo de conector por la posición de sus pads, también en los que vienen de un PDF. Dos filas: bandeja negra con la isla en el centro, dos contactos por pin (pared e isla) y una grapa metálica en C en cada extremo. Los de batería con pads laterales separados (como CON1601 del Redmi 9A) muestran cuatro esquinas en vez de la C. Una fila en un borde: zócalo de cable flexible con su palanca. Otra disposición (tarjeta SIM o SD, antena, contacto de resorte): base baja con los pads a la vista. Las alturas son aproximadas.',
       'En la pestaña independiente "FPC Batería", usa el selector "2D | 3D" para inspeccionar el conector de batería en 3D y hacer clic directo sobre cualquier lug o pin.'
     ]
   },
@@ -292,16 +292,18 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
   },
   {
     id: 'visor-split-pdf',
-    titulo: 'Ver la pieza en el esquema (Placa + esquema)',
+    titulo: 'Pasar de la placa al esquema y del esquema a la placa (Placa + esquema)',
     categoria: 'documentos',
     modos: ['Consulta'],
-    atajos: ['Ctrl + F', 'Rueda', 'Arrastrar'],
-    tags: ['pdf', 'esquema', 'esquematico', 'documento', 'split', 'dividida', 'saltar', 'ubicar', 'copiar', 'copia rapida', 'buscar pdf', 'arrastrar', 'local'],
-    resumen: 'Al pulsar una pieza de la placa, el esquema en PDF se abre en la página donde aparece y la marca con un recuadro rojo. El PDF se queda en tu PC: no se sube.',
+    atajos: ['Clic en un nombre del esquema', 'Ctrl + F', 'Rueda', 'Arrastrar'],
+    tags: ['pdf', 'esquema', 'esquematico', 'documento', 'split', 'dividida', 'clic en el esquema', 'esquema a placa', 'seguir linea', 'saltar', 'ubicar', 'copiar', 'copia rapida', 'buscar pdf', 'arrastrar', 'local'],
+    resumen: 'Al pulsar una pieza de la placa, el esquema en PDF se abre en la página donde aparece y la marca con un recuadro rojo. Al revés, un clic en un nombre del esquema marca esa pieza o esa línea en la placa. El PDF se queda en tu PC: no se sube.',
     pasos: [
       'En Modo Consulta pulsa "Placa + esquema" y después "Abrir PDF", o arrastra el archivo al panel derecho. Si creaste la placa con "PDF/CAD", ese PDF ya está puesto.',
       'Pulsa una pieza en 2D o en 3D: el esquema salta a ella. Con solo la placa a la vista, usa "Ver en el esquema" en el panel de selección.',
-      'Si la pieza aparece varias veces o está repartida en partes (U7000-1, U7000-2), pasa de una a otra con las flechas junto a su nombre.',
+      'Del esquema a la placa: pasa el cursor sobre el nombre de una pieza o de una línea. Si está en la placa aparece un recuadro azul; haz clic y la placa la marca y la centra, en 2D o en 3D. El esquema no se mueve de sitio.',
+      'Las líneas solo responden si los pads de la placa ya las tienen asignadas (mira "Líneas del esquema"). GND no responde, porque está en toda la placa. Si la pieza no está en esta placa, un aviso lo dice.',
+      'Si la pieza aparece varias veces o está repartida en partes (U7000-1, U7000-2, o U901A, U901B), pasa de una a otra con las flechas junto a su nombre.',
       'Para buscar una línea u otro texto pulsa Ctrl + F, escríbelo y pulsa Enter. Enter otra vez pasa al siguiente resultado. El botón con el nombre de la pieza te devuelve a ella.',
       'Acerca con la rueda y mueve la hoja arrastrando. El botón de encuadre muestra la página entera.',
       'El esquema se recuerda para ese modelo en este navegador y en este PC. La X lo quita del programa sin borrar tu archivo. En una vista temporal solo se recuerda si pulsas "Usar en este modelo".',

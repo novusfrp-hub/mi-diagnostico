@@ -97,6 +97,7 @@ import AgujerosPlaca from './boardview/AgujerosPlaca';
 import { pasoEntreCaras } from '../utils/disposicionCaras';
 import EtiquetaPieza from './boardview/EtiquetaPieza';
 import { aplicarAsignaciones } from '../utils/esquemaAPlaca';
+import { crearDestinos } from '../utils/esquemaClicPlaca';
 import { guardarEsquemaLocal, leerEsquemaLocal, borrarEsquemaLocal } from '../utils/esquemaPdfLocal';
 import {
   repararRutasTrasEliminarPads,
@@ -3798,6 +3799,34 @@ export default function VisorMapeoPCB({
     });
   }, [padsLineaActivaLista, caraPlaca, espejoActivo, placaSize.w]);
 
+  // Clic en el esquema: marca en la placa la pieza o la línea de ese texto. Solo se prepara con el esquema a la vista.
+  const esquemaALaVista = esModoVista && layoutConsulta !== 'placa';
+  const destinoDeEsquema = useMemo(
+    () => (esquemaALaVista ? crearDestinos(otraPlaca ? [...componentes, ...otraPlaca.componentes] : componentes) : null),
+    [esquemaALaVista, componentes, otraPlaca]
+  );
+  const [enfoque3D, setEnfoque3D] = useState(null);
+  const marcarEnPlacaRef = useRef(null);
+  useEffect(() => {
+    marcarEnPlacaRef.current = ({ tipo, comp, pads }, pad) => {
+      if (modoDimension === '3d') setEnfoque3D({ piezas: tipo === 'pieza' ? [comp.id] : [pad, ...pads].map(p => p.comp.id) });
+      if (tipo === 'pieza') { centrarEnComponente(comp); return; }
+      seleccionarPadYNavegar(pad.comp, pad.pad);
+      if (!otraPlaca?.componentes.includes(pad.comp)) verTodaLaLinea(pads);
+    };
+  });
+  const elegirDesdeEsquema = (destino) => {
+    const pad = destino.tipo === 'linea'
+      ? destino.pads.find(p => componentes.includes(p.comp) && (p.comp.cara || 'A') === caraPlaca) || destino.pads[0]
+      : null;
+    if (layoutConsulta === 'esquema') {
+      // La placa estaba oculta: primero se muestra y después se centra
+      setLayoutConsulta('placa_esquema');
+      setTimeout(() => marcarEnPlacaRef.current(destino, pad), 60);
+    } else marcarEnPlacaRef.current(destino, pad);
+    return (pad || destino).comp.nombre;
+  };
+
   const navegarPadLinea = useCallback((delta) => {
     const total = padsLineaActivaLista.length;
     if (total < 2) return;
@@ -7318,6 +7347,7 @@ export default function VisorMapeoPCB({
             onSeleccionarPad={seleccionarPadYNavegar}
             onCambiarCara={setCaraPlaca}
             onLimpiarSeleccion={() => { setSelectedCompId(null); setSelectedPadId('1'); }}
+            enfoque={enfoque3D}
             ensamble={ensamble}
             placaSuperior={placaSuperior}
             onAbrirSuperior={abrirPlacaSuperior}
@@ -9881,6 +9911,8 @@ export default function VisorMapeoPCB({
             selectedCompName={compActivo?.nombre || null}
             archivo={documentoEsquema}
             onArchivo={cambiarDocumentoEsquema}
+            destinoDe={destinoDeEsquema}
+            onElegirDestino={elegirDesdeEsquema}
           />
         )}
 

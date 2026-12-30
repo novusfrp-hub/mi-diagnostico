@@ -17,11 +17,14 @@ export function crearIndice(paginas) {
     return textos.map((t) => ({ ...t, pagina, ubicacion, clave: limpiar(t.texto) }));
   });
   const exactos = new Map();
+  const porLetra = new Map(); // OrCAD reparte los chips grandes en U1501A, U1501B...
   entradas.forEach((e) => {
     // Los chips grandes se reparten en varias partes: U7000-1, U7000-2...
     const base = e.clave.replace(/^([A-Z]+\d{2,})-\d{1,2}$/, '$1');
     if (!exactos.has(base)) exactos.set(base, []);
     exactos.get(base).push(e);
+    const chip = e.clave.match(/^(U\d{2,})[A-Z]$/)?.[1];
+    if (chip) porLetra.set(chip, [...(porLetra.get(chip) || []), e]);
   });
 
   // Primero el esquema; las hojas de ubicación solo si no hay nada mejor
@@ -32,14 +35,22 @@ export function crearIndice(paginas) {
       .sort((a, b) => a.pagina - b.pagina || a.clave.localeCompare(b.clave, 'es', { numeric: true }));
   };
 
+  const porPagina = new Map();
+  entradas.forEach((e) => {
+    if (!porPagina.has(e.pagina)) porPagina.set(e.pagina, []);
+    porPagina.get(e.pagina).push(e);
+  });
+
   return {
+    /** Textos de una página, con su posición. */
+    textosDe: (pagina) => porPagina.get(pagina) || [],
     /** Sitios donde aparece un nombre exacto (pieza o línea). */
-    buscarNombre: (nombre) => preferirEsquema(exactos.get(limpiar(nombre)) || []),
+    buscarNombre: (nombre) => preferirEsquema(exactos.get(limpiar(nombre)) || porLetra.get(limpiar(nombre)) || []),
     /** Búsqueda escrita a mano: exacta y, si no hay, cualquier texto que la contenga. */
     buscarTexto(texto) {
       const clave = limpiar(texto);
       if (clave.length < 2) return [];
-      const exacta = preferirEsquema(exactos.get(clave) || []);
+      const exacta = preferirEsquema(exactos.get(clave) || porLetra.get(clave) || []);
       return exacta.length > 0 ? exacta : preferirEsquema(entradas.filter((e) => e.clave.includes(clave))).slice(0, 200);
     }
   };

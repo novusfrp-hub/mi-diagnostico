@@ -24,7 +24,9 @@ export default function VisorDocumentoSplit({
   activeNetName = null,
   selectedCompName = null,
   archivo = null, // File abierto desde el PC; lo guarda el componente padre
-  onArchivo
+  onArchivo,
+  destinoDe = null, // qué pieza o línea de la placa nombra un texto del esquema
+  onElegirDestino = null
 }) {
   const [urlLocal, setUrlLocal] = useState({ archivo: null, url: '' });
   const [pdfFallido, setPdfFallido] = useState(null); // archivo que el visor propio no pudo abrir
@@ -343,7 +345,7 @@ export default function VisorDocumentoSplit({
         }}
       >
         {mostrarLocal && docLocal.tipo === 'pdf' && pdfFallido !== archivo ? (
-          <VisorEsquemaPdf archivo={archivo} objetivo={selectedCompName} onFallo={() => setPdfFallido(archivo)} />
+          <VisorEsquemaPdf archivo={archivo} objetivo={selectedCompName} destinoDe={destinoDe} onElegirDestino={onElegirDestino} onFallo={() => setPdfFallido(archivo)} />
         ) : mostrarLocal && !docLocal.url ? null : mostrarLocal && docLocal.tipo === 'pdf' ? (
           <iframe
             src={docLocal.url}

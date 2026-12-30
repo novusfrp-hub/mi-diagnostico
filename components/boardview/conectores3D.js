@@ -5,10 +5,11 @@
 import * as THREE from 'three';
 import { formaConector } from '../../utils/formaConector';
 
-const BASE = 0x1f2530;
-const PARED = 0x3b4454;
+const BASE = 0x14171c;
+const PARED = 0x414856;
+const ISLA = 0x3f4654;
 const TAPA = 0x566176;
-const METAL = 0x8b95a7;
+export const METAL = 0xd2cfc4; // grapas: plateado mate
 const BORDE = 0x64748b;
 const LADO_MINIMO = 0.22; // por debajo, un pad casi no se ve
 
@@ -20,8 +21,87 @@ export function medidasPadConector(pad, forma, escala) {
 }
 
 /**
+ * Conector placa a placa: bandeja negra hundida, isla en el centro y, por pin, un contacto en la pared y otro en la
+ * isla (la soldadura asoma por fuera). Los extremos son una grapa metálica en C o, en los de batería, cuatro esquinas.
+ */
+function dibujarDosFilas({ forma, comp, capa, contactos, relativo, cx, cz, largo, alto, enX }) {
+  const { dir, grosor, escala, x: a3dX, z: a3dZ } = capa;
+  const suelo = grosor / 2;
+  const total = forma.anchoTotal * escala;
+  const media = total / 2 - forma.largoPad * escala * 0.4; // el resto del pad queda a la vista por fuera
+  const pared = media * 0.2;
+  const isla = media * 0.36;
+  const altoIsla = alto * 0.85;
+  const [aLargo, aAncho] = enX ? [a3dX, a3dZ] : [a3dZ, a3dX];
+  const [u0, v0] = enX ? [cx, cz] : [cz, cx];
+  const [origen, cruzado] = enX ? [comp.x, comp.y] : [comp.y, comp.x];
+  const uDe = (pad) => aLargo(origen + (enX ? pad.x_rel + pad.w / 2 : pad.y_rel + pad.h / 2)) - u0;
+  const vDe = (pad) => aAncho(cruzado + (enX ? pad.y_rel + pad.h / 2 : pad.x_rel + pad.w / 2)) - v0;
+  const largoDe = (pad) => (enX ? pad.w : pad.h) * escala;
+  const pieza = (pad, u, v, lu, lv, h, metal = false) => contactos.push({
+    comp,
+    pad,
+    capa,
+    metal,
+    posicion: [cx + (enX ? u : v), dir * (suelo + h / 2), cz + (enX ? v : u)],
+    tamano: enX ? [lu, h, lv] : [lv, h, lu]
+  });
+
+  const sentido = Math.sign(aLargo(1) - aLargo(0));
+  const enPunta = new Set(forma.puntas.flatMap((p) => [...p.brazos, ...p.centros]));
+  const pines = forma.filas.flat().filter((pad) => !enPunta.has(pad));
+  const extremo = Math.max(...pines.map((pad) => Math.abs(uDe(pad)) + largoDe(pad) / 2));
+
+  let fin = largo / 2;
+  forma.puntas.forEach(({ lado, brazos, centros, a }) => {
+    const s = sentido * lado;
+    const grapa = pared * 1.5;
+    const borde = brazos.length > 0 ? Math.abs(aLargo(origen + a) - u0) : largo / 2 + grapa * 1.6;
+    fin = Math.max(fin, borde - grapa * 0.5);
+    const dentro = brazos.length > 0
+      ? Math.max(extremo + pared * 0.5, Math.min(...brazos.map((pad) => Math.abs(uDe(pad)) - largoDe(pad) / 2)))
+      : extremo + pared * 0.3;
+    const largoBrazo = Math.max(grapa, borde - dentro);
+    const brazoEn = (v) => brazos.find((pad) => Math.sign(vDe(pad)) === Math.sign(v)) || null;
+    const altoGrapa = alto * 1.12;
+    const metal = (pad, u, v, lu, lv) => (pad ? pieza(pad, u, v, lu, lv, altoGrapa, true) : relativo(u, v, lu, lv, 0, altoGrapa, METAL));
+
+    if (centros.length > 1) {
+      // Batería: cada esquina es una tira y su bloque lateral, separados del de abajo
+      [-1, 1].forEach((k) => metal(brazoEn(k), s * (borde - largoBrazo / 2), k * (media - pared * 0.4), largoBrazo, pared * 0.8));
+      centros.forEach((pad) => pieza(pad, s * (borde - grapa / 2), vDe(pad), grapa, (enX ? pad.h : pad.w) * escala, alto * 1.04));
+      return;
+    }
+    metal(centros[0] || brazos[0], s * (borde - grapa / 2), 0, grapa, media * 2);
+    [-1, 1].forEach((k) => metal(brazoEn(k), s * (borde - grapa - (largoBrazo - grapa) / 2), k * (media - grapa / 2), Math.max(0.02, largoBrazo - grapa), grapa));
+  });
+
+  const largoTotal = fin * 2;
+  relativo(0, 0, largoTotal, media * 2, 0, alto * 0.22, BASE);
+  [-1, 1].forEach((k) => {
+    relativo(0, k * (media - pared / 2), largoTotal, pared, 0, alto, PARED);
+    relativo(k * (fin - pared / 2), 0, pared, media * 2 - pared * 2, 0, alto, PARED);
+  });
+  if (!forma.conInterior) {
+    const medioIsla = Math.min(extremo + pared * 0.8, fin - pared * 2.4);
+    relativo(0, 0, medioIsla * 2, isla * 2, 0, altoIsla, ISLA);
+    if (forma.puntas.some((p) => p.centros.length > 1)) { // la isla de la batería termina en forma de H
+      [-1, 1].forEach((k) => relativo(k * medioIsla, 0, pared * 0.9, isla * 3, 0, altoIsla, ISLA));
+    }
+  }
+
+  pines.forEach((pad) => {
+    const k = Math.sign(vDe(pad));
+    const m = medidasPadConector(pad, forma, escala);
+    const ancho = (enX ? m.w : m.h) * 0.8;
+    pieza(pad, uDe(pad), k * (media - pared * 0.95), ancho, pared * 1.1, alto * 1.06);
+    if (!forma.conInterior) pieza(pad, uDe(pad), k * isla, ancho, pared * 0.9, altoIsla * 1.08);
+  });
+}
+
+/**
  * Añade a la escena la carcasa de un conector y devuelve su forma y los contactos que hay que instanciar:
- * [{ comp, pad, capa, posicion: [x, y, z], tamano: [x, y, z] }]
+ * [{ comp, pad, capa, posicion: [x, y, z], tamano: [x, y, z], metal }]. Con `metal`, la pieza es plateada en reposo.
  */
 export function agregarConector3D({ scene, disposables, getMat, comp, capa, soloPads }) {
   const forma = formaConector(comp);
@@ -85,45 +165,7 @@ export function agregarConector3D({ scene, disposables, getMat, comp, capa, solo
   };
 
   if (forma.tipo === 'dos_filas') {
-    const pared = Math.max(0.1, fondo * 0.2);
-    const v = fondo / 2 - pared / 2;
-    relativo(0, 0, largo, fondo, 0, 0.14, BASE);
-    [-1, 1].forEach((s) => {
-      relativo(0, s * v, largo, pared, 0, alto, PARED);
-      if (forma.puntas.length === 0) relativo(s * (largo / 2 - pared / 2), 0, pared, fondo - pared * 2, 0, alto, PARED);
-    });
-    if (!forma.conInterior && fondo > pared * 4.5) {
-      relativo(0, 0, Math.max(0.2, largo - pared * 4), fondo * 0.22, 0, alto * 0.8, PARED);
-    }
-    const medio = enX ? cz : cx;
-    // Extremos metálicos: un tramo vertical que une las dos filas y un brazo hacia cada una, como una C
-    const enBrazo = new Set(forma.puntas.flatMap((p) => [...p.brazos, p.centro]).filter(Boolean));
-    forma.puntas.forEach(({ lado, brazos, centro, a, b1, b2 }) => {
-      const origen = enX ? comp.x : comp.y;
-      const cruzado = enX ? comp.y : comp.x;
-      const [aLargo, aAncho] = enX ? [a3dX, a3dZ] : [a3dZ, a3dX];
-      const [u0, v0] = enX ? [cx, cz] : [cz, cx];
-      const signo = Math.sign(aLargo(1) - aLargo(0)) * lado; // hacia fuera, ya en 3D
-      const [v1, v2] = [aAncho(cruzado + b1) - v0, aAncho(cruzado + b2) - v0];
-      const alta = Math.abs(v2 - v1);
-      const grueso = Math.max(pared, centro ? (enX ? centro.w : centro.h) * escala : 0);
-      const fuera = aLargo(origen + a) - u0 + (brazos.length > 0 ? 0 : signo * grueso * 1.6);
-      relativo(fuera - (signo * grueso) / 2, (v1 + v2) / 2, grueso, alta, 0, alto, METAL);
-      if (brazos.length === 0) {
-        [v1, v2].forEach((v, i) => relativo(fuera - signo * grueso * 1.2, v + Math.sign(i ? v1 - v2 : v2 - v1) * (pared / 2), grueso * 0.8, pared, 0, alto, METAL));
-      }
-      [...brazos, centro].filter(Boolean).forEach((pad) => contactos.push({
-        comp,
-        pad,
-        capa,
-        posicion: [a3dX(comp.x + pad.x_rel + pad.w / 2), dir * (suelo + (alto + 0.05) / 2), a3dZ(comp.y + pad.y_rel + pad.h / 2)],
-        tamano: [pad.w * escala, alto + 0.05, pad.h * escala]
-      }));
-    });
-    forma.filas.flat().filter((pad) => !enBrazo.has(pad)).forEach((pad) => {
-      const centro = enX ? a3dZ(comp.y + pad.y_rel + pad.h / 2) : a3dX(comp.x + pad.x_rel + pad.w / 2);
-      contacto(pad, Math.sign(centro - medio) * v, pared + 0.08, alto + 0.05);
-    });
+    dibujarDosFilas({ forma, comp, capa, contactos, relativo, cx, cz, largo, alto, enX });
     return { forma, contactos };
   }
 

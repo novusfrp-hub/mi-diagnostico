@@ -13,7 +13,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Image as ImageIcon, Layers, X } from 'lucide-react';
 import { normalizarNetName, esRedPropagable } from '../../utils/boardviewNetUtils';
 import { cajaDe, puntoDentro } from '../../utils/ensamblePlacas';
-import { agregarConector3D, medidasPadConector } from './conectores3D';
+import { agregarConector3D, medidasPadConector, METAL } from './conectores3D';
 
 const CAMPO_VISION = 40;
 // Distancia a la que la placa entera cabe en la ventana, sea cual sea su forma
@@ -162,6 +162,7 @@ export default function Visor3DProceduralPCB({
   onSeleccionarPad = null,
   onCambiarCara = null,
   onLimpiarSeleccion = null,
+  enfoque = null, // { piezas } ids a los que debe ir la cámara, primero el seleccionado; cada objeto nuevo es una orden
   ensamble = null,
   placaSuperior = null, // { nombre, componentes, contorno, ensamble } placa que va montada sobre esta
   onAbrirSuperior = null
@@ -337,10 +338,37 @@ export default function Visor3DProceduralPCB({
   const ladoB = ejeB ? -1 : 1;
 
   // Función de cámara suave (lerp ~350ms, se detiene sola -> 0% CPU en reposo)
-  const animarCamaraA = useCallback((preset) => {
+  const moverCamaraA = useCallback((targetPos, targetLook) => {
     const ctx = sceneCtxRef.current;
     if (!ctx) return;
     const { camera, controls, requestRender } = ctx;
+    if (ctx.animFrameId) cancelAnimationFrame(ctx.animFrameId);
+    const startPos = camera.position.clone();
+    const startTarget = controls.target.clone();
+    const t0 = performance.now();
+    const dur = 340;
+
+    const step = (now) => {
+      const u = Math.min(1, (now - t0) / dur);
+      const ease = 1 - Math.pow(1 - u, 3);
+      camera.position.lerpVectors(startPos, targetPos, ease);
+      controls.target.lerpVectors(startTarget, targetLook, ease);
+      controls.update();
+      requestRender();
+      if (u < 1) {
+        ctx.animFrameId = requestAnimationFrame(step);
+      } else {
+        ctx.animFrameId = null;
+      }
+    };
+    ctx.destino = { posicion: targetPos, objetivo: targetLook };
+    ctx.animFrameId = requestAnimationFrame(step);
+  }, []);
+
+  const animarCamaraA = useCallback((preset) => {
+    const ctx = sceneCtxRef.current;
+    if (!ctx) return;
+    const { camera } = ctx;
     setVistaActual(preset);
 
     const distBase = distanciaPara(w3d, h3d, camera.aspect);
@@ -368,28 +396,8 @@ export default function Visor3DProceduralPCB({
       targetPos.set(0, signoY * distBase * 1.05, distBase * 0.35 * (signoY < 0 ? ladoB : 1));
     }
 
-    if (ctx.animFrameId) cancelAnimationFrame(ctx.animFrameId);
-    const startPos = camera.position.clone();
-    const startTarget = controls.target.clone();
-    const t0 = performance.now();
-    const dur = 340;
-
-    const step = (now) => {
-      const u = Math.min(1, (now - t0) / dur);
-      const ease = 1 - Math.pow(1 - u, 3);
-      camera.position.lerpVectors(startPos, targetPos, ease);
-      controls.target.lerpVectors(startTarget, targetLook, ease);
-      controls.update();
-      requestRender();
-      if (u < 1) {
-        ctx.animFrameId = requestAnimationFrame(step);
-      } else {
-        ctx.animFrameId = null;
-      }
-    };
-    ctx.destino = { posicion: targetPos, objetivo: targetLook };
-    ctx.animFrameId = requestAnimationFrame(step);
-  }, [w3d, h3d, caraPlaca, onCambiarCara, ladoB]);
+    moverCamaraA(targetPos, targetLook);
+  }, [w3d, h3d, caraPlaca, onCambiarCara, ladoB, moverCamaraA]);
 
   // Inicialización de escena WebGL
   useEffect(() => {
@@ -871,12 +879,13 @@ export default function Visor3DProceduralPCB({
       contactosInstanced = new THREE.InstancedMesh(geo, mat, contactosList.length);
       const dummy = new THREE.Object3D();
       const color = new THREE.Color();
-      contactosList.forEach(({ comp, pad, posicion, tamano }, idx) => {
+      contactosList.forEach(({ comp, pad, posicion, tamano, metal }, idx) => {
         dummy.position.set(...posicion);
         dummy.scale.set(...tamano);
         dummy.updateMatrix();
         contactosInstanced.setMatrixAt(idx, dummy.matrix);
-        aplicarColorPad(color, comp, pad);
+        if (metal && !esPadActivo3D(comp, pad)) color.setHex(METAL);
+        else aplicarColorPad(color, comp, pad);
         contactosInstanced.setColorAt(idx, color);
       });
       scene.add(contactosInstanced);
@@ -1137,6 +1146,36 @@ export default function Visor3DProceduralPCB({
     w3d, h3d, normScale, to3dX, to3dZ, ladoB,
     capas, ensamble, placaSuperior, verSuperior, altoFranja
   ]);
+
+  // Ir a lo elegido desde el esquema. Va después de la escena para encontrarla ya montada
+  const enfoqueHechoRef = useRef(null);
+  useEffect(() => {
+    const ctx = sceneCtxRef.current;
+    if (!enfoque || !ctx || enfoqueHechoRef.current === enfoque || enfoque.piezas[0] !== selectedCompId) return;
+    const caja = new THREE.Box3();
+    let dir = 0;
+    enfoque.piezas.forEach((id) => {
+      let capa = null;
+      let comp = componentes.find(c => c.id === id);
+      if (comp) capa = capas.principal[comp.cara === 'B' ? 'B' : 'A'];
+      else if (verSuperior) {
+        comp = placaSuperior.componentes.find(c => c.id === id);
+        if (comp) capa = capas.superior[comp.cara === 'B' ? 'B' : 'A'];
+      }
+      if (!capa || (dir && capa.dir !== dir)) return; // una línea puede pasar por las dos caras: se mira la primera
+      dir = capa.dir;
+      caja.expandByPoint(new THREE.Vector3(capa.x(comp.x), 0, capa.z(comp.y)));
+      caja.expandByPoint(new THREE.Vector3(capa.x(comp.x + comp.w), 0, capa.z(comp.y + comp.h)));
+    });
+    if (!dir) return;
+    enfoqueHechoRef.current = enfoque;
+    const centro = caja.getCenter(new THREE.Vector3());
+    const ancho = caja.max.x - caja.min.x;
+    const alto = caja.max.z - caja.min.z;
+    const distancia = Math.min(distanciaPara(w3d, h3d, ctx.camera.aspect) * 1.35, Math.max(34, distanciaPara(ancho * 1.6, alto * 1.6, ctx.camera.aspect)));
+    const lado = dir < 0 ? ladoB : 1;
+    moverCamaraA(centro.clone().add(new THREE.Vector3(0, dir * 0.9, 0.44 * lado).multiplyScalar(distancia)), centro);
+  }, [enfoque, selectedCompId, componentes, placaSuperior, capas, verSuperior, w3d, h3d, ladoB, moverCamaraA]);
 
   return (
     <div style={{ position: 'relative', flex: 1, height: '100%', backgroundColor: '#090a0c', overflow: 'hidden' }}>
