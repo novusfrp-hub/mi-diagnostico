@@ -156,11 +156,11 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     categoria: 'vista3d',
     modos: ['Consulta'],
     atajos: ['Arrastrar', 'Rueda', 'Clic derecho'],
-    tags: ['3d', 'rotar', 'isometrica', 'cara a', 'cara b', 'dar la vuelta', 'etiquetas', 'nombres', 'pildora', 'testpoint', 'redondos', 'ic montado', 'rayos x', 'sin ic', 'solo pads', 'balls', 'esferas', 'punto blanco'],
+    tags: ['3d', 'rotar', 'isometrica', 'cara a', 'cara b', 'dar la vuelta', 'arrastrar', 'girar', 'levantar', 'etiquetas', 'nombres', 'pildora', 'testpoint', 'redondos', 'ic montado', 'rayos x', 'sin ic', 'solo pads', 'balls', 'esferas', 'punto blanco'],
     resumen: 'Visualiza la placa en 3D con el contorno recortado, ICs con balls BGA y punto guía blanco Pin 1 (Montado | Rayos X | Solo pads), TestPoints redondos, terminales independientes y píldora de línea activa.',
     pasos: [
       'En Modo Consulta, cambia el conmutador "2D | 3D" a "3D". Inicia automáticamente en Modo Bitmap.',
-      'Usa clic izquierdo y arrastra para rotar 360°, rueda del mouse para zoom y clic derecho para desplazar.',
+      'Usa clic izquierdo y arrastra para rotar 360°, rueda del mouse para zoom y clic derecho para desplazar. El arrastre responde igual en la Cara A y en la Cara B, y no se detiene al quedar la placa de frente. Si pierdes la orientación, pulsa "Cara A" o "Cara B".',
       'En la barra inferior 3D alterna "Montado | Rayos X | Solo pads" para ver el encapsulado opaco con su disco blanco Pin 1, traslúcido con todas sus aristas marcadas y los balls visibles debajo (clicables), o levantado mostrando solo los pads sobre la PCB. "Solo pads" también quita la carcasa de los conectores.',
       'Haz clic sobre cualquier pad, ball BGA, lug de conector, TestPoint o extremo de resistencia/capacitor para iluminar únicamente los terminales de esa línea en rojo coral (#ef4444).',
       'La píldora superior muestra siempre el nombre de la línea activa y el total de puntos; pulsa su botón × para limpiar la selección.'

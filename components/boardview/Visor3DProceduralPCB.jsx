@@ -10,6 +10,7 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { orientacionDesde, permitirGiroCompleto, ponerArriba, posicionPorCara } from '../../utils/camaraLibre3D';
 import { Image as ImageIcon, Layers, X } from 'lucide-react';
 import { normalizarNetName, esRedPropagable } from '../../utils/boardviewNetUtils';
 import { cajaDe, puntoDentro } from '../../utils/ensamblePlacas';
@@ -338,30 +339,44 @@ export default function Visor3DProceduralPCB({
   const ladoB = ejeB ? -1 : 1;
 
   // Función de cámara suave (lerp ~350ms, se detiene sola -> 0% CPU en reposo)
-  const moverCamaraA = useCallback((targetPos, targetLook) => {
+  const moverCamaraA = useCallback((targetPos, targetLook, signoArriba) => {
     const ctx = sceneCtxRef.current;
     if (!ctx) return;
     const { camera, controls, requestRender } = ctx;
     if (ctx.animFrameId) cancelAnimationFrame(ctx.animFrameId);
-    const startPos = camera.position.clone();
+    // Gira alrededor de la placa (no la atraviesa) y deja el arrastre listo para la cara de llegada
     const startTarget = controls.target.clone();
+    const startDist = camera.position.distanceTo(startTarget);
+    const targetDist = targetPos.distanceTo(targetLook);
+    const startGiro = camera.quaternion.clone();
+    const targetGiro = orientacionDesde(targetPos, targetLook, signoArriba);
+    controls.enabled = false;
     const t0 = performance.now();
     const dur = 340;
 
     const step = (now) => {
       const u = Math.min(1, (now - t0) / dur);
       const ease = 1 - Math.pow(1 - u, 3);
-      camera.position.lerpVectors(startPos, targetPos, ease);
       controls.target.lerpVectors(startTarget, targetLook, ease);
-      controls.update();
-      requestRender();
       if (u < 1) {
+        camera.quaternion.slerpQuaternions(startGiro, targetGiro, ease);
+        camera.position.set(0, 0, startDist + (targetDist - startDist) * ease).applyQuaternion(camera.quaternion).add(controls.target);
         ctx.animFrameId = requestAnimationFrame(step);
       } else {
-        ctx.animFrameId = null;
+        ctx.terminar();
       }
+      requestRender();
     };
-    ctx.destino = { posicion: targetPos, objetivo: targetLook };
+    ctx.terminar = () => {
+      cancelAnimationFrame(ctx.animFrameId);
+      ctx.animFrameId = null;
+      camera.position.copy(targetPos);
+      controls.target.copy(targetLook);
+      ponerArriba(camera, controls, signoArriba);
+      controls.enabled = true;
+      controls.update();
+    };
+    ctx.destino = { posicion: targetPos, objetivo: targetLook, arriba: signoArriba };
     ctx.animFrameId = requestAnimationFrame(step);
   }, []);
 
@@ -372,31 +387,27 @@ export default function Visor3DProceduralPCB({
     setVistaActual(preset);
 
     const distBase = distanciaPara(w3d, h3d, camera.aspect);
-    let targetPos = new THREE.Vector3(0, distBase, 0.01);
-    let targetLook = new THREE.Vector3(0, 0, 0);
+    let enB = false;
+    let desde = [0, distBase, 0.01];
 
     if (preset === 'caraA') {
-      targetPos.set(0, distBase, 0.01);
       if (onCambiarCara && caraPlaca !== 'A') onCambiarCara('A');
     } else if (preset === 'caraB') {
-      targetPos.set(0, -distBase, 0.01 * ladoB);
+      enB = true;
       if (onCambiarCara && caraPlaca !== 'B') onCambiarCara('B');
     } else if (preset === 'darLaVuelta') {
-      const estaArriba = camera.position.y >= 0;
-      const next = estaArriba ? 'caraB' : 'caraA';
-      setVistaActual(next);
-      targetPos.set(0, estaArriba ? -distBase : distBase, estaArriba ? 0.01 * ladoB : 0.01);
-      if (onCambiarCara) onCambiarCara(estaArriba ? 'B' : 'A');
+      enB = camera.position.y >= 0;
+      setVistaActual(enB ? 'caraB' : 'caraA');
+      if (onCambiarCara) onCambiarCara(enB ? 'B' : 'A');
     } else if (preset === 'isometrica') {
-      const signoY = caraPlaca === 'B' ? -1 : 1;
-      const lado = signoY < 0 ? ladoB : 1;
-      targetPos.set(distBase * 0.42 * lado, signoY * distBase * 0.72, distBase * 0.58 * lado);
+      enB = caraPlaca === 'B';
+      desde = [distBase * 0.42, distBase * 0.72, distBase * 0.58];
     } else if (preset === 'verTodo') {
-      const signoY = camera.position.y < 0 ? -1 : 1;
-      targetPos.set(0, signoY * distBase * 1.05, distBase * 0.35 * (signoY < 0 ? ladoB : 1));
+      enB = camera.position.y < 0;
+      desde = [0, distBase * 1.05, distBase * 0.35];
     }
 
-    moverCamaraA(targetPos, targetLook);
+    moverCamaraA(posicionPorCara(enB, ladoB, ...desde), new THREE.Vector3(0, 0, 0), enB ? -1 : 1);
   }, [w3d, h3d, caraPlaca, onCambiarCara, ladoB, moverCamaraA]);
 
   // Inicialización de escena WebGL
@@ -413,8 +424,7 @@ export default function Visor3DProceduralPCB({
     const camera = new THREE.PerspectiveCamera(CAMPO_VISION, width / height, 0.5, 1200);
     const distInit = distanciaPara(w3d, h3d, camera.aspect);
     const enB = caraPlacaRef.current === 'B';
-    const ladoInicial = enB ? ladoB : 1;
-    camera.position.set(distInit * 0.38 * ladoInicial, (enB ? -1 : 1) * distInit * 0.75, distInit * 0.55 * ladoInicial);
+    camera.position.copy(posicionPorCara(enB, ladoB, distInit * 0.38, distInit * 0.75, distInit * 0.55));
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -427,12 +437,15 @@ export default function Visor3DProceduralPCB({
     controls.screenSpacePanning = true;
     controls.minDistance = 12;
     controls.maxDistance = 380;
+    permitirGiroCompleto(camera, controls);
+    ponerArriba(camera, controls, enB ? -1 : 1);
     const claveCamara = `${w3d.toFixed(2)}x${h3d.toFixed(2)}`;
     if (camaraRef.current?.clave === claveCamara) {
       camera.position.copy(camaraRef.current.posicion);
       controls.target.copy(camaraRef.current.objetivo);
-      controls.update();
+      ponerArriba(camera, controls, camaraRef.current.arriba);
     }
+    controls.update();
 
     const ambient = new THREE.AmbientLight(0xffffff, 0.84);
     scene.add(ambient);
@@ -440,7 +453,7 @@ export default function Visor3DProceduralPCB({
     dirTop.position.set(45, 90, 55);
     scene.add(dirTop);
     const dirBot = new THREE.DirectionalLight(0xffffff, 0.75);
-    dirBot.position.set(-40, -80, -45);
+    dirBot.position.copy(posicionPorCara(true, ladoB, 40, 80, 45));
     scene.add(dirBot);
 
     const disposables = [];
@@ -1106,6 +1119,10 @@ export default function Visor3DProceduralPCB({
       }
     };
 
+    // Agarrar la placa o usar la rueda mientras la cámara se mueve: se llega al destino y el gesto cuenta
+    const terminarMovimiento = () => { if (sceneCtxRef.current?.animFrameId) sceneCtxRef.current.terminar(); };
+    container.addEventListener('pointerdown', terminarMovimiento, true);
+    container.addEventListener('wheel', terminarMovimiento, { capture: true, passive: true });
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
 
@@ -1127,11 +1144,13 @@ export default function Visor3DProceduralPCB({
       const ctx = sceneCtxRef.current;
       camaraRef.current = {
         clave: claveCamara,
-        ...(ctx?.animFrameId ? ctx.destino : { posicion: camera.position.clone(), objetivo: controls.target.clone() })
+        ...(ctx?.animFrameId ? ctx.destino : { posicion: camera.position.clone(), objetivo: controls.target.clone(), arriba: camera.up.y })
       };
       if (sceneCtxRef.current?.animFrameId) cancelAnimationFrame(sceneCtxRef.current.animFrameId);
       window.removeEventListener('resize', handleResize);
       controls.removeEventListener('change', requestRender);
+      container.removeEventListener('pointerdown', terminarMovimiento, true);
+      container.removeEventListener('wheel', terminarMovimiento, true);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
@@ -1173,8 +1192,7 @@ export default function Visor3DProceduralPCB({
     const ancho = caja.max.x - caja.min.x;
     const alto = caja.max.z - caja.min.z;
     const distancia = Math.min(distanciaPara(w3d, h3d, ctx.camera.aspect) * 1.35, Math.max(34, distanciaPara(ancho * 1.6, alto * 1.6, ctx.camera.aspect)));
-    const lado = dir < 0 ? ladoB : 1;
-    moverCamaraA(centro.clone().add(new THREE.Vector3(0, dir * 0.9, 0.44 * lado).multiplyScalar(distancia)), centro);
+    moverCamaraA(centro.clone().add(posicionPorCara(dir < 0, ladoB, 0, 0.9, 0.44).multiplyScalar(distancia)), centro, dir);
   }, [enfoque, selectedCompId, componentes, placaSuperior, capas, verSuperior, w3d, h3d, ladoB, moverCamaraA]);
 
   return (
