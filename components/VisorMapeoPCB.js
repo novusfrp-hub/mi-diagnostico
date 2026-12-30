@@ -93,6 +93,8 @@ import useFotoGuia from './boardview/useFotoGuia';
 import ControlesFotoGuia from './boardview/ControlesFotoGuia';
 import ModalFotoGuia from './boardview/ModalFotoGuia';
 import ModalLineasEsquema from './boardview/ModalLineasEsquema';
+import PanelConfirmarPads from './boardview/PanelConfirmarPads';
+import MarcasMedicion from './boardview/MarcasMedicion';
 import AgujerosPlaca from './boardview/AgujerosPlaca';
 import { pasoEntreCaras } from '../utils/disposicionCaras';
 import EtiquetaPieza from './boardview/EtiquetaPieza';
@@ -957,6 +959,9 @@ export default function VisorMapeoPCB({
   const planosPdfRef = useRef(null); // planos del último PDF abierto, solo en memoria
   const [leyendoPdf, setLeyendoPdf] = useState(false);
   const [modalLineasEsquema, setModalLineasEsquema] = useState(false);
+  // Pads que el esquema deja en duda: { clave de la placa, redes leídas } y lo que toca medir (por id)
+  const [porConfirmar, setPorConfirmar] = useState(null);
+  const [medidaGuiada, setMedidaGuiada] = useState(null);
 
   // Demo, CAD o PDF abierto encima de la placa del modelo: { nombre, respaldo, pdf: { pagina, total, planos } | null, documento }.
   // Mientras no sea null, nada de lo que se ve se guarda en el modelo ni en sus borradores.
@@ -2656,12 +2661,21 @@ export default function VisorMapeoPCB({
     setAvisoHudInline({ tipo: dudosas.length > 0 ? 'aviso' : 'exito', texto: `${norm} asignada a ${pads.length} ${pads.length === 1 ? 'pad' : 'pads'}.${cambiados}${pendientes}` });
   };
 
-  // Líneas leídas del esquema: todas en un solo paso de Ctrl + Z
-  const asignarLineasDeEsquema = (asignaciones) => {
+  const aplicarLineasLeidas = (asignaciones) => {
     guardarSnapshotHistorial();
     edicionMapaRealizadaRef.current = true;
     setComponentes(prev => aplicarAsignaciones(prev, asignaciones, deducirCategoriaDeNet));
+  };
+  // Líneas leídas del esquema: todas en un solo paso de Ctrl + Z
+  const asignarLineasDeEsquema = (asignaciones, redesPorConfirmar) => {
     setModalLineasEsquema(false);
+    if (redesPorConfirmar) {
+      limpiarGrupo();
+      setTool('select');
+      setPorConfirmar({ clave: claveActiva, redes: redesPorConfirmar });
+    }
+    if (asignaciones.length === 0) return;
+    aplicarLineasLeidas(asignaciones);
     const lineas = new Set(asignaciones.map(a => a.red)).size;
     setAvisoHudInline({ tipo: 'exito', texto: `${asignaciones.length} pads con línea (${lineas} líneas distintas). Si no te convence, Ctrl + Z lo deshace todo.` });
   };
@@ -3798,6 +3812,45 @@ export default function VisorMapeoPCB({
       y: ch / 2 - midY * nextZoom
     });
   }, [padsLineaActivaLista, caraPlaca, espejoActivo, placaSize.w]);
+
+  // "Pads por confirmar": deja a la vista la pieza y, si está en su misma cara, el punto donde se apoya la punta
+  const confirmandoPads = Boolean(porConfirmar) && puedeEditarMapa && porConfirmar.clave === claveActiva;
+  const enfocarMedida = useCallback((medida) => {
+    setMedidaGuiada(medida && {
+      compId: medida.comp.id,
+      pads: medida.pads,
+      refCompId: medida.referencia?.comp.id,
+      refPadId: medida.referencia?.pad.id
+    });
+    if (!medida) return;
+    const { comp, referencia } = medida;
+    const cara = comp.cara || 'A';
+    setCaraPlaca(cara);
+    setSelectedCompId(comp.id);
+    setSelectedPadId(null);
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect?.width) return;
+    const cajas = [comp];
+    if (referencia && (referencia.comp.cara || 'A') === cara) {
+      const { comp: rc, pad } = referencia;
+      cajas.push({ x: rc.x + pad.x_rel, y: rc.y + pad.y_rel, w: pad.w, h: pad.h });
+    }
+    const x1 = Math.min(...cajas.map(c => c.x));
+    const y1 = Math.min(...cajas.map(c => c.y));
+    const x2 = Math.max(...cajas.map(c => c.x + c.w));
+    const y2 = Math.max(...cajas.map(c => c.y + c.h));
+    const nuevoZoom = Math.max(0.25, Math.min(6, (rect.width * 0.6) / (x2 - x1), (rect.height * 0.6) / (y2 - y1)));
+    setZoom(nuevoZoom);
+    setPosicion({ x: rect.width / 2 - ((x1 + x2) / 2) * nuevoZoom, y: rect.height / 2 - ((y1 + y2) / 2) * nuevoZoom });
+  }, []);
+  const marcasMedida = useMemo(() => {
+    if (!confirmandoPads || !medidaGuiada) return null;
+    const comp = componentes.find(c => c.id === medidaGuiada.compId);
+    if (!comp) return null;
+    const refComp = componentes.find(c => c.id === medidaGuiada.refCompId);
+    const refPad = refComp?.pads.find(p => p.id === medidaGuiada.refPadId);
+    return { comp, pads: medidaGuiada.pads, referencia: refPad ? { comp: refComp, pad: refPad } : null };
+  }, [confirmandoPads, medidaGuiada, componentes]);
 
   // Clic en el esquema: marca en la placa la pieza o la línea de ese texto. Solo se prepara con el esquema a la vista.
   const esquemaALaVista = esModoVista && layoutConsulta !== 'placa';
@@ -9315,7 +9368,7 @@ export default function VisorMapeoPCB({
                       )}
 
                       {/* Tirador de Redimensionamiento Interactivo de Componente / Matriz (Esquina inferior derecha) */}
-                      {isSelected && puedeEditarMapa && (
+                      {isSelected && puedeEditarMapa && !confirmandoPads && (
                         <rect
                           className="interactive-handle comp-resize-handle"
                           x={comp.x + comp.w - 5}
@@ -9375,6 +9428,8 @@ export default function VisorMapeoPCB({
                     obtenerCategoriaInfo={obtenerColorRed}
                   />
                 )}
+
+                {marcasMedida && <MarcasMedicion {...marcasMedida} cara={caraPlaca} zoom={zoom} />}
 
                 {seleccionPosible && (
                   <CapaSeleccionMultiple
@@ -9940,7 +9995,16 @@ export default function VisorMapeoPCB({
         )}
 
         {/* SIDEBAR DERECHO: DETALLES, EDICIÓN, TIPO DE LÍNEA Y NET NAMES (Oculto en Modo Solo Ver) */}
-        {sidebarAbierto && !esModoVista && (
+        {confirmandoPads && (
+          <PanelConfirmarPads
+            componentes={componentes}
+            redes={porConfirmar.redes}
+            onAsignar={aplicarLineasLeidas}
+            onEnfocar={enfocarMedida}
+            onCerrar={() => { setPorConfirmar(null); setMedidaGuiada(null); }}
+          />
+        )}
+        {sidebarAbierto && !esModoVista && !confirmandoPads && (
           <div style={{
             ...styles.sidebar,
             width: `${sidebarAncho}px`,

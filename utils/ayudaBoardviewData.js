@@ -227,11 +227,29 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Abre en Modo Estudio una placa creada desde un plano con pads reales, como la del Redmi 9A. Pulsa "Líneas del esquema", elige el PDF del esquema (no el del plano) y pulsa "Leer esquema".',
       'Antes de cambiar nada verás cuántos pads recibirán línea y qué piezas quedan fuera. Si te parece bien, pulsa "Asignar". Ctrl + Z lo deshace todo de una vez. Guarda con Ctrl + S.',
       'El plano no numera los pads. El programa prueba las posiciones posibles de cada pieza y solo acepta las que hacen coincidir todos los GND del plano con los del esquema.',
-      'Quedan "por confirmar", sobre todo, las resistencias, bobinas y condensadores con una línea distinta en cada lado y sin GND: no se sabe qué pad es cuál. Compruébalo con el multímetro y asígnala con "Unir a" (mira "Asignar una línea a varios pads").',
+      'Quedan "por confirmar", sobre todo, las resistencias, bobinas y condensadores con una línea distinta en cada lado y sin GND: no se sabe qué pad es cuál. Al pulsar "Asignar" se abre "Pads por confirmar", que te guía con el multímetro (mira ese artículo).',
       'Los pads que ya tenían línea no se tocan. Los pines que el esquema deja sin conectar siguen como SIN_NET.',
       'Un nombre como N_R1902_2 es una unión que el esquema no nombra: es la que llega al pin 2 de R1902.',
       'Funciona con esquemas hechos en OrCAD y con texto seleccionable, como los de Xiaomi. Los de Samsung usan otro formato y todavía no se leen.',
       'El esquema leído queda vinculado al modelo en este navegador, para abrirlo desde una pieza en "Placa + esquema". Si había otro PDF vinculado, lo reemplaza.'
+    ]
+  },
+  {
+    id: 'pads-por-confirmar',
+    titulo: 'Pads por confirmar: resolver con el multímetro lo que el esquema deja en duda',
+    categoria: 'documentos',
+    modos: ['Estudio'],
+    atajos: ['1 a 9', '0', 'Ctrl + Z', 'Ctrl + S'],
+    tags: ['confirmar', 'pendientes', 'dudosas', 'continuidad', 'multimetro', 'pita', 'punta', 'resistencia', 'condensador', 'bobina', 'orientacion', 'esquema', 'lineas', 'referencia'],
+    resumen: 'Te lleva pieza por pieza y te dice dónde apoyar cada punta para saber qué pad lleva cada línea.',
+    pasos: [
+      'Se abre a la derecha al terminar "Líneas del esquema" si quedaron piezas en duda. Para seguir otro día, pulsa otra vez "Líneas del esquema" y "Leer esquema": continúa con las que falten.',
+      'Con la placa sin batería y el multímetro en continuidad, deja una punta en el pad marcado con una cruz: es un punto que ya se sabe de qué línea es. Con la otra toca los pads numerados de la pieza.',
+      'Pulsa en el dibujo el pad que pita, o su número en el teclado. El programa le pone la línea, deduce los demás pads de la pieza y pasa a la más cercana. Algunos chips necesitan más de una medida.',
+      'Si no pita ninguno, pulsa "Ninguno pita" o la tecla 0: propone otro punto si lo hay. Si pitan los dos, no elijas y pulsa "Saltar" (salvo que el panel diga que esa línea llega a varios pads). En bobinas, ferritas y fusibles es normal, porque unen sus dos lados.',
+      'Los números del dibujo son para el teclado; no son los pines del esquema.',
+      'Si una línea no tiene ningún punto conocido, puedes elegir el pad a mano o saltarla. Puede aparecer uno al confirmar otras piezas.',
+      '"Elegir una pieza" muestra todas las pendientes. Ctrl + Z deshace la última y la devuelve a la lista. Guarda con Ctrl + S.'
     ]
   },
   {

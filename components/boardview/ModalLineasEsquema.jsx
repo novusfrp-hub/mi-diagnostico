@@ -58,7 +58,7 @@ export default function ModalLineasEsquema({ componentes, documento, onDocumento
         setEstado({ fase: 'error', texto: 'No se encontraron conexiones de esta placa en el PDF. Por ahora se leen los esquemas hechos con OrCAD, como los de Xiaomi, y con texto que se pueda seleccionar.' });
         return;
       }
-      setEstado({ fase: 'listo', ...cruzarEsquema(componentes, redes) });
+      setEstado({ fase: 'listo', redes, ...cruzarEsquema(componentes, redes) });
       if (pdf !== documento) onDocumento(pdf); // ya se sabe que es el esquema de esta placa
     } catch (err) {
       if (vivoRef.current) setEstado({ fase: 'error', texto: err.message || 'No se pudo leer el esquema.' });
@@ -73,7 +73,7 @@ export default function ModalLineasEsquema({ componentes, documento, onDocumento
     leer(pdf);
   };
 
-  const { fase, asignaciones = [], resumen } = estado;
+  const { fase, asignaciones = [], pendientes = [], resumen, redes } = estado;
   const leyendo = fase === 'leyendo';
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 4700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', backgroundColor: 'rgba(0,0,0,0.6)' }}>
@@ -109,10 +109,10 @@ export default function ModalLineasEsquema({ componentes, documento, onDocumento
             {fase === 'listo' && (
               <>
                 <Fila valor={asignaciones.length} color={T.ok} texto="pads recibirán su línea" />
-                <Fila valor={resumen.dudosas.length + resumen.parciales} texto="piezas con pads por confirmar: el plano no permite saber qué pad es cada pin" ejemplos={resumen.dudosas} />
+                <Fila valor={resumen.dudosas.length + resumen.parciales} texto="piezas con pads por confirmar con el multímetro: el plano no permite saber qué pad es cada pin" ejemplos={resumen.dudosas} />
                 <Fila valor={resumen.distintas.length} texto="piezas que no coinciden entre el plano y el esquema" ejemplos={resumen.distintas} />
                 <Fila valor={resumen.sinEsquema.length} texto="piezas que no se encontraron en el esquema" ejemplos={resumen.sinEsquema} />
-                <p style={{ margin: '8px 0 0', color: T.suave }}>Solo se asignan los pads seguros. Los demás y los que ya tenían línea quedan como están.</p>
+                <p style={{ margin: '8px 0 0', color: T.suave }}>Solo se asignan los pads seguros; los que ya tenían línea no se tocan.{pendientes.length > 0 ? ' Después se abre un panel que te guía con los que quedan por confirmar.' : ''}</p>
               </>
             )}
           </div>
@@ -121,7 +121,11 @@ export default function ModalLineasEsquema({ componentes, documento, onDocumento
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', height: '40px', padding: '0 12px', flexShrink: 0, borderTop: `1px solid ${T.borde}` }}>
           <Boton onClick={onCerrar}>Cancelar</Boton>
           {fase === 'listo'
-            ? <Boton icono={Check} tono="primario" disabled={asignaciones.length === 0} onClick={() => onAsignar(asignaciones)}>Asignar {numero(asignaciones.length)} pads</Boton>
+            ? (
+              <Boton icono={Check} tono="primario" disabled={asignaciones.length + pendientes.length === 0} onClick={() => onAsignar(asignaciones, pendientes.length > 0 ? redes : null)}>
+                {asignaciones.length > 0 || pendientes.length === 0 ? `Asignar ${numero(asignaciones.length)} pads` : `Confirmar ${numero(pendientes.length)} piezas`}
+              </Boton>
+            )
             : <Boton tono="primario" disabled={!archivo || leyendo} onClick={() => leer(archivo)}>Leer esquema</Boton>}
         </div>
       </div>

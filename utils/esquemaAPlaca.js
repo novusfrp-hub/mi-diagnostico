@@ -149,8 +149,18 @@ function numeracionesValidas(comp, pines) {
   return candidatas.filter((c) => encaja(c.pinDePad));
 }
 
+/** Un pad ya nombrado con una línea de su pieza descarta las numeraciones que le darían otra. */
+function segunLineasPuestas(comp, pines, validas) {
+  const delEsquema = new Set(pines.map((p) => p.red));
+  const puestas = comp.pads.map((p) => normalizarNetName(p.netName)).map((red) => (red !== 'GND' && red && delEsquema.has(red) ? red : null));
+  if (validas.length < 2 || puestas.every((red) => red === null)) return validas;
+  const quedan = validas.filter((v) => puestas.every((red, i) => red === null || pines[v.pinDePad[i]].red === red));
+  return quedan.length > 0 ? quedan : validas;
+}
+
 /**
- * Cruza la placa con el esquema: { asignaciones: [{ comp, pad, red }], resumen }.
+ * Cruza la placa con el esquema: { asignaciones: [{ comp, pad, red }], pendientes: [{ comp, opciones }], resumen }.
+ * Cada opción de una pieza pendiente es una lista con la línea de cada pad, en su orden.
  * Nunca propone cambios en pads que ya tienen línea.
  */
 export function cruzarEsquema(componentes, redes) {
@@ -160,7 +170,7 @@ export function cruzarEsquema(componentes, redes) {
     if (!pines) { resumen.sinEsquema.push(comp.nombre); return null; }
     // Si ya se nombraron pads a mano no cambian, y el resto se cruza igual
     if (pines.length !== comp.pads.length) { resumen.distintas.push(comp.nombre); return null; }
-    const validas = numeracionesValidas(comp, pines);
+    const validas = segunLineasPuestas(comp, pines, numeracionesValidas(comp, pines));
     if (validas.length === 0) { resumen.distintas.push(comp.nombre); return null; }
     return { comp, pines, validas };
   }).filter(Boolean);
@@ -178,6 +188,7 @@ export function cruzarEsquema(componentes, redes) {
   });
 
   const asignaciones = [];
+  const pendientes = [];
   casos.forEach(({ comp, pines, validas }) => {
     const [normal, volteado] = votos.get(comp.cara) || [0, 0];
     const claro = Math.max(normal, volteado) >= 2 && Math.min(normal, volteado) <= Math.max(normal, volteado) * 0.1;
@@ -190,11 +201,15 @@ export function cruzarEsquema(componentes, redes) {
       const [red] = posibles;
       if (red && red !== 'GND' && sinNombre(pad)) asignaciones.push({ comp, pad, red });
     });
+    if (dudosos > 0) {
+      const distintas = new Map(utiles.map((v) => v.pinDePad.map((k) => pines[k].red)).map((o) => [o.join('|'), o]));
+      pendientes.push({ comp, opciones: [...distintas.values()] });
+    }
     if (dudosos === 0) resumen.completas += 1;
     else if (dudosos < comp.pads.length) resumen.parciales += 1;
     else resumen.dudosas.push(comp.nombre);
   });
-  return { asignaciones, resumen };
+  return { asignaciones, pendientes, resumen };
 }
 
 /** Pone las líneas propuestas. `categoriaDe(red)` decide la familia; si la línea ya existía, manda la suya. */
