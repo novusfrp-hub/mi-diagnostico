@@ -156,7 +156,7 @@ export async function buscarPlanosPdf(buffer, onAvance = () => {}) {
     }));
     if (planos.length === 0) {
       throw new Error(conTexto
-        ? 'Ninguna página de este PDF es un plano de ubicación de piezas: no hay nombres dentro de cajas.'
+        ? 'Ninguna página de este PDF es un plano de ubicación de piezas: no se encontraron nombres (C100, U201...) sobre sus piezas.'
         : 'Este PDF está escaneado: no tiene texto. Hace falta un plano vectorial, con nombres que se puedan seleccionar.');
     }
     return { total: doc.numPages, planos };

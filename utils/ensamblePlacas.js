@@ -4,8 +4,11 @@
 //
 // Datos que se guardan en el sector, dentro de `ensamble` (todo opcional; sin él, el sector funciona como siempre):
 //   ejeB:      la Cara B está dibujada vista por detrás. Un punto x de una cara es ejeB - x en la otra.
+//   agujeros:  [{ x, y, d }] agujeros de la placa, vistos desde la Cara A como el contorno
 //   franja:    { nombre, cara, puntos } separador entre placas, en coordenadas de su cara
 //   montadaEn: { sector, cara, k, dx, dy } esta placa va encima de esa cara: x' = x * k + dx
+
+import { marcoDe } from './planoPdfGeometria';
 
 const CELDAS = 90;
 
@@ -68,11 +71,35 @@ const ejeDe = (contorno) => {
   return Math.round(c.x * 2 + c.w);
 };
 
+/**
+ * Sin contorno en el plano: los agujeros de la placa son los mismos en las dos caras.
+ * Se busca el desplazamiento que hace coincidir más agujeros al voltear una.
+ */
+function ajustePorAgujeros(a, b) {
+  const k = a.escala / b.escala;
+  const eje = ejeDe(a.outline);
+  const fijos = (a.guias || []).map((g) => ({ ...g, x: eje - g.x }));
+  const otros = (b.guias || []).map((g) => ({ x: g.x * k, y: g.y * k, d: g.d * k }));
+  const tol = cajaDe(a.outline).w * 0.003;
+  let mejor = null;
+  fijos.forEach((f) => otros.forEach((o) => {
+    const dx = f.x - o.x;
+    const dy = f.y - o.y;
+    const pares = otros.map((p) => [p, fijos.find((q) => Math.hypot(p.x + dx - q.x, p.y + dy - q.y) < tol)]).filter(([, q]) => q);
+    if (pares.length > (mejor?.length || 0)) mejor = pares;
+  }));
+  if (!mejor || mejor.length < 4 || mejor.length < Math.min(fijos.length, otros.length) * 0.5) return null;
+  const media = (campo) => mejor.reduce((s, [p, q]) => s + q[campo] - p[campo], 0) / mejor.length;
+  const agujeros = mejor.map(([, q]) => ({ x: Math.round(eje - q.x), y: Math.round(q.y), d: Math.round(q.d) }));
+  return { k, dx: media('x'), dy: media('y'), agujeros };
+}
+
 /** ¿Son dos caras de la misma placa? Sus contornos coinciden al voltear una y casi no repiten piezas. */
 function ajusteComoCaraB(planoA, planoB) {
   const a = planoA.placa;
   const b = planoB.placa;
-  if (a.outline.length < 4 || b.outline.length < 4) return null;
+  if (a.sinContorno && b.sinContorno) return ajustePorAgujeros(a, b);
+  if (a.sinContorno || b.sinContorno || a.outline.length < 4 || b.outline.length < 4) return null;
   const caraB = reflejar(a.outline, ejeDe(a.outline));
   if (!mismaProporcion(cajaDe(caraB), cajaDe(b.outline), 0.02)) return null;
   const nombresA = new Set(a.componentes.map((c) => c.nombre));
@@ -103,6 +130,11 @@ function moverPieza(c, { k, dx, dy }) {
  */
 export function intercambiarCaras({ componentes, contorno, rutasRedes, ensamble }) {
   const otra = (cara) => (cara === 'B' ? 'A' : 'B');
+  const nuevo = ensamble && {
+    ...ensamble,
+    ...(ensamble.franja ? { franja: { ...ensamble.franja, cara: otra(ensamble.franja.cara) } } : {}),
+    ...(ensamble.agujeros && ensamble.ejeB ? { agujeros: reflejar(ensamble.agujeros, ensamble.ejeB) } : {})
+  };
   return {
     componentes: componentes.map((c) => ({ ...c, cara: otra(c.cara) })),
     // El contorno se guarda visto desde la Cara A
@@ -111,7 +143,7 @@ export function intercambiarCaras({ componentes, contorno, rutasRedes, ensamble 
     rutasRedes: Object.fromEntries(Object.entries(rutasRedes || {}).map(([clave, ruta]) => (
       [/^[AB]__/.test(clave) ? otra(clave[0]) + clave.slice(1) : clave, ruta]
     ))),
-    ensamble: ensamble?.franja ? { ...ensamble, franja: { ...ensamble.franja, cara: otra(ensamble.franja.cara) } } : ensamble
+    ensamble: nuevo
   };
 }
 
@@ -135,6 +167,20 @@ export function partesPorPagina(planos) {
       }
     }
   }));
+}
+
+/** El borde provisional debe abarcar las piezas de las dos caras. */
+function rodearDosCaras(placa) {
+  const eje = placa.ensamble.ejeB;
+  const contorno = marcoDe([
+    ...placa.contorno,
+    ...placa.componentes.filter((c) => c.cara === 'B').flatMap((c) => [{ x: eje - c.x, y: c.y }, { x: eje - c.x - c.w, y: c.y + c.h }])
+  ], 0);
+  placa.contorno = contorno;
+  // La Cara B se ve en espejo respecto al centro del borde
+  const nuevo = ejeDe(contorno);
+  placa.ensamble.ejeB = nuevo;
+  placa.componentes = placa.componentes.map((c) => (c.cara === 'B' ? { ...c, x: c.x + nuevo - eje } : c));
 }
 
 /**
@@ -168,8 +214,9 @@ export function juntarPlanos(planos) {
       componentes: [...plano.placa.componentes, ...otra.placa.componentes.map((c) => moverPieza(c, mapa))],
       contorno: plano.placa.outline,
       rutasRedes: plano.placa.rutasRedes,
-      ensamble: { ejeB: ejeDe(plano.placa.outline), ...(franja ? { franja } : {}) }
+      ensamble: { ejeB: ejeDe(plano.placa.outline), ...(franja ? { franja } : {}), ...(mapa.agujeros ? { agujeros: mapa.agujeros } : {}) }
     };
+    if (plano.placa.sinContorno) rodearDosCaras(unida);
     const voltear = franja?.cara === 'B';
     const { componentes, contorno, rutasRedes, ensamble } = voltear ? intercambiarCaras(unida) : unida;
     partes.push({

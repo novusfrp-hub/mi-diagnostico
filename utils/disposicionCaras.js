@@ -38,6 +38,7 @@ export function carasDePlaca(placa, tamanos, montada = false) {
       contorno,
       foto,
       franja: placa.ensamble?.franja?.cara === cara ? placa.ensamble.franja : null,
+      ensamble: placa.ensamble || null,
       ancho: placa.ancho,
       caja
     };

@@ -4,6 +4,7 @@
 import React, { memo, useMemo, useRef } from 'react';
 import EtiquetaPieza from './EtiquetaPieza';
 import FranjaSeparadora from './FranjaSeparadora';
+import AgujerosPlaca from './AgujerosPlaca';
 import { pasoEntreCaras, piezaEn } from '../../utils/disposicionCaras';
 import { esRedPropagable, normalizarNetName } from '../../utils/boardviewNetUtils';
 
@@ -106,6 +107,7 @@ const CaraVecina = memo(function CaraVecina({ cara, k, dx, dy, bloqueada, dibuja
         ) : (
           <rect x={cara.caja.x} y={cara.caja.y} width={cara.caja.w} height={cara.caja.h} rx="6" fill={colorPlaca} stroke="#a38452" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
         ))}
+        {!verImagen && <AgujerosPlaca ensamble={cara.ensamble} cara={cara.cara} />}
         <FranjaSeparadora franja={cara.franja} cara={cara.cara} />
         {vistaIC !== 'solido' && <CuerposCara componentes={cara.componentes} />}
         <PadsCara componentes={cara.componentes} colorDePad={colorDePad} redActiva={redActiva} borde={detalle} />

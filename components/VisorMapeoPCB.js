@@ -84,6 +84,10 @@ import { conMontajeVolteado, intercambiarCaras, juntarPlanos, partesPorPagina, r
 import FranjaSeparadora from './boardview/FranjaSeparadora';
 import CarasVecinas, { SaltosEntreCaras, TituloCara } from './boardview/CarasVecinas';
 import useCarasJuntas from './boardview/useCarasJuntas';
+import useFotoGuia from './boardview/useFotoGuia';
+import ControlesFotoGuia from './boardview/ControlesFotoGuia';
+import ModalFotoGuia from './boardview/ModalFotoGuia';
+import AgujerosPlaca from './boardview/AgujerosPlaca';
 import { pasoEntreCaras } from '../utils/disposicionCaras';
 import EtiquetaPieza from './boardview/EtiquetaPieza';
 import { guardarEsquemaLocal, leerEsquemaLocal, borrarEsquemaLocal } from '../utils/esquemaPdfLocal';
@@ -322,6 +326,7 @@ export const obtenerCategoriaInfo = (tipoONet, pad = null, tema = null) => {
 
 // Ancho con el que se abre una placa sin foto (igual que al cargar su contorno)
 const anchoDePlaca = ({ contorno, componentes }) => Math.ceil([...contorno.map(p => p.x), ...componentes.map(c => c.x + c.w)].reduce((a, b) => Math.max(a, b), 0)) + 40;
+const TODAS_LAS_PLACAS = '__todas__'; // opción del selector, no es un sector
 const SECTOR_SUPERIOR = 'Placa superior'; // sector donde se guarda la placa que va montada sobre la principal
 const IMAGEN_PREDETERMINADA = '/pcb_motherboard_bg.png';
 
@@ -860,6 +865,7 @@ export default function VisorMapeoPCB({
     if (!pts || pts.length < 3) return;
     guardarSnapshotHistorial();
     setContornoPlaca(ejeCara ? reflejar(pts, ejeCara) : pts);
+    setCadOutline([]); // en una vista temporal, el que traía el archivo taparía al nuevo
     setOutlineTemp([]);
     setOutlineCursor(null);
     setTool('select');
@@ -944,6 +950,7 @@ export default function VisorMapeoPCB({
   // Demo, CAD o PDF abierto encima de la placa del modelo: { nombre, respaldo, pdf: { pagina, total, planos } | null, documento }.
   // Mientras no sea null, nada de lo que se ve se guarda en el modelo ni en sus borradores.
   const [placaExterna, setPlacaExterna] = useState(null);
+  const [soloPlaca, setSoloPlaca] = useState(false); // 2D: ver solo la placa elegida en el selector
 
   // Esquema abierto desde el PC. El del modelo se recuerda en este navegador; el de una vista temporal, no.
   const claveEsquema = modeloId ? String(modeloId) : null;
@@ -1009,6 +1016,7 @@ export default function VisorMapeoPCB({
       cadOutline, placaSize, showPlaca, historialComps, futuroComps
     };
     setPlacaExterna({ nombre, respaldo, pdf, documento, editada: false });
+    setSoloPlaca(false);
     cargarPlacaEnVista(placa);
   };
 
@@ -1031,6 +1039,7 @@ export default function VisorMapeoPCB({
     if (!placaExterna || !aceptaDescartarTemporal('Volver a mi placa')) return;
     const r = placaExterna.respaldo;
     setPlacaExterna(null);
+    setSoloPlaca(false);
     setComponentes(r.componentes);
     setRutasRedes(r.rutasRedes);
     setSecuencias(r.secuencias);
@@ -1199,7 +1208,9 @@ export default function VisorMapeoPCB({
     const encima = partes.find(p => p.sobre === id);
     setAvisoHudInline({
       tipo: 'exito',
-      texto: `${union}${encima ? `La página ${encima.paginas[0]} va montada encima. ` : ''}${placa.componentes.length} piezas colocadas.${sinForma > 0 ? ` Sin forma reconocible: ${sinForma}.` : ''} El plano no trae redes ni pines de los chips.`
+      texto: `${union}${encima ? `La página ${encima.paginas[0]} va montada encima. ` : ''}${placa.componentes.length} piezas colocadas.${sinForma > 0 ? ` Sin forma reconocible: ${sinForma}.` : ''}${placa.sinContorno
+        ? ' Pads reales del plano, sin nombres de línea salvo GND y los puntos rotulados. El plano no trae el borde de la placa: se puso un rectángulo; calca el real con "Contorno PCB" y su "Foto guía".'
+        : ' El plano no trae redes ni pines de los chips.'}`
     });
   };
 
@@ -3593,11 +3604,26 @@ export default function VisorMapeoPCB({
     return { base: { ...base, ancho: anchoDePlaca(base) }, superior: actual };
   }, [claveActiva, placaExterna, sectorPlaca, sectores, componentes, contornoPlaca, ensamble, imgPlacaCaraAUrl, imgPlacaCaraBUrl, placaSize.w, placaSuperior]);
 
+  // Elegir una placa en el selector deja solo la suya (con sus dos caras); "Todas las placas" las junta
+  const placasVistas = useMemo(() => {
+    if (!soloPlaca || !familiaPlacas.superior) return familiaPlacas;
+    const esBase = familiaPlacas.base.clave === claveActiva;
+    return { base: esBase ? familiaPlacas.base : familiaPlacas.superior, superior: null };
+  }, [soloPlaca, familiaPlacas, claveActiva]);
+
+  // Foto de la placa real para calcar el borde: solo se ve mientras se dibuja el contorno, y con su cara sola
+  const fotoGuia = useFotoGuia(`${claveActiva}|${caraPlaca}`);
+  const guiaVisible = tool === 'drawOutline' && puedeEditarMapa ? fotoGuia.guia : null;
+  const piezasCaraGuia = useMemo(
+    () => (fotoGuia.ajustando ? componentes.filter(c => (c.cara || 'A') === caraPlaca) : []),
+    [fotoGuia.ajustando, componentes, caraPlaca]
+  );
+
   const { conjunto, hayVarias: hayVariasCaras, juntas: carasJuntas, alternar: alternarCarasJuntas } = useCarasJuntas({
-    ...familiaPlacas,
+    ...placasVistas,
     placaActiva: claveActiva,
     caraActiva: caraPlaca,
-    disponible: capaActiva === 'placa'
+    disponible: capaActiva === 'placa' && !guiaVisible?.ajuste
   });
   const espejoActivo = esModoVista && espejoHorizontal;
   useEffect(() => {
@@ -3606,11 +3632,11 @@ export default function VisorMapeoPCB({
 
   // La otra placa del conjunto (la montada o la que la sostiene): sus puntos también son parte de la línea
   const otraPlaca = useMemo(() => {
-    if (!conjunto || !familiaPlacas.superior) return null;
-    const esBase = familiaPlacas.base.clave === claveActiva;
-    const { clave, componentes: piezas } = esBase ? familiaPlacas.superior : familiaPlacas.base;
+    if (!conjunto || !placasVistas.superior) return null;
+    const esBase = placasVistas.base.clave === claveActiva;
+    const { clave, componentes: piezas } = esBase ? placasVistas.superior : placasVistas.base;
     return { clave, nombre: esBase ? 'Placa superior' : 'Placa principal', componentes: piezas, esBase: !esBase };
-  }, [conjunto, familiaPlacas, claveActiva]);
+  }, [conjunto, placasVistas, claveActiva]);
 
   // Pads que comparten la misma red eléctrica propagable en la placa
   const padsMismaRed = useMemo(() => {
@@ -3833,7 +3859,7 @@ export default function VisorMapeoPCB({
   }, [esModoVista, selectedCompId, selectedPadId, activeNetName, mostrarBusesColores, themeColores, activeScale]);
 
   // Encuadrar cuando cambia el grupo de caras, no al pasar de una a otra dentro de él
-  const claveConjunto = conjunto ? `${espejoActivo}/${conjunto.caras.map(c => `${c.id}:${c.foto?.w || 0}`).join('/')}` : '';
+  const claveConjunto = conjunto ? `${espejoActivo}/${conjunto.caras.map(c => `${c.id}:${c.foto?.w || 0}`).join('/')}` : (soloPlaca ? claveActiva : '');
   useEffect(() => {
     if (Date.now() < conservarEncuadreRef.current) return undefined;
     const raf = requestAnimationFrame(() => fitToView());
@@ -3842,6 +3868,21 @@ export default function VisorMapeoPCB({
 
   const caraBloqueada = Boolean(drawingStep > 0 || outlineTemp.length > 0 || modoConectarPistas || modoFusionPadOrigen || clonesPorColocar
     || modoMedicionGuiada || reproduccionActiva || isMatrixDragging);
+
+  // Selector de sector: con varias placas en 2D, también decide si se ven todas o solo una
+  const puedeVerTodas = Boolean(familiaPlacas.superior) && carasJuntas && modoDimension === '2d' && capaActiva === 'placa';
+  const viendoTodas = puedeVerTodas && !soloPlaca;
+  const elegirSector = (valor) => {
+    if (valor === TODAS_LAS_PLACAS) { setSoloPlaca(false); return; }
+    if (valor !== sectorPlaca && placaExterna) { bloquearSectorPorPlacaExterna(); return; }
+    setSoloPlaca(true);
+    cambiarSector(valor);
+  };
+  const elegirPartePdf = (id) => {
+    if (id === null) { setSoloPlaca(false); return; }
+    setSoloPlaca(true);
+    if (id !== claveActiva) cambiarPlanoPdf(id);
+  };
 
   const irAPlaca = (clave, cara) => {
     conservarEncuadreRef.current = Date.now() + 1200;
@@ -5631,8 +5672,8 @@ export default function VisorMapeoPCB({
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <select
-                value={sectorPlaca}
-                onChange={(e) => cambiarSector(e.target.value)}
+                value={viendoTodas ? TODAS_LAS_PLACAS : sectorPlaca}
+                onChange={(e) => elegirSector(e.target.value)}
                 style={{
                   backgroundColor: '#161920',
                   color: '#e5e7eb',
@@ -5644,8 +5685,9 @@ export default function VisorMapeoPCB({
                   cursor: 'pointer',
                   maxWidth: '210px'
                 }}
-                title="Seleccionar sector de la placa"
+                title="Elegir qué placa se ve"
               >
+                {puedeVerTodas && <option value={TODAS_LAS_PLACAS}>Todas las placas</option>}
                 {sectoresDisponibles.map(sec => (
                   <option key={sec.nombre} value={sec.nombre}>
                     {sec.nombre} ({sec.compsTotal})
@@ -5900,13 +5942,13 @@ export default function VisorMapeoPCB({
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <span style={{ fontSize: '0.65rem', color: '#8b92a5', fontWeight: 700 }}>SECTOR:</span>
                 <select
-                  value={sectorPlaca}
+                  value={viendoTodas ? TODAS_LAS_PLACAS : sectorPlaca}
                   onChange={(e) => {
                     if (e.target.value === '__custom__') {
                       const custom = window.prompt("Ingresa el nombre del nuevo sector o área de la placa (ej: Backlight LCD):", "");
                       if (custom && custom.trim()) cambiarSector(custom.trim());
                     } else {
-                      cambiarSector(e.target.value);
+                      elegirSector(e.target.value);
                     }
                   }}
                   style={{
@@ -5923,6 +5965,7 @@ export default function VisorMapeoPCB({
                   title="Seleccionar sector o sección de la placa base"
                 >
                   <optgroup label="VISTA GENERAL (MACRO)">
+                    {puedeVerTodas && <option value={TODAS_LAS_PLACAS}>Todas · activa: {sectorPlaca}</option>}
                     <option value="Placa Completa">
                       Placa Completa {sectores['Placa Completa']?.componentes?.length ? `(${sectores['Placa Completa'].componentes.length} SMD)` : ''}
                     </option>
@@ -6269,6 +6312,7 @@ export default function VisorMapeoPCB({
                           setOutlineCursor(null);
                         } else {
                           setTool('drawOutline');
+                          setAvisoHudInline(null); // ocupa el mismo sitio que esta barra
                           setDrawingStep(0);
                           setOutlineTemp([]);
                         }
@@ -6690,7 +6734,9 @@ export default function VisorMapeoPCB({
           onAdoptar={adoptarPlacaExterna}
           pdf={placaExterna.pdf}
           ocupado={leyendoPdf}
-          onCambiarPlano={cambiarPlanoPdf}
+          onCambiarPlano={elegirPartePdf}
+          puedeVerTodas={puedeVerTodas}
+          viendoTodas={viendoTodas}
           onAlternarUnion={alternarUnionPdf}
         />
       )}
@@ -8221,6 +8267,11 @@ export default function VisorMapeoPCB({
                     Borrar guardado
                   </button>
                 )}
+                <ControlesFotoGuia
+                  fotoGuia={fotoGuia}
+                  bloqueada={outlineTemp.length > 0}
+                  onError={(texto) => setAvisoHudInline({ tipo: 'error', texto })}
+                />
                 <button
                   type="button"
                   onClick={() => { setOutlineTemp([]); setOutlineCursor(null); setTool('select'); }}
@@ -8536,6 +8587,21 @@ export default function VisorMapeoPCB({
                     />
                   )
                 )}
+
+                {guiaVisible?.ajuste && (
+                  <image
+                    data-guia
+                    href={guiaVisible.foto.url}
+                    width={guiaVisible.foto.w}
+                    height={guiaVisible.foto.h}
+                    transform={`matrix(${guiaVisible.ajuste.matriz.join(' ')})`}
+                    preserveAspectRatio="none"
+                    opacity={fotoGuia.opacidad}
+                    style={{ pointerEvents: 'none', userSelect: 'none' }}
+                  />
+                )}
+
+                {!showPlaca && <AgujerosPlaca ensamble={ensamble} cara={caraPlaca} />}
 
                 <FranjaSeparadora franja={ensamble?.franja} cara={caraPlaca} />
 
@@ -11718,6 +11784,19 @@ export default function VisorMapeoPCB({
       />
 
       {/* MODAL DE DOCUMENTACIÓN INTERACTIVA Y BUSCADOR DE FUNCIONES (?) */}
+      {fotoGuia.ajustando && (
+        <ModalFotoGuia
+          foto={fotoGuia.guia.foto}
+          componentes={piezasCaraGuia}
+          contorno={contornoVisto}
+          ensamble={ensamble}
+          cara={caraPlaca}
+          inicial={fotoGuia.guia.ajuste}
+          onAplicar={fotoGuia.aplicar}
+          onCerrar={fotoGuia.cerrarAjuste}
+        />
+      )}
+
       <ModalAyudaDocs
         abierto={modalAyudaAbierto}
         onCerrar={() => setModalAyudaAbierto(false)}

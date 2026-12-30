@@ -5,19 +5,22 @@
 //   rellenos: [{ color, pts }]
 //   textos:   [{ texto, x, y, w, h }]  rectángulo que ocupa el texto
 
+import { leerLetrasTrazadas } from './letrasTrazadas';
+import { unirNombresConPads } from './planoPdfPads';
+
 const ANCHO_LIENZO = 2200;
 const MARGEN = 40;
 const TOLERANCIA = 0.06;
 const SIN_RED = 'SIN_NET'; // el plano no dice a qué línea va cada pad: no se inventa
 
 const TIPOS = [
-  [/^(TP|TEST|PON|POK|USB_BOOT)/, 'TestPoint'],
-  [/^(TH|NTC|R)\d/, 'Resistencia'],
+  [/^(TP|TEST|PON|POK|USB_BOOT|SH\d)/, 'TestPoint'],
+  [/^(TH|NTC|R|VR)\d/, 'Resistencia'],
   [/^(TA|CT|C)\d/, 'Capacitor'],
-  [/^(L|FB|FL)\d/, 'Bobina'],
-  [/^(D|ZD|V|TVS|LED)\d/, 'Diodo'],
+  [/^(L|PL|FB|FL|B)\d/, 'Bobina'],
+  [/^(D|ZD|V|FV|TVS|LED)\d/, 'Diodo'],
   [/^Q\d/, 'Transistor'],
-  [/^(J|CN|CON|FPC|SOC|SIM|HDC|ANT|SANT|BTC)/, 'Conector'],
+  [/^(J|CN|CON|FPC|SOC|SIM|HDC|ANT|SANT|BTC|SPR\d|AW\d)/, 'Conector'],
   [/^(U|IC|PAM|F|OSC|X|Y)/, 'IC']
 ];
 // Blindajes, agujeros y separadores entre placas: rodean o cruzan otras piezas y las taparían
@@ -180,8 +183,88 @@ function buscarFranja(cadenas, nombres, ancho) {
   return anillo ? { nombre: nombre.texto, pts: anillo.pts } : null;
 }
 
+/** Rectángulo que rodea lo dibujado: hace de borde cuando el plano no trae el de la placa. */
+export function marcoDe(puntos, margen = 25) {
+  const b = caja(puntos.map((p) => [p.x, p.y]));
+  const [x1, y1, x2, y2] = [b.x1 - margen, b.y1 - margen, b.x2 + margen, b.y2 + margen].map(Math.round);
+  return [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }];
+}
+
+/** Planos con los nombres dibujados con líneas y los pads a la vista (Allegro). null si la página no es así. */
+function interpretarPlanoTrazado({ trazos, rellenos }) {
+  const hoja = caja(trazos.flatMap((t) => t.pts));
+  const leidos = leerLetrasTrazadas(trazos, Math.max(hoja.w, hoja.h) * 0.045);
+  const vistos = new Set();
+  const nombres = leidos.filter((t) => /^[A-Z]{1,4}\d+$/.test(t.texto) && !vistos.has(t.texto) && vistos.add(t.texto));
+  if (nombres.length < 20) return null;
+  const { piezas, sinForma, guias } = unirNombresConPads({
+    nombres: nombres.filter((t) => !NO_ES_PIEZA.test(t.texto)),
+    textos: leidos,
+    rellenos,
+    trazos,
+    cadenas: unirPorExtremos(unirSeguidos(trazos))
+  });
+  if (piezas.length < 20) return null;
+
+  const cajas = [...piezas.map((p) => p.b), ...guias.map((g) => ({ x1: g.x - g.d / 2, y1: g.y - g.d / 2, x2: g.x + g.d / 2, y2: g.y + g.d / 2 }))];
+  const total = caja(cajas.flatMap((b) => [[b.x1, b.y1], [b.x2, b.y2]]));
+  const escala = ANCHO_LIENZO / Math.max(1, total.w);
+  const ex = (x) => Math.round((x - total.x1) * escala + MARGEN);
+  const ey = (y) => Math.round((y - total.y1) * escala + MARGEN);
+  const sello = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const componentes = piezas.map(({ nombre, red, b, pads }, idx) => {
+    const x = ex(b.x1);
+    const y = ey(b.y1);
+    const w = Math.max(4, ex(b.x2) - x);
+    const h = Math.max(4, ey(b.y2) - y);
+    const tipo = tipoDe(nombre, false);
+    const propios = pads.map((p, i) => {
+      const px = ex(p.b.x1);
+      const py = ey(p.b.y1);
+      const netName = p.red || SIN_RED;
+      return {
+        id: String(i + 1),
+        netName,
+        tipo: netName === 'GND' ? 'GND' : 'DATA',
+        forma: p.redondo ? 'circle' : 'rect',
+        x_rel: px - x,
+        y_rel: py - y,
+        w: Math.max(2, ex(p.b.x2) - px),
+        h: Math.max(2, ey(p.b.y2) - py)
+      };
+    });
+    return {
+      id: `pdf_${sello}_${idx}`,
+      nombre,
+      tipo,
+      cara: 'A',
+      x,
+      y,
+      w,
+      h,
+      pads: propios.length > 0 ? propios : padsDe(nombre, tipo, w, h).map((p) => (red ? { ...p, netName: red } : p))
+    };
+  });
+  componentes.sort((a, b) => b.w * b.h - a.w * a.h);
+  return {
+    componentes,
+    outline: marcoDe(cajas.flatMap((b) => [{ x: ex(b.x1), y: ey(b.y1) }, { x: ex(b.x2), y: ey(b.y2) }])),
+    sinContorno: true,
+    escala,
+    guias: guias.map((g) => ({ x: ex(g.x), y: ey(g.y), d: g.d * escala })),
+    width: Math.round(total.w * escala + MARGEN * 2),
+    height: Math.round(total.h * escala + MARGEN * 2),
+    sinForma,
+    omitidas: 0
+  };
+}
+
 export function interpretarPlano({ trazos = [], rellenos = [], textos = [] }) {
   const nombres = textos.filter((t) => NOMBRE.test(t.texto) && (/\d/.test(t.texto) || /^TP/.test(t.texto)));
+  if (nombres.length < 5 && trazos.length > 200) {
+    const trazado = interpretarPlanoTrazado({ trazos, rellenos });
+    if (trazado) return trazado;
+  }
   const seguidas = unirSeguidos(trazos);
 
   // Las letras también son trazos: se descarta lo que sea menor que cualquier caja posible al buscar por nombre

@@ -182,16 +182,36 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     categoria: 'documentos',
     modos: ['Estudio'],
     atajos: ['Ctrl + S'],
-    tags: ['pdf', 'plano', 'layout', 'convertir', 'importar', 'abrir pdf', 'placa', '3d', 'bitmap', 'contorno', 'ubicacion', 'componentes', 'calcar'],
+    tags: ['pdf', 'plano', 'layout', 'allegro', 'redmi', 'pads reales', 'convertir', 'importar', 'abrir pdf', 'placa', '3d', 'bitmap', 'contorno', 'ubicacion', 'componentes', 'calcar'],
     resumen: 'Lee el plano de ubicación de piezas de un PDF y coloca el contorno y las piezas con su nombre, tamaño y tipo. Se procesa en tu PC: el PDF no se sube.',
     pasos: [
       'En Modo Estudio pulsa "PDF/CAD", junto a "Capas / Fotos", y elige el PDF. El programa revisa todas las páginas y encuentra las que son planos.',
       'En la franja superior aparecen las placas encontradas con su número de piezas: pulsa otra para verla. Si dos páginas son caras de la misma placa, se unen solas (mira "Placas de varias partes").',
       'Cada nombre va dentro de su pieza y se ajusta a su tamaño: acerca con la rueda para leer las más pequeñas.',
       'Para revisarla en 3D pasa a Modo Consulta: la vista temporal sigue abierta. En 3D el alto de cada pieza es aproximado: se calcula por su tipo y su tamaño.',
-      'El plano no trae redes ni pines: los chips y conectores quedan sin pads, y las piezas de dos terminales reciben un pad en cada extremo marcado SIN_NET (línea sin identificar).',
+      'Hay dos clases de plano. Si dibuja los pads (como el del Redmi 9A, cuyos nombres son líneas y no texto), se traen los pads reales de cada pieza, también los de los chips. Los pads del color de tierra quedan como GND y los puntos de prueba con rótulo (VBAT, VBUS, IDDIG...) con ese nombre; el resto, como SIN_NET. Los pines se numeran de izquierda a derecha y de arriba abajo: no es la numeración del fabricante.',
+      'Si el plano no trae el borde de la placa, se pone un rectángulo provisional. Calca el real sobre una foto de la placa: mira "Foto guía para calcar el borde".',
+      'Si el plano solo dibuja cajas (como el del Note 20), no trae redes ni pines: los chips y conectores quedan sin pads, y las piezas de dos terminales reciben un pad en cada extremo marcado SIN_NET (línea sin identificar).',
       'Es una vista temporal. Pulsa "Volver a mi placa" para salir. Para conservarla, en Modo Estudio pulsa "Usar en este modelo" (reemplaza el sector actual) y después guarda. Hazlo antes de medir: en la vista temporal no se guardan las mediciones de Diagnóstico. Hazlo en un sector sin foto: las piezas del plano no coinciden con una foto ya cargada.',
-      'El PDF debe ser vectorial, con nombres que se puedan seleccionar. Un plano escaneado no se puede convertir. Se omiten blindajes y agujeros.'
+      'El PDF debe ser vectorial: un plano escaneado no se puede convertir. Se omiten blindajes y agujeros. Si alguna pieza queda "sin forma reconocible", añádela a mano.'
+    ]
+  },
+  {
+    id: 'foto-guia-contorno',
+    titulo: 'Foto guía para calcar el borde de la placa',
+    categoria: 'edicion',
+    modos: ['Estudio'],
+    atajos: ['Rueda', 'Arrastrar', 'Ctrl + Z', 'Shift', 'Enter', 'Esc'],
+    tags: ['foto', 'guia', 'calcar', 'borde', 'marco', 'contorno', 'silueta', 'escalar foto', 'alinear', 'ajustar', 'puntos', 'agujeros', 'tornillo', 'redmi', 'plantilla'],
+    resumen: 'Coloca una foto de la placa real debajo de las piezas, a su misma escala, para calcar el contorno. Sirve cuando el plano no trae el borde.',
+    pasos: [
+      'Toma la foto de frente, con la placa plana y entera. En Modo Estudio, en la cara que fotografiaste, pulsa "Contorno PCB" y después "Foto guía".',
+      'Se abren la foto y el plano, uno al lado del otro. Marca un punto en la foto y el mismo en el plano: un agujero de tornillo o la esquina de un conector. Acerca con la rueda y mueve arrastrando.',
+      'Con dos puntos lejanos ya se coloca. Un tercero, fuera de la línea de los otros dos, lo afina y corrige una inclinación ligera. Si con dos puntos queda en espejo, pulsa "Voltear foto". Para corregir, usa "Quitar punto" o Ctrl + Z.',
+      'Comprueba en el plano que la foto coincide con las piezas y pulsa "Usar para calcar".',
+      'Haz clic por el borde de la placa y ciérralo en el primer punto o con Enter. Shift traza a 0°, 45° o 90°. El control "Foto" cambia la transparencia y "Ajustar" vuelve a los puntos.',
+      'La foto desaparece al terminar y vuelve si pulsas otra vez "Contorno PCB". "Quitar foto" la borra; el contorno se conserva. No se sube a la nube ni se guarda con el modelo. Guarda el contorno con Ctrl + S.',
+      'El mismo contorno sirve para las dos caras: basta calcarlo en una.'
     ]
   },
   {
@@ -200,13 +220,14 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     categoria: 'vista3d',
     modos: ['Consulta', 'Diagnóstico', 'Estudio'],
     atajos: ['Clic en otra cara', 'Rueda', 'Arrastrar'],
-    tags: ['caras', 'cara a', 'cara b', 'cara c', 'lado a lado', 'borneo', 'bitmap', '2d', 'salto', 'linea', 'cara opuesta', 'placa superior', 'todas las caras', 'juntas'],
+    tags: ['caras', 'cara a', 'cara b', 'cara c', 'lado a lado', 'borneo', 'bitmap', '2d', 'salto', 'linea', 'cara opuesta', 'placa superior', 'todas las caras', 'todas las placas', 'juntas', 'selector', 'sector', 'placa completa', 'solo una placa'],
     resumen: 'Muestra la Cara A y la Cara B una al lado de la otra y, si la hay, la placa superior debajo. Una línea que pasa a otra cara se ve completa.',
     pasos: [
       'Está activado de entrada cuando la placa tiene más de una cara. Se quita o se pone con "Caras" en la barra inferior de Consulta, o con la casilla "Todas las caras" en Diagnóstico y Estudio. La elección se recuerda en este navegador.',
+      'Si hay placa superior, el selector de arriba a la izquierda decide qué se ve: "Todas las placas", solo "Placa Completa" (sus dos caras) o solo "Placa superior". En la vista temporal de un PDF lo hacen los botones "Todas", "Principal" y "Superior".',
       'Pulsa una pieza o un pad de cualquier cara: esa cara pasa a ser la activa, con su título en azul, y nada se mueve en pantalla. Los botones Cara A y Cara B acercan la vista a esa cara.',
       'Al elegir un pad con línea, sus otros puntos se marcan en rojo en todas las caras y una línea discontinua señala el punto más cercano de cada una. Indica que comparten línea, no el recorrido real de la pista.',
-      '"Anterior", "Siguiente", "Ver toda la línea", "Dónde medir" y el buscador también incluyen la placa superior.',
+      '"Anterior", "Siguiente", "Ver toda la línea", "Dónde medir" y el buscador también incluyen la placa superior mientras esté elegido "Todas las placas".',
       'Se edita y se mide en la cara activa. Si estás dibujando, el primer clic en otra cara solo pasa a ella; el siguiente ya dibuja.',
       'La línea se sigue por el nombre de la red: los pads sin nombre de red, como los recién traídos de un plano PDF, no muestran saltos.'
     ]
@@ -223,7 +244,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'La Cara A es la que ves al abrir el equipo; la Cara B va contra el marco. La placa superior es otra placa, montada sobre la cara que lleva la franja.',
       'Con franja separadora (INP), su cara queda siempre como Cara A. Sin franja, el plano no dice cuál mira hacia ti y se toma la primera página.',
       'Si quedaron al revés, en Modo Estudio pulsa "Intercambiar caras". Cambia piezas, pistas, fotos y contorno sin perder mediciones; pulsarlo otra vez lo deshace. Borra los pasos anteriores de Ctrl + Z. Después guarda el modelo.',
-      'Al abrir el PDF se comparan los contornos. Dos páginas se unen como Cara A y Cara B solo si, al voltear una, su forma coincide con la otra. Si la unión no es correcta, pulsa "Ver por páginas"; "Unir caras" la vuelve a hacer.',
+      'Al abrir el PDF se comparan los contornos. Dos páginas se unen como Cara A y Cara B solo si, al voltear una, su forma coincide con la otra. Si el plano no trae contorno, se comparan los agujeros de la placa. Si la unión no es correcta, pulsa "Ver por páginas"; "Unir caras" la vuelve a hacer.',
       'Si el plano trae la franja separadora (nombre que empieza por INP), se dibuja como un anillo en su cara. La página cuya forma encaja en esa franja se reconoce como placa superior.',
       'Al pulsar "Usar en este modelo", la placa principal queda en el sector actual y la superior en el sector "Placa superior". Antes se avisa de todo lo que se reemplaza. Cada una se edita y se mide por separado.',
       'En Modo Consulta, vista 3D de la placa principal, elige arriba a la izquierda "Montada", "Separada" u "Oculta". Oculta deja ver las piezas de debajo.',

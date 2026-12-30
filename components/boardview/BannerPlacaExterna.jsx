@@ -19,7 +19,9 @@ const btn = {
   cursor: 'pointer'
 };
 
-export default function BannerPlacaExterna({ nombre, puedeAdoptar, onVolver, onAdoptar, pdf = null, ocupado = false, onCambiarPlano, onAlternarUnion }) {
+const ELEGIDO = { cursor: 'default', backgroundColor: '#162032', borderColor: '#2b4c7e', color: '#93c5fd' };
+
+export default function BannerPlacaExterna({ nombre, puedeAdoptar, onVolver, onAdoptar, pdf = null, ocupado = false, puedeVerTodas = false, viendoTodas = false, onCambiarPlano, onAlternarUnion }) {
   return (
     <div
       role="status"
@@ -44,8 +46,20 @@ export default function BannerPlacaExterna({ nombre, puedeAdoptar, onVolver, onA
           <span style={{ color: '#8b92a5' }}>
             {pdf.total} {pdf.total === 1 ? 'página' : 'páginas'}
           </span>
+          {puedeVerTodas && (
+            <button
+              type="button"
+              aria-pressed={viendoTodas}
+              disabled={ocupado || viendoTodas}
+              onClick={() => onCambiarPlano(null)}
+              title="Ver todas las placas a la vez"
+              style={{ ...btn, padding: '3px 8px', ...(viendoTodas ? ELEGIDO : {}) }}
+            >
+              Todas
+            </button>
+          )}
           {pdf.partes.map(({ id, titulo, placa }) => {
-            const actual = id === pdf.activa;
+            const actual = id === pdf.activa && !viendoTodas;
             const piezas = placa.componentes.length;
             return (
               <button
@@ -59,7 +73,7 @@ export default function BannerPlacaExterna({ nombre, puedeAdoptar, onVolver, onA
                   ...btn,
                   padding: '3px 8px',
                   cursor: actual ? 'default' : 'pointer',
-                  ...(actual ? { backgroundColor: '#162032', borderColor: '#2b4c7e', color: '#93c5fd' } : {})
+                  ...(actual ? ELEGIDO : {})
                 }}
               >
                 {titulo} · {piezas}
