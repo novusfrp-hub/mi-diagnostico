@@ -245,7 +245,8 @@ export function detectarFamiliaSemanticaNet(netName, pad = null, themeConfig = n
   else if (/(LEDA|LED_A|LEDK|LED_K|ANODE|ANODO|CATODO|CATHODE|VBOOST|BOOST|VBAT|VPH|VDD|VBUS|VREG|VCC|CHARGER|CHG|BATT|VLED|AVDD|ELVDD|ELVSS|VSP|VSN|VIO|VBIAS|MICBIAS|VFE|HV_|PP_|_PWR|POWER|VOLT|VOUT|VIN|LDO|BUCK)/i.test(n)) famId = 'alimentacion';
 
   // Fallback legacy de Mi Diagnóstico si la regex no coincide
-  if (!famId && pad?.categoria) {
+  // Un pad sin nombre de línea no tiene familia: su categoría guardada puede ser de otro pad
+  if (!famId && pad?.categoria && !['SIN_NET', 'SIN NET', '---'].includes(n)) {
     const c = String(pad.categoria).toLowerCase().trim();
     if (c === 'alimentacion') famId = 'alimentacion';
     else if (c === 'actuadores') famId = 'audio';

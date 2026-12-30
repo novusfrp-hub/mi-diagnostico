@@ -41,19 +41,24 @@ import {
 import { moverComponente, moverPad, UMBRAL_ARRASTRE_PX } from '../utils/boardviewMoverPads';
 import {
   alternarElemento,
+  alternarPad,
   clonarPieza,
   clonarSeleccion,
   depurarSeleccion,
   elementoDeClic,
+  elementoDePad,
   elementosEnRecuadro,
   eliminarSeleccion,
   estaSeleccionado,
   moverSeleccion,
-  sumarElementos
+  padsEnRecuadro,
+  sumarElementos,
+  tienePadsSueltos
 } from '../utils/boardviewSeleccion';
 import CampoNombrePieza from './boardview/CampoNombrePieza';
 import CapaSeleccionMultiple from './boardview/CapaSeleccionMultiple';
 import BarraSeleccionMultiple from './boardview/BarraSeleccionMultiple';
+import { asignarLinea, igualarCategoria, lineaComun, padConLinea, padsParaLinea } from '../utils/asignarLinea';
 import TooltipPad from './boardview/TooltipPad';
 
 const Visor3DProceduralPCB = dynamic(() => import('./boardview/Visor3DProceduralPCB'), {
@@ -320,7 +325,7 @@ export const obtenerCategoriaInfo = (tipoONet, pad = null, tema = null) => {
   const val = String(tipoONet || pad?.netName || pad?.tipo || '').trim().toUpperCase();
   const color = obtenerColorSemanticoPad(val, pad, tema);
   if (val === 'NC') return { id: 'tierra', label: 'No Conectado (NC)', color };
-  const id = val ? deducirCategoriaDeNet(val, pad) : 'generico';
+  const id = val && val !== 'SIN_NET' ? deducirCategoriaDeNet(val, pad) : 'generico';
   return { id, label: ETIQUETAS_CATEGORIA[id] || ETIQUETAS_CATEGORIA.generico, color };
 };
 
@@ -834,6 +839,8 @@ export default function VisorMapeoPCB({
   const [clonesPorColocar, setClonesPorColocar] = useState(null); // { conMismaRed, cursor }
   const [ultimoDesplazamiento, setUltimoDesplazamiento] = useState(null);
   const [confirmarEliminarGrupo, setConfirmarEliminarGrupo] = useState(false);
+  const botonLineaRef = useRef(null);
+  const [ultimaLinea, setUltimaLinea] = useState('');
   const accionesGrupoRef = useRef(null); // lo que usan los atajos de teclado; null sin selección múltiple
   const marcosGrupoRef = useRef(null);
   const recuadroNodoRef = useRef(null);
@@ -1450,6 +1457,12 @@ export default function VisorMapeoPCB({
             avanzarRef.current();
           }
         }
+      }
+      // L: asignar una línea a los pads seleccionados
+      if ((e.key === 'l' || e.key === 'L') && !e.ctrlKey && !e.metaKey && !e.altKey && accionesGrupoRef.current && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        accionesGrupoRef.current.elegirLinea();
+        return;
       }
       if (e.key === 'Delete' && accionesGrupoRef.current && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
         e.preventDefault();
@@ -2524,10 +2537,11 @@ export default function VisorMapeoPCB({
   };
 
   // El grupo parte de la pieza que ya estuviera seleccionada
-  const grupoBase = () => {
+  const grupoBase = (padExacto = false) => {
     if (seleccionMultiple.length > 0) return seleccionMultiple;
     const actual = componentesVisibles.find(c => c.id === selectedCompId);
-    return actual ? [elementoDeClic(actual, selectedPadId)] : [];
+    if (!actual) return [];
+    return [padExacto && selectedPadId !== null ? elementoDePad(actual, selectedPadId) : elementoDeClic(actual, selectedPadId)];
   };
   const fijarGrupo = (nuevo) => {
     setSeleccionMultiple(nuevo);
@@ -2540,7 +2554,9 @@ export default function VisorMapeoPCB({
   const alternarEnGrupo = (e, comp) => {
     const nodoPad = e.target.closest('[data-pad-id]');
     const pad = nodoPad ? comp.pads.find(p => String(p.id) === nodoPad.getAttribute('data-pad-id')) : null;
-    fijarGrupo(alternarElemento(grupoBase(), elementoDeClic(comp, pad ? pad.id : null)));
+    // Con Shift se toma el pad exacto en cualquier pieza, para asignarle una línea
+    if (e.shiftKey && pad) fijarGrupo(alternarPad(grupoBase(true), elementoDePad(comp, pad.id)));
+    else fijarGrupo(alternarElemento(grupoBase(), elementoDeClic(comp, pad ? pad.id : null)));
   };
 
   const moverRecuadro = (e) => {
@@ -2571,8 +2587,8 @@ export default function VisorMapeoPCB({
     recuadroRef.current = null;
     if (recuadroNodoRef.current) recuadroNodoRef.current.style.display = 'none';
     if (!gesto?.rect || cancelar) return;
-    const dentro = elementosEnRecuadro(componentesVisibles, gesto.rect);
-    if (dentro.length > 0) fijarGrupo(sumarElementos(grupoBase(), dentro));
+    const dentro = (gesto.soloPads ? padsEnRecuadro : elementosEnRecuadro)(componentesVisibles, gesto.rect);
+    if (dentro.length > 0) fijarGrupo(sumarElementos(grupoBase(gesto.soloPads), dentro));
   };
 
   const iniciarClonadoGrupo = (conMismaRed) => {
@@ -2610,9 +2626,42 @@ export default function VisorMapeoPCB({
     limpiarGrupo();
   };
 
+  // Una línea para todos los pads elegidos, en un solo paso de Ctrl + Z
+  const destinoLinea = useMemo(() => padsParaLinea(componentesVisibles, seleccionMultiple), [componentesVisibles, seleccionMultiple]);
+  const asignarLineaAGrupo = (red, categoria = null) => {
+    const { pads, dudosas } = destinoLinea;
+    const norm = normalizarNetName(red);
+    if (!norm) return;
+    const pendientes = dudosas.length === 0 ? '' : ` Sin asignar: ${dudosas.slice(0, 4).join(', ')}${dudosas.length > 4 ? ` y ${dudosas.length - 4} más` : ''}. Elige su pad con Ctrl + Shift + clic.`;
+    if (pads.length === 0) {
+      setAvisoHudInline({ tipo: 'aviso', texto: `No se asignó ${norm}.${pendientes}` });
+      return;
+    }
+    const cat = categoria || deducirCategoriaDeNet(norm);
+    const res = asignarLinea(componentes, pads, norm, cat);
+    guardarSnapshotHistorial();
+    edicionMapaRealizadaRef.current = true;
+    setComponentes(res.componentes);
+    setRutasRedes(prev => pads.reduce((rutas, { comp, pad }) => autoConectarPadEnRedManual(rutas, componentes, comp, pad, norm), prev));
+    setUltimaLinea(norm);
+    limpiarGrupo();
+    // Queda elegido un pad de la línea: se ve resaltada entera y se puede seguir sumando
+    setSelectedCompId(pads[0].comp.id);
+    setSelectedPadId(pads[0].pad.id);
+    const cambiados = res.cambiados > 0 ? ` ${res.cambiados} ${res.cambiados === 1 ? 'tenía' : 'tenían'} otra línea.` : '';
+    setAvisoHudInline({ tipo: dudosas.length > 0 ? 'aviso' : 'exito', texto: `${norm} asignada a ${pads.length} ${pads.length === 1 ? 'pad' : 'pads'}.${cambiados}${pendientes}` });
+  };
+
+  const grupoSoloLinea = tienePadsSueltos(componentesVisibles, seleccionMultiple);
+  const nada = () => {};
   useEffect(() => {
     accionesGrupoRef.current = seleccionMultiple.length > 0
-      ? { clonar: iniciarClonadoGrupo, pedirEliminar: () => setConfirmarEliminarGrupo(true), limpiar: limpiarGrupo }
+      ? {
+        clonar: grupoSoloLinea ? nada : iniciarClonadoGrupo,
+        pedirEliminar: grupoSoloLinea ? nada : () => setConfirmarEliminarGrupo(true),
+        elegirLinea: () => botonLineaRef.current?.click(),
+        limpiar: limpiarGrupo
+      }
       : null;
   });
 
@@ -2714,6 +2763,7 @@ export default function VisorMapeoPCB({
   // Ajuste fino con teclado. Devuelve false si no hay nada que mover, y la tecla conserva su uso normal.
   const moverConTeclado = (dx, dy, soloPad) => {
     if (!puedeEditarMapa || modoMedicionGuiada || tool !== 'select' || arrastreRef.current) return false;
+    if (grupoSoloLinea) return false;
     if (seleccionMultiple.length > 0) {
       const claveGrupo = JSON.stringify(seleccionMultiple);
       if (ajusteTecladoRef.current?.clave !== claveGrupo || Date.now() - ajusteTecladoRef.current.t > 1000) guardarSnapshotHistorial();
@@ -2822,7 +2872,7 @@ export default function VisorMapeoPCB({
 
     if (seleccionPosible && e.button === 0 && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
-      recuadroRef.current = { inicio: coords, clientX: e.clientX, clientY: e.clientY, rect: null };
+      recuadroRef.current = { inicio: coords, clientX: e.clientX, clientY: e.clientY, rect: null, soloPads: e.shiftKey };
       return;
     }
 
@@ -4271,7 +4321,7 @@ export default function VisorMapeoPCB({
 
     setComponentes(prev => prev.map(comp => {
       const esCompActivo = comp.id === cId;
-      const tieneMismaNet = prop === 'netName' && valLimpio && valLimpio !== 'NC' && comp.pads.some(p => p.netName && p.netName.toUpperCase() === valLimpio);
+      const tieneMismaNet = prop === 'netName' && esRedPropagable(valLimpio) && comp.pads.some(p => normalizarNetName(p.netName) === normalizarNetName(valLimpio));
 
       if (!esCompActivo && !tieneMismaNet) return comp;
 
@@ -4308,53 +4358,16 @@ export default function VisorMapeoPCB({
               }
             }
           } else if (prop === 'netName') {
-            if (valLimpio === 'GND') {
-              actualizacion.tipo = 'GND';
-              actualizacion.categoria = 'tierra';
-              actualizacion.valorSanoDiodo = '0.000';
-              actualizacion.valorActualDiodo = '0.000';
-            } else if (valLimpio === 'NC') {
-              actualizacion.tipo = 'NC';
-              actualizacion.categoria = 'tierra';
-            } else if (valLimpio) {
-              if ((p.netName === 'GND' || p.tipo === 'GND') && p.valorSanoDiodo === '0.000') {
-                actualizacion.valorActualDiodo = '---';
-                actualizacion.valorSanoDiodo = '---';
-              }
-              actualizacion.categoria = catDeducida;
-              actualizacion.tipo = catDeducida;
-            }
+            return padConLinea(p, valor, catDeducida);
           }
 
           return { ...p, ...actualizacion };
         }
 
-        // Si otro pad de este componente comparte la misma net, sincronizar su categoría y tipo
-        if (tieneMismaNet && p.netName && p.netName.toUpperCase() === valLimpio) {
-          return {
-            ...p,
-            categoria: catDeducida,
-            tipo: catDeducida,
-            valorActualDiodo: (p.valorActualDiodo === '0.000' && catDeducida !== 'tierra') ? '---' : p.valorActualDiodo
-          };
-        }
-
         return p;
       });
-
-      // ARMONIZACIÓN DE LA MISMA RED DENTRO DEL COMPONENTE:
-      // Si ambos pines comparten el mismo netName (ej: bobinas, resistencias de paso en la misma línea),
-      // sincronizar tipo de línea para que ambos pines tengan el mismo color de categoría y nunca discrepen.
-      const p1 = nuevosPads.find(p => p.id === '1');
-      const p2 = nuevosPads.find(p => p.id === '2');
-      if (p1 && p2 && p1.netName && p2.netName && p1.netName !== 'NC' && p1.netName === p2.netName) {
-        const catComun = p1.categoria || p2.categoria || catDeducida;
-        nuevosPads = nuevosPads.map(p => ({
-          ...p,
-          categoria: catComun,
-          tipo: catComun
-        }));
-      }
+      // Los demás pads de esa misma línea toman su categoría; los que no tienen nombre no se tocan
+      if (prop === 'netName') nuevosPads = igualarCategoria(nuevosPads, valLimpio, catDeducida);
 
       return {
         ...comp,
@@ -8756,7 +8769,7 @@ export default function VisorMapeoPCB({
                         if (seleccionMultiple.length > 0 && e.button === 0) {
                           const idPad = e.target.closest('[data-pad-id]')?.getAttribute('data-pad-id') ?? null;
                           const pad = comp.pads.find(p => String(p.id) === idPad);
-                          if (estaSeleccionado(seleccionMultiple, comp.id, pad ? pad.id : null)) {
+                          if (!grupoSoloLinea && estaSeleccionado(seleccionMultiple, comp.id, pad ? pad.id : null)) {
                             e.stopPropagation();
                             iniciarArrastreGrupo(e, comp);
                             return;
@@ -9514,6 +9527,14 @@ export default function VisorMapeoPCB({
             {seleccionMultiple.length > 0 && (
               <BarraSeleccionMultiple
                 cantidad={seleccionMultiple.length}
+                soloLinea={grupoSoloLinea}
+                padsLinea={destinoLinea.pads.length}
+                lineaSugerida={lineaComun(destinoLinea.pads) || ultimaLinea}
+                botonLineaRef={botonLineaRef}
+                colorDeRed={obtenerColorRed}
+                tiposCustom={tiposCustom}
+                onAgregarTipo={(nuevo, cat) => { if (nuevo?.trim()) agregarNetNamePersonalizado(nuevo, cat || 'custom'); }}
+                onAsignarLinea={asignarLineaAGrupo}
                 colocando={Boolean(clonesPorColocar)}
                 puedeRepetir={Boolean(ultimoDesplazamiento)}
                 confirmando={confirmarEliminarGrupo}

@@ -101,6 +101,24 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     ]
   },
   {
+    id: 'asignar-linea-varios-pads',
+    titulo: 'Poner la misma línea a muchos pads',
+    categoria: 'pistas',
+    modos: ['Estudio'],
+    atajos: ['Ctrl + Shift + Clic', 'Ctrl + Shift + Arrastrar', 'L', 'Esc', 'Ctrl + Z'],
+    tags: ['asignar linea', 'linea', 'red', 'net', 'nombre', 'varios', 'muchos', 'todos', 'grupo', 'vbat', 'vph_pwr', '1v8', 'unir', 'pads', 'componentes', 'alimentacion'],
+    resumen: 'Elige pads de distintas piezas y asígnales VBAT, VPH_PWR u otra línea de una sola vez.',
+    pasos: [
+      'En Modo Estudio, con la herramienta "Puntero", pulsa Ctrl + Shift + clic en cada pad que pertenece a la línea. Toma solo ese pad, sea de un chip, un capacitor o un conector. Otro Ctrl + Shift + clic lo quita.',
+      'Para tomar varios juntos, mantén Ctrl + Shift y arrastra un recuadro desde una zona vacía. Los pads GND y NC quedan fuera.',
+      'En la barra de abajo pulsa "Asignar línea" (o la tecla L) y elige o escribe la línea. Se pone a todos en un solo paso, que Ctrl + Z deshace.',
+      'Para sumar pads a una línea que ya existe, haz clic en un pad que la tenga, añade los demás con Ctrl + Shift + clic y pulsa "Unir a" con el nombre de la línea.',
+      'Con Ctrl + clic se eligen piezas completas. Si la pieza tiene GND y un solo pad más, como un capacitor de filtro, la línea va a ese pad. Si tiene varios pads posibles, no se adivina: un aviso dice qué piezas quedaron sin asignar.',
+      'Se eligen los pads de una cara cada vez. En la otra cara, "Unir a" recuerda la última línea usada.',
+      'Asignar una línea no copia mediciones. Guarda con Ctrl + S.'
+    ]
+  },
+  {
     id: 'duplicar-clonar',
     titulo: 'Duplicar / Clonar Componentes',
     categoria: 'edicion',
@@ -406,6 +424,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Alt + Rueda: Ajusta el tamaño del Sello SMD en 1 Clic en vivo sobre la foto.',
       'Shift: Bloquea ángulos 0°/45°/90° en Contorno PCB y alinea recto en dibujo de 2 pasos.',
       'Ctrl + clic: Selecciona varios pads o piezas. Ctrl + arrastrar en una zona vacía: selecciona con recuadro (Estudio).',
+      'Ctrl + Shift + clic: Selecciona pads sueltos de cualquier pieza. L: les asigna una línea a todos (Estudio).',
       'Shift + Flechas: Mueve la pieza o el grupo seleccionado 1 px. Alt + Flechas: mueve solo el pad seleccionado (Estudio).',
       'Supr (Delete): Solicita confirmación para eliminar el componente seleccionado (Estudio).',
       '← / →: Navega los pads de la línea activa (Consulta) o de Medir en Orden (Diagnóstico).',

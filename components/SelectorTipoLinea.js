@@ -188,11 +188,14 @@ export default function SelectorTipoLinea({
   onEliminarTipo,
   colorDeRed = null, // (red, pad) => ({ color }); Board View pasa aquí su tema de líneas
   nombreComponente = '',
-  idPad = ''
+  idPad = '',
+  categoriaInicial = 'sensado',
+  detalle = null, // sustituye a "Pin X • Actual" en el título
+  disparador = null // (abrir) => elemento; sustituye al botón ancho del formulario
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [categoriaActiva, setCategoriaActiva] = useState('sensado');
+  const [categoriaActiva, setCategoriaActiva] = useState(categoriaInicial);
   const [busqueda, setBusqueda] = useState('');
   const [nuevaRedInput, setNuevaRedInput] = useState('');
   const [catalogoLocal, setCatalogoLocal] = useState(() => {
@@ -286,11 +289,12 @@ export default function SelectorTipoLinea({
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
+        e.stopImmediatePropagation(); // Esc cierra solo esta ventana, no lo que hay debajo
         setIsOpen(false);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [isOpen]);
 
   const obtenerItemsCategoria = (cat) => {
@@ -490,7 +494,7 @@ export default function SelectorTipoLinea({
                 Seleccionar Tipo y Nombre de Línea
               </div>
               <div style={{ fontSize: '0.75rem', color: '#38bdf8' }}>
-                {nombreComponente ? `${nombreComponente} — ` : ''}Pin {idPad || ''} • Actual: <strong style={{ color: '#38bdf8' }}>{valor}</strong>
+                {detalle || <>{nombreComponente ? `${nombreComponente} — ` : ''}Pin {idPad || ''} • Actual: <strong style={{ color: '#38bdf8' }}>{valor}</strong></>}
               </div>
             </div>
           </div>
@@ -916,9 +920,9 @@ export default function SelectorTipoLinea({
   );
 
   return (
-    <div style={{ position: 'relative', display: 'inline-block', width: '100%' }}>
+    <div style={{ position: 'relative', display: 'inline-block', width: disparador ? 'auto' : '100%' }}>
       {/* Botón disparador principal en el formulario */}
-      <button
+      {disparador ? disparador(() => setIsOpen(true)) : <button
         type="button"
         onClick={() => setIsOpen(true)}
         style={{
@@ -957,7 +961,7 @@ export default function SelectorTipoLinea({
           </span>
         </div>
         <span style={{ fontSize: '0.65rem', opacity: 0.7 }}>▼</span>
-      </button>
+      </button>}
 
       {/* Renderizado mediante Portal en document.body para evitar recortes */}
       {isOpen && mounted && typeof document !== 'undefined' && createPortal(

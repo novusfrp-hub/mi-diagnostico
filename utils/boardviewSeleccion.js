@@ -20,6 +20,22 @@ export function elementoDeClic(comp, padId) {
   return { compId: comp.id, padId: suelto ? padId : null };
 }
 
+/** Ctrl + Shift: toma el pad exacto, sea cual sea la pieza. */
+export function elementoDePad(comp, padId) {
+  return { compId: comp.id, padId: comp.pads.length > 1 ? padId : null };
+}
+
+/** Pads sueltos de piezas que no son conectores: sirven para asignar una línea, no para clonar, mover ni eliminar. */
+export function tienePadsSueltos(componentes, seleccion) {
+  return seleccion.some((s) => s.padId !== null && componentes.find((c) => c.id === s.compId)?.tipo !== 'Conector');
+}
+
+/** Alterna un pad exacto. Si su pieza estaba elegida entera, queda solo ese pad. */
+export function alternarPad(seleccion, elemento) {
+  const entera = elemento.padId !== null && seleccion.some((s) => s.compId === elemento.compId && s.padId === null);
+  return alternarElemento(entera ? seleccion.filter((s) => s.compId !== elemento.compId) : seleccion, elemento);
+}
+
 export function estaSeleccionado(seleccion, compId, padId = null) {
   return seleccion.some((s) => s.compId === compId && (s.padId === null || s.padId === padId));
 }
@@ -57,6 +73,18 @@ export function elementosEnRecuadro(componentes, { x, y, w, h }) {
     }
     return dentro(comp.x + comp.w / 2, comp.y + comp.h / 2) ? [{ compId: comp.id, padId: null }] : [];
   });
+}
+
+/** Pads cuyo centro queda dentro del recuadro, sin GND ni NC. */
+export function padsEnRecuadro(componentes, { x, y, w, h }) {
+  return componentes.flatMap((comp) => comp.pads
+    .filter((p) => {
+      const px = comp.x + p.x_rel + p.w / 2;
+      const py = comp.y + p.y_rel + p.h / 2;
+      const reservado = ['GND', 'NC'].includes(p.tipo) || ['GND', 'NC'].includes(normalizarNetName(p.netName));
+      return !reservado && px >= x && px <= x + w && py >= y && py <= y + h;
+    })
+    .map((p) => elementoDePad(comp, p.id)));
 }
 
 /** Rectángulos que ocupa la selección, para dibujar el marco y el fantasma. */

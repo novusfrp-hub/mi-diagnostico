@@ -2,7 +2,8 @@
 // Acciones de la selección múltiple. Solo aparece en Modo Estudio con algo seleccionado con Ctrl.
 
 import React from 'react';
-import { Copy, Trash2, X } from 'lucide-react';
+import { Copy, Tag, Trash2, X } from 'lucide-react';
+import SelectorTipoLinea from '../SelectorTipoLinea';
 
 const boton = {
   display: 'inline-flex',
@@ -22,6 +23,14 @@ const boton = {
 
 export default function BarraSeleccionMultiple({
   cantidad,
+  soloLinea, // pads sueltos: no se clonan ni se eliminan
+  padsLinea, // cuántos pads recibirían la línea
+  lineaSugerida,
+  botonLineaRef,
+  colorDeRed,
+  tiposCustom,
+  onAgregarTipo,
+  onAsignarLinea,
   colocando,
   puedeRepetir,
   confirmando,
@@ -75,9 +84,29 @@ export default function BarraSeleccionMultiple({
       ) : (
         <>
           <span key="cantidad" style={{ paddingRight: '4px' }}>{cantidad} {cantidad === 1 ? 'seleccionado' : 'seleccionados'}</span>
+          {lineaSugerida && padsLinea > 0 && (
+            <button type="button" style={boton} onClick={() => onAsignarLinea(lineaSugerida)} title={`Poner la línea ${lineaSugerida} a ${padsLinea} ${padsLinea === 1 ? 'pad' : 'pads'}`}>
+              <span aria-hidden="true" style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: colorDeRed(lineaSugerida).color }} />
+              Unir a <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", maxWidth: '130px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lineaSugerida}</span>
+            </button>
+          )}
+          <SelectorTipoLinea
+            valor=""
+            categoriaInicial="alimentacion"
+            detalle={`Se asignará a ${padsLinea} ${padsLinea === 1 ? 'pad' : 'pads'}`}
+            colorDeRed={colorDeRed}
+            tiposCustom={tiposCustom}
+            onAgregarTipo={onAgregarTipo}
+            onChange={onAsignarLinea}
+            disparador={(abrir) => (
+              <button ref={botonLineaRef} type="button" style={boton} onClick={abrir} title="Asignar una línea a todos los seleccionados (L)"><Tag size={13} /> Asignar línea</button>
+            )}
+          />
+          {!soloLinea && <>
           <button type="button" style={boton} onClick={() => onClonar(false)} title="Clonar con redes nuevas (Ctrl + D)"><Copy size={13} /> Clonar</button>
           <button type="button" style={boton} onClick={() => onClonar(true)} title="Clonar conservando las redes (Ctrl + Shift + D)">Clonar con su red</button>
           <button type="button" style={boton} onClick={onPedirEliminar} title="Eliminar la selección (Supr)" aria-label="Eliminar la selección"><Trash2 size={13} /></button>
+          </>}
           <button type="button" style={{ ...boton, border: 'none', backgroundColor: 'transparent', padding: '0 5px', color: '#8b92a5' }} onClick={onLimpiar} title="Quitar la selección (Esc)" aria-label="Quitar la selección"><X size={14} /></button>
         </>
       )}
