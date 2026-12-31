@@ -202,7 +202,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     modos: ['Estudio'],
     atajos: ['Ctrl + S'],
     tags: ['pdf', 'plano', 'layout', 'esquema', 'esquematico', 'un solo paso', 'modelo nuevo', 'automatico', 'allegro', 'redmi', 'pads reales', 'convertir', 'importar', 'abrir pdf', 'placa', '3d', 'bitmap', 'contorno', 'ubicacion', 'componentes', 'calcar'],
-    resumen: 'Elige juntos el plano y el esquema: el programa los reconoce, arma la placa por las dos caras y pone a los pads sus líneas. Todo se procesa en tu PC: los PDF no se suben.',
+    resumen: 'Elige juntos el plano y el esquema: el programa los reconoce, arma la placa por las dos caras y pone a los pads sus líneas. Los PDF se procesan en tu PC; solo se sube el esquema, ya reducido.',
     pasos: [
       'En Modo Estudio pulsa "PDF/CAD", junto a "Capas / Fotos", y elige a la vez el PDF del plano y el del esquema (con Ctrl + clic). También sirve un solo PDF que traiga las dos cosas, o solo el plano. En la ventana puedes agregar otro PDF o arrastrarlo.',
       'El programa reconoce cuál es cuál, encuentra las páginas de cada cara y muestra una sola revisión: las caras en miniatura, cuántos pads recibirán línea y qué queda por confirmar. Si las caras están al revés, pulsa "Intercambiar caras".',
@@ -228,7 +228,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     modos: ['Estudio'],
     atajos: ['Ctrl + Z', 'Ctrl + S', 'Esc'],
     tags: ['esquema', 'esquematico', 'lineas', 'redes', 'nets', 'asignar', 'automatico', 'pdf', 'orcad', 'xiaomi', 'redmi', 'samsung', 'note 20', 'bolas', 'bga', 'pines', 'gnd', 'netlist', 'leer esquema', 'continuidad'],
-    resumen: 'Lee las conexiones del esquema y da a cada pad su línea, sin escribirlas una por una. El PDF se procesa en tu PC y no se sube.',
+    resumen: 'Lee las conexiones del esquema y da a cada pad su línea, sin escribirlas una por una. El PDF se procesa en tu PC.',
     pasos: [
       'Si creas la placa eligiendo el plano y el esquema a la vez en "PDF/CAD", esto ya queda hecho. Usa esta herramienta en una placa que ya tenías.',
       'Abre en Modo Estudio una placa creada desde un plano. Pulsa "Líneas del esquema", elige el PDF del esquema (no el del plano) y pulsa "Leer esquema".',
@@ -239,7 +239,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Un nombre como N_R1902_2 es una unión que el esquema no nombra: es la que llega al pin 2 de R1902.',
       'Si el plano solo dibuja cajas, como el del Note 20, se ponen las bolas de los chips BGA y cada pieza de dos lados guarda sus dos líneas sin decir cuál va en cada uno.',
       'Funciona con los esquemas de Xiaomi, POCO y Motorola (hechos en OrCAD, a color o en negro), Samsung e iPhone cuyo texto se pueda seleccionar. En los de Samsung, iPhone y los impresos en negro los nombres se deducen del dibujo: si un dato no cuadra con lo que mides, compruébalo en el esquema.',
-      'El esquema leído queda vinculado al modelo en este navegador, para abrirlo desde una pieza en "Placa + esquema". Si había otro PDF vinculado, lo reemplaza.'
+      'El esquema leído queda vinculado al modelo, para abrirlo desde una pieza en "Placa + esquema". Si había otro PDF vinculado, lo reemplaza.'
     ]
   },
   {
@@ -340,13 +340,31 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     ]
   },
   {
+    id: 'esquema-en-linea',
+    titulo: 'Esquema en línea: se sube reducido y se carga solo',
+    categoria: 'documentos',
+    modos: ['Consulta', 'Diagnóstico', 'Estudio'],
+    atajos: [],
+    tags: ['subir', 'nube', 'en linea', 'online', 'otro pc', 'otra computadora', 'bajar', 'cargar', 'reducir', 'comprimir', 'peso', 'megas', 'mb', 'logos', 'marca de agua', 'pdf', 'esquema', 'automatico', 'firebase', 'sesion'],
+    resumen: 'Cargas el PDF una sola vez. El programa lo reduce, comprueba que se lee igual y lo sube junto a la placa. Después, al abrir el modelo en cualquier equipo con tu cuenta, el esquema se carga solo.',
+    pasos: [
+      'Carga el PDF como siempre: en Estudio con "PDF/CAD" y "Usar en este modelo", con "Líneas del esquema", o en Consulta con "Placa + esquema" y "Abrir PDF". Abajo ves el avance y, al terminar, "Subido". La placa se guarda aparte, con Ctrl + S.',
+      'En otro equipo inicia sesión y abre el modelo. El esquema baja una vez y queda en ese navegador; si alguien lo cambia, baja el nuevo.',
+      'Suben y quitan esquemas las cuentas de editor y de administrador. Los técnicos activos los ven. Si un técnico abre otro PDF, queda solo en su navegador.',
+      'Se quitan los logos en imagen, los enlaces y los datos ocultos. El texto y el dibujo no cambian: se comparan uno por uno con el original. Un logo que ya forma parte de una foto no se puede quitar.',
+      'Las fotos y las páginas escaneadas pierden algo de resolución. Tu PDF original no se toca.',
+      'Cada modelo tiene un solo esquema: cargar otro reemplaza al anterior en todos los equipos. La X lo quita del modelo en todos los equipos, después de confirmarlo.',
+      'Si falla la conexión, pulsa "Reintentar" o vuelve a abrir el modelo: continúa solo. Un esquema de más de 15 MB ya reducido no se sube.'
+    ]
+  },
+  {
     id: 'visor-split-pdf',
     titulo: 'Pasar de la placa al esquema y del esquema a la placa (Placa + esquema)',
     categoria: 'documentos',
     modos: ['Consulta'],
     atajos: ['Clic en un nombre del esquema', 'Ctrl + F', 'Rueda', 'Arrastrar'],
     tags: ['pdf', 'esquema', 'esquematico', 'documento', 'split', 'dividida', 'clic en el esquema', 'esquema a placa', 'seguir linea', 'saltar', 'ubicar', 'copiar', 'copia rapida', 'buscar pdf', 'arrastrar', 'local'],
-    resumen: 'Al pulsar una pieza de la placa, el esquema en PDF se abre en la página donde aparece y la marca con un recuadro rojo. Al revés, un clic en un nombre del esquema marca esa pieza o esa línea en la placa. El PDF se queda en tu PC: no se sube.',
+    resumen: 'Al pulsar una pieza de la placa, el esquema en PDF se abre en la página donde aparece y la marca con un recuadro rojo. Al revés, un clic en un nombre del esquema marca esa pieza o esa línea en la placa.',
     pasos: [
       'En Modo Consulta pulsa "Placa + esquema" y después "Abrir PDF", o arrastra el archivo al panel derecho. Si creaste la placa con "PDF/CAD", ese PDF ya está puesto.',
       'Pulsa una pieza en 2D o en 3D: el esquema salta a ella. Con solo la placa a la vista, usa "Ver en el esquema" en el panel de selección.',
@@ -355,7 +373,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Si la pieza aparece varias veces o está repartida en partes (U7000-1, U7000-2, o U901A, U901B), pasa de una a otra con las flechas junto a su nombre.',
       'Para buscar una línea u otro texto pulsa Ctrl + F, escríbelo y pulsa Enter. Enter otra vez pasa al siguiente resultado. El botón con el nombre de la pieza te devuelve a ella.',
       'Acerca con la rueda y mueve la hoja arrastrando. El botón de encuadre muestra la página entera.',
-      'El esquema se recuerda para ese modelo en este navegador y en este PC. La X lo quita del programa sin borrar tu archivo. En una vista temporal solo se recuerda si pulsas "Usar en este modelo".',
+      'El esquema se recuerda para ese modelo en este navegador y se sube reducido (mira "Esquema en línea"). La X lo quita del modelo sin borrar el archivo de tu PC. En una vista temporal solo se recuerda si pulsas "Usar en este modelo".',
       'Un PDF escaneado se puede ver, pero no permite buscar piezas. También puedes abrir imágenes.'
     ]
   },

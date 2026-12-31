@@ -5,8 +5,8 @@ import { abrirDocumentoPdf, multiplicar, trazarSubcaminos } from './planoPdfLect
 import { leerRedes } from './esquemaRedes';
 
 /** Trazos y textos con su color, en las coordenadas propias de la página (eje Y hacia arriba). */
-export async function extraerPaginaEsquema(pagina, OPS) {
-  const [ops, contenido] = await Promise.all([pagina.getOperatorList(), pagina.getTextContent()]);
+export async function extraerPaginaEsquema(pagina, OPS, opciones) {
+  const [ops, contenido] = await Promise.all([pagina.getOperatorList(opciones), pagina.getTextContent()]);
   const trazos = [];
   const colores = [];
   let e = { m: [1, 0, 0, 1, 0, 0], linea: '#000000', relleno: '#000000', grosor: 1 };

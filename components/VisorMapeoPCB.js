@@ -85,6 +85,7 @@ import BoardviewRatsnest, {
 import { exportarVideoAnimacionBoardview } from '../utils/boardviewVideoExporter';
 import { parseBoardviewFile, generarPlacaDemoCad } from '../utils/boardviewCadParser';
 import ModalCargarPlanos from './boardview/ModalCargarPlanos';
+import FranjaEsquema from './boardview/FranjaEsquema';
 import { armarPartes, voltearParte } from '../utils/cargarPlanos';
 import { acompanarVolteo, intercambiarCaras, reflejar } from '../utils/ensamblePlacas';
 import FranjaSeparadora from './boardview/FranjaSeparadora';
@@ -105,7 +106,7 @@ import EtiquetaPieza from './boardview/EtiquetaPieza';
 import { aplicarAsignaciones, cruzarEsquema } from '../utils/esquemaAPlaca';
 import { buscarLineas, lineaUnica, lineasPendientes, puntosDeLinea, sinLinea, zonaDe } from '../utils/lineasPieza';
 import { crearDestinos } from '../utils/esquemaClicPlaca';
-import { guardarEsquemaLocal, leerEsquemaLocal, borrarEsquemaLocal } from '../utils/esquemaPdfLocal';
+import useEsquemaModelo from '../hooks/useEsquemaModelo';
 import {
   repararRutasTrasEliminarPads,
   migrarRutasPorReemplazoPadKeys,
@@ -976,32 +977,11 @@ export default function VisorMapeoPCB({
   const [placaExterna, setPlacaExterna] = useState(null);
   const [soloPlaca, setSoloPlaca] = useState(false); // 2D: ver solo la placa elegida en el selector
 
-  // Esquema abierto desde el PC. El del modelo se recuerda en este navegador; el de una vista temporal, no.
+  // Esquema abierto desde el PC. El del modelo se reduce y se sube; el de una vista temporal, no.
   const claveEsquema = modeloId ? String(modeloId) : null;
-  const [esquemaModelo, setEsquemaModelo] = useState({ clave: null, archivo: null });
-  const documentoEsquema = placaExterna
-    ? (placaExterna.documento || null)
-    : (esquemaModelo.clave === claveEsquema ? esquemaModelo.archivo : null);
-
-  useEffect(() => {
-    if (!claveEsquema) return undefined;
-    let cancelado = false;
-    leerEsquemaLocal(claveEsquema)
-      .then((archivo) => {
-        // Si ya se abrió otro mientras se leía, manda el nuevo
-        if (!cancelado && archivo) setEsquemaModelo(prev => (prev.clave === claveEsquema ? prev : { clave: claveEsquema, archivo }));
-      })
-      .catch(() => {}); // sin almacenamiento local: habrá que abrir el PDF cada vez
-    return () => { cancelado = true; };
-  }, [claveEsquema]);
-
-  const recordarEsquemaModelo = (archivo) => {
-    setEsquemaModelo({ clave: claveEsquema, archivo });
-    if (!claveEsquema) return;
-    (archivo ? guardarEsquemaLocal(claveEsquema, archivo) : borrarEsquemaLocal(claveEsquema)).catch(() => {
-      setAvisoHudInline({ tipo: 'error', texto: 'El navegador no pudo recordar el esquema. Tendrás que abrirlo de nuevo la próxima vez.' });
-    });
-  };
+  const esquemaModelo = useEsquemaModelo(claveEsquema, nombreModelo, puedeEditar);
+  const documentoEsquema = placaExterna ? (placaExterna.documento || null) : esquemaModelo.archivo;
+  const recordarEsquemaModelo = esquemaModelo.vincular;
 
   const cambiarDocumentoEsquema = (archivo) => {
     if (placaExterna) setPlacaExterna(prev => (prev ? { ...prev, documento: archivo } : prev));
@@ -11955,6 +11935,14 @@ export default function VisorMapeoPCB({
             </div>
           </div>
         </div>
+      )}
+
+      {esquemaModelo.aviso && (
+        <FranjaEsquema
+          aviso={esquemaModelo.aviso}
+          onReintentar={esquemaModelo.reintentar}
+          onCerrar={esquemaModelo.cerrarAviso}
+        />
       )}
 
       {/* BARRA DE ESTADO INFERIOR (22px, Solo Modo Consulta IDE) */}

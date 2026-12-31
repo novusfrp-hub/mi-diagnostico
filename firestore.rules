@@ -88,6 +88,18 @@ service cloud.firestore {
       allow delete: if esSuperAdmin();
     }
 
+    // Esquema en PDF de cada modelo, ya reducido y en trozos (utils/esquemaNube.js).
+    // A diferencia de la biblioteca, solo se ve con una cuenta activa.
+    match /esquemas/{modeloId} {
+      allow read: if esUsuarioActivo();
+      allow write: if esEditor();
+
+      match /partes/{parteId} {
+        allow read: if esUsuarioActivo();
+        allow write: if esEditor();
+      }
+    }
+
     // Flujos de diagnostico: /api/diagnostico los lee sin sesion
     match /pasos/{pasoId} {
       allow read: if true;

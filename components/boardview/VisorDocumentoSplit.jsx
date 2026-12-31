@@ -289,7 +289,7 @@ export default function VisorDocumentoSplit({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            title="Abrir esquemático PDF o imagen desde tu PC (100% local, no consume nube)"
+            title="Abrir esquemático PDF o imagen desde tu PC"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -311,7 +311,7 @@ export default function VisorDocumentoSplit({
             <button
               type="button"
               onClick={cerrarDocLocal}
-              title="Quitar este documento (el archivo de tu PC no se borra)"
+              title="Quitar este documento del modelo (el archivo de tu PC no se borra)"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -394,7 +394,7 @@ export default function VisorDocumentoSplit({
               Visor de Esquemático PDF / Imagen
             </div>
             <div style={{ color: '#8b92a5', fontSize: '0.72rem', lineHeight: 1.45, marginBottom: '12px' }}>
-              Abre o arrastra aquí un archivo <strong style={{ color: '#cbd5e1' }}>.pdf</strong> o imagen desde tu computadora. Se visualiza 100% local sin subir archivos a la nube.
+              Abre o arrastra aquí un archivo <strong style={{ color: '#cbd5e1' }}>.pdf</strong> o imagen desde tu PC. El programa lo reduce y lo sube: después se carga solo al abrir este modelo.
             </div>
             <button
               type="button"
