@@ -52,3 +52,34 @@ export function buscarEquipos(modelos, texto) {
     })
     .sort((a, b) => `${a.marca} ${a.nombre}`.localeCompare(`${b.marca} ${b.nombre}`, undefined, { numeric: true }));
 }
+
+export const limpiarNombre = (t) => String(t || '').trim().replace(/\s+/g, ' ');
+const claveNombre = (t) => sinTildes(limpiarNombre(t));
+
+/** Otro equipo con la misma marca y nombre; `id` es el equipo que se está editando. */
+export function equipoRepetido(modelos, { marca, nombre }, id = null) {
+  return (modelos || []).find(m => m.id !== id && mismaMarca(m.marca, marca) && claveNombre(m.nombre) === claveNombre(nombre)) || null;
+}
+
+/** Código interno para un equipo nuevo. Un equipo renombrado conserva el suyo, así que puede estar ocupado. */
+export function idParaEquipo(modelos, { marca, nombre }) {
+  const base = `${marca}_${nombre}`.toLowerCase().replace(/[\s/]+/g, '_');
+  const usados = new Set((modelos || []).map(m => m.id));
+  let id = base;
+  for (let n = 2; usados.has(id); n++) id = `${base}_${n}`;
+  return id;
+}
+
+/**
+ * Cambios al editar los datos de un equipo: [{ id, datos }].
+ * Con `todaLaMarca`, los demás equipos de esa marca pasan también al nombre corregido, cada uno en su categoría.
+ */
+export function cambiosDeEquipo(modelos, equipo, { categoria, marca, nombre }, todaLaMarca = false) {
+  const cambios = [{ id: equipo.id, datos: { categoria, marca, nombre } }];
+  if (todaLaMarca) {
+    modelos.forEach(m => {
+      if (m.id !== equipo.id && mismaMarca(m.marca, equipo.marca)) cambios.push({ id: m.id, datos: { categoria: categoriaDeEquipo(m), marca } });
+    });
+  }
+  return cambios;
+}

@@ -1,10 +1,10 @@
 /* eslint-disable */
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { doc, setDoc, addDoc, collection, getDocs, deleteDoc, updateDoc, getDoc, onSnapshot, runTransaction } from 'firebase/firestore';
+import { doc, setDoc, addDoc, collection, getDocs, deleteDoc, updateDoc, getDoc, onSnapshot, runTransaction, writeBatch } from 'firebase/firestore';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
 import { db, auth } from '../firebase';
-import { Sun, Moon, ArrowLeft, RefreshCcw, RefreshCw, Zap, Smartphone, AlertTriangle, ChevronRight, Home, Shield, ShieldCheck, Camera, CheckCircle2, XCircle, Settings, Plus, Save, X, Trash2, Edit, ChevronDown, ChevronUp, CornerDownRight, LogOut, Lightbulb, Usb, Map, Play, Flame, ClipboardList, History, Printer, FileText, MessageCircle, Link, Monitor, Mic, MicOff, Cpu, Image as ImageIcon, Maximize2, Search, User, Users, Lock, Pin, RotateCcw, Copy, Check, Eye, Activity, Wrench } from 'lucide-react';
+import { Sun, Moon, ArrowLeft, RefreshCcw, RefreshCw, Zap, Smartphone, AlertTriangle, ChevronRight, Home, Shield, ShieldCheck, Camera, CheckCircle2, XCircle, Settings, Plus, Save, X, Trash2, Edit, ChevronDown, ChevronUp, CornerDownRight, LogOut, Lightbulb, Usb, Map, Play, Flame, ClipboardList, History, Printer, FileText, MessageCircle, Link, Monitor, Mic, MicOff, Cpu, Image as ImageIcon, Maximize2, Search, User, Users, Lock, Pin, RotateCcw, Pencil, Copy, Check, Eye, Activity, Wrench } from 'lucide-react';
 
 import FPCInteligente from '../components/FPCInteligente.js';
 import ICInteligente from '../components/ICInteligente.js';
@@ -30,8 +30,9 @@ import MultimetroMiniHUD from '../components/MultimetroMiniHUD';
 import MarshallSuiteDualHUD from '../components/MarshallSuiteDualHUD';
 import ModalAyudaDocs from '../components/boardview/ModalAyudaDocs';
 import { esCorreoSuperAdmin } from '../utils/rolesUsuario';
-import CatalogoEquipos, { IconoCategoria, SelectorCategoria } from '../components/boardview/CatalogoEquipos';
-import { CATEGORIAS_EQUIPO, categoriaDeEquipo, datosCategoria, marcasDeCategoria, mismaMarca } from '../utils/categoriasEquipo';
+import CatalogoEquipos, { MenuCategorias } from '../components/boardview/CatalogoEquipos';
+import ModalEquipo from '../components/boardview/ModalEquipo';
+import { cambiosDeEquipo, categoriaDeEquipo, datosCategoria, idParaEquipo, mismaMarca } from '../utils/categoriasEquipo';
 
 const LETRAS_FILAS = [
   'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'R', 'T', 'U', 'V', 'W', 'Y',
@@ -1497,36 +1498,45 @@ export default function AppDiagnostico() {
   const [reporteVisible, setReporteVisible] = useState(false); const [casoReporte, setCasoReporte] = useState(null);
 
   // ESTADOS LIBRERÍA
-  const [libreriaVisible, setLibreriaVisible] = useState(false); const [modelosLibreria, setModelosLibreria] = useState([]); const [modeloActivo, setModeloActivo] = useState(null); const [fpcActivo, setFpcActivo] = useState(null); const [formNuevoModelo, setFormNuevoModelo] = useState({ marca: '', nombre: '' }); const [formNuevoFpc, setFormNuevoFpc] = useState({ nombre: '', pines: 40 }); const [seccionLibreria, setSeccionLibreria] = useState('fpc');
+  const [libreriaVisible, setLibreriaVisible] = useState(false); const [modelosLibreria, setModelosLibreria] = useState([]); const [modeloActivo, setModeloActivo] = useState(null); const [fpcActivo, setFpcActivo] = useState(null); const [formNuevoFpc, setFormNuevoFpc] = useState({ nombre: '', pines: 40 }); const [seccionLibreria, setSeccionLibreria] = useState('fpc');
   const [marcaDbSeleccionada, setMarcaDbSeleccionada] = useState(null);
   const [nivelDb, setNivelDb] = useState('marcas'); // 'marcas' | 'modelos' | 'mediciones'
-  const [modalNuevoDispositivoAbierto, setModalNuevoDispositivoAbierto] = useState(false);
-  const [marcaModoNuevo, setMarcaModoNuevo] = useState('existente'); // 'existente' | 'nueva'
+  const [formEquipo, setFormEquipo] = useState(null); // { equipo, inicial }: sin equipo, crea uno nuevo
+  const [avisoLibreria, setAvisoLibreria] = useState('');
   const [busquedaHardwareDb, setBusquedaHardwareDb] = useState('');
 
   const [categoriaDb, setCategoriaDb] = useState('celular');
-  const marcasFormulario = modalNuevoDispositivoAbierto ? marcasDeCategoria(modelosLibreria, formNuevoModelo.categoria || categoriaDb) : [];
+  const abrirNuevoEquipo = ({ categoria = categoriaDb, marca = '', nombre = '' } = {}) => setFormEquipo({ equipo: null, inicial: { categoria, marca, nombre } });
+  const editarEquipo = (mod) => setFormEquipo({ equipo: mod, inicial: { categoria: categoriaDeEquipo(mod), marca: mod.marca, nombre: mod.nombre } });
+  const cerrarFormEquipo = useCallback(() => setFormEquipo(null), []);
 
-  const abrirNuevoEquipo = ({ categoria = categoriaDb, marca = '', nombre = '' } = {}) => {
-    const marcas = marcasDeCategoria(modelosLibreria, categoria);
-    setMarcaModoNuevo(marcas.length > 0 ? 'existente' : 'nueva');
-    setFormNuevoModelo({ categoria, marca: marca || marcas[0]?.nombre || '', nombre });
-    setModalNuevoDispositivoAbierto(true);
-  };
-
-  const cambiarCategoriaModelo = async (categoria) => {
-    const id = modeloActivo?.id;
-    if (!id) return;
+  // Corrige categoría, marca y nombre. El id no cambia: la placa, las mediciones y el esquema dependen de él.
+  const guardarDatosEquipo = async (datos, todaLaMarca) => {
+    const cambios = cambiosDeEquipo(modelosLibreria, formEquipo.equipo, datos, todaLaMarca);
     try {
-      await updateDoc(doc(db, 'hardware_db', id), { categoria });
-      setModeloActivo(prev => (prev?.id === id ? { ...prev, categoria } : prev));
-      setModelosLibreria(prev => prev.map(m => (m.id === id ? { ...m, categoria } : m)));
-      setCategoriaDb(categoria);
+      const lote = writeBatch(db);
+      cambios.forEach(c => lote.update(doc(db, 'hardware_db', c.id), c.datos));
+      await lote.commit();
     } catch (error) {
-      console.error('Error al cambiar la categoría:', error);
-      alert('No se pudo cambiar la categoría: ' + error.message);
+      console.error('Error al guardar los datos del equipo:', error);
+      return 'No se pudo guardar: ' + error.message;
     }
+    const porId = Object.fromEntries(cambios.map(c => [c.id, c.datos]));
+    const aplicar = (m) => (m && porId[m.id] ? { ...m, ...porId[m.id] } : m);
+    setModelosLibreria(prev => prev.map(aplicar));
+    setModeloActivo(aplicar);
+    setCategoriaDb(datos.categoria);
+    setMarcaDbSeleccionada(datos.marca);
+    setBusquedaHardwareDb('');
+    setAvisoLibreria(`Guardado: ${datos.nombre} está en ${datosCategoria(datos.categoria).plural}, marca ${datos.marca}${cambios.length > 1 ? ` (${cambios.length} equipos corregidos)` : ''}.`);
+    setFormEquipo(null);
+    return null;
   };
+  useEffect(() => {
+    if (!avisoLibreria) return undefined;
+    const reloj = setTimeout(() => setAvisoLibreria(''), 6000);
+    return () => clearTimeout(reloj);
+  }, [avisoLibreria]);
   const [imagenFpcVisible, setImagenFpcVisible] = useState(false);
   const [tipoImagenViendo, setTipoImagenViendo] = useState('placa');
   const [modalFpcAbierto, setModalFpcAbierto] = useState(false);
@@ -2195,18 +2205,12 @@ export default function AppDiagnostico() {
     return obj;
   };
 
-  const crearNuevoModeloDB = async (e) => {
-    e.preventDefault();
-    if (!formNuevoModelo.marca || !formNuevoModelo.nombre) return;
-    const idUnico = `${formNuevoModelo.marca}_${formNuevoModelo.nombre}`.toLowerCase().replace(/\s+/g, '_');
-    if (modelosLibreria.some(m => m.id === idUnico)) {
-      alert(`"${formNuevoModelo.marca} ${formNuevoModelo.nombre}" ya está en la librería. Búscalo por su nombre.`);
-      return;
-    }
+  const crearNuevoModeloDB = async ({ categoria, marca, nombre }) => {
+    const idUnico = idParaEquipo(modelosLibreria, { marca, nombre });
     const nuevoObj = {
-      categoria: formNuevoModelo.categoria || categoriaDb,
-      marca: formNuevoModelo.marca,
-      nombre: formNuevoModelo.nombre,
+      categoria,
+      marca,
+      nombre,
       fpcs: [],
       ics: [],
       rffe_ics: [],
@@ -2218,18 +2222,23 @@ export default function AppDiagnostico() {
     };
     nuevoObj.fpcBateria = inicializarFpcBateria(nuevoObj);
     try {
+      // Otro equipo pudo crearlo después de cargar la librería: setDoc lo reemplazaría
+      if ((await getDoc(doc(db, "hardware_db", idUnico))).exists()) {
+        await cargarLibreriaDB();
+        return `"${marca} ${nombre}" ya existe: se creó en otra computadora. Búscalo en la librería.`;
+      }
       await setDoc(doc(db, "hardware_db", idUnico), sanitizarObjetoParaFirestore(nuevoObj));
-      setFormNuevoModelo({ marca: '', nombre: '' });
-      setModalNuevoDispositivoAbierto(false);
+      setFormEquipo(null);
       setBusquedaHardwareDb('');
       await cargarLibreriaDB();
       setMarcaDbSeleccionada(nuevoObj.marca);
       setCategoriaDb(nuevoObj.categoria);
       setModeloActivo({ ...nuevoObj, id: idUnico });
       setNivelDb('mediciones');
+      return null;
     } catch (error) {
       console.error("Error al crear modelo:", error);
-      alert(" Error al añadir modelo: " + error.message);
+      return 'No se pudo crear: ' + error.message;
     }
   };
 
@@ -3201,11 +3210,10 @@ export default function AppDiagnostico() {
                       {marcaDbSeleccionada && (
                         <>
                           <span style={{ color: '#8b92a5', fontSize: '1rem' }}>/</span>
-                          {nivelDb === 'mediciones' && modeloActivo && puedeEditarHardware ? (
-                            <SelectorCategoria valor={categoriaDeEquipo(modeloActivo)} onCambiar={cambiarCategoriaModelo} />
-                          ) : (
-                            <span style={{ color: '#cbd5e1', fontSize: '12px' }}>{datosCategoria(categoriaDb).plural}</span>
-                          )}
+                          <MenuCategorias
+                            valor={categoriaDb}
+                            onIr={(id) => { setCategoriaDb(id); setNivelDb('marcas'); setMarcaDbSeleccionada(null); setBusquedaHardwareDb(''); }}
+                          />
                           <span style={{ color: '#8b92a5', fontSize: '1rem' }}>/</span>
                           <span
                             onClick={() => { if (nivelDb === 'mediciones') { setNivelDb('modelos'); setBusquedaHardwareDb(''); } }}
@@ -3370,8 +3378,8 @@ export default function AppDiagnostico() {
                             <span style={{ color: '#8b5cf6' }}>{marcaDbSeleccionada?.toUpperCase()}</span>
                             <span style={{ color: '#6b7280', fontSize: '0.95rem', fontWeight: 'normal' }}>• Modelos Registrados ({modelosDeMarca.length})</span>
                           </h2>
-                          <p style={{ color: '#9ca3af', fontSize: '0.8rem', margin: 0 }}>
-                            Selecciona un modelo para ver sus mediciones, planos FPC, IC BGA y Boardview.
+                          <p role="status" style={{ color: avisoLibreria ? '#34d399' : '#9ca3af', fontSize: '0.8rem', margin: 0 }}>
+                            {avisoLibreria || 'Selecciona un modelo para ver sus mediciones, planos FPC, IC BGA y Boardview.'}
                           </p>
                         </div>
 
@@ -3431,13 +3439,24 @@ export default function AppDiagnostico() {
                               }}
                             >
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                                <h4 style={{ color: 'white', margin: 0, fontSize: '0.88rem', fontWeight: 'bold', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={mod.nombre}>
+                                <h4 style={{ color: 'white', margin: 0, fontSize: '0.88rem', fontWeight: 'bold', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1, minWidth: 0 }} title={mod.nombre}>
                                   {mod.nombre}
                                 </h4>
                                 {tieneBoardview && (
                                   <span style={{ fontSize: '0.58rem', color: '#38bdf8', background: 'rgba(0, 255, 255, 0.12)', border: '1px solid rgba(0,255,255,0.3)', padding: '1px 4px', borderRadius: '4px', fontWeight: 'bold', flexShrink: 0 }}>
                                     BV
                                   </span>
+                                )}
+                                {puedeEditarHardware && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => { e.stopPropagation(); editarEquipo(mod); }}
+                                    title={`Editar nombre, marca y categoría de ${mod.nombre}`}
+                                    aria-label={`Editar nombre, marca y categoría de ${mod.nombre}`}
+                                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '26px', height: '26px', flexShrink: 0, padding: 0, borderRadius: '6px', border: '1px solid #1f242d', backgroundColor: '#161920', color: '#cbd5e1', cursor: 'pointer' }}
+                                  >
+                                    <Pencil size={13} />
+                                  </button>
                                 )}
                               </div>
 
@@ -4557,253 +4576,15 @@ export default function AppDiagnostico() {
                   </>
                 )}
 
-                {/* --- MODAL DIALOG: NUEVO DISPOSITIVO --- */}
-                <AnimatePresence>
-                  {modalNuevoDispositivoAbierto && (
-                    <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: 'rgba(0, 0, 0, 0.75)',
-                        backdropFilter: 'blur(6px)',
-                        zIndex: 100,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: '20px'
-                      }}
-                      onClick={() => setModalNuevoDispositivoAbierto(false)}
-                    >
-                      <motion.div
-                        initial={{ scale: 0.95, y: 20 }}
-                        animate={{ scale: 1, y: 0 }}
-                        exit={{ scale: 0.95, y: 20 }}
-                        onClick={(e) => e.stopPropagation()}
-                        style={{
-                          width: '100%',
-                          maxWidth: '480px',
-                          backgroundColor: '#161e2e',
-                          border: '1.5px solid #1f242d',
-                          borderRadius: '1.2rem',
-                          padding: '28px',
-                          boxShadow: '0 20px 50px rgba(0,0,0,0.7)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '20px'
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: 'rgba(139, 92, 246, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#c084fc' }}>
-                              <IconoCategoria categoria={formNuevoModelo.categoria} size={22} color="#c084fc" />
-                            </div>
-                            <div>
-                              <h3 style={{ color: 'white', margin: 0, fontSize: '1.2rem', fontWeight: 'bold' }}>Añadir equipo</h3>
-                              <span style={{ color: '#9ca3af', fontSize: '0.75rem' }}>Registro en Marshall Hardware Suite (MHS Pro)</span>
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => setModalNuevoDispositivoAbierto(false)}
-                            style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: '4px' }}
-                          >
-                            <X size={20} />
-                          </button>
-                        </div>
-
-                        <form onSubmit={crearNuevoModeloDB} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                          {/* Categoría: cambia las marcas que se ofrecen debajo */}
-                          <div>
-                            <span style={{ display: 'block', color: '#cbd5e1', fontSize: '0.82rem', fontWeight: 'bold', marginBottom: '8px' }}>
-                              Categoría
-                            </span>
-                            <div role="group" aria-label="Categoría" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-                              {CATEGORIAS_EQUIPO.map(c => {
-                                const elegida = c.id === formNuevoModelo.categoria;
-                                return (
-                                  <button
-                                    key={c.id}
-                                    type="button"
-                                    aria-pressed={elegida}
-                                    onClick={() => abrirNuevoEquipo({ categoria: c.id, nombre: formNuevoModelo.nombre })}
-                                    style={{
-                                      display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600,
-                                      border: `1px solid ${elegida ? '#2b4c7e' : '#1f242d'}`, backgroundColor: elegida ? '#162032' : '#161920', color: elegida ? '#93c5fd' : '#cbd5e1'
-                                    }}
-                                  >
-                                    <IconoCategoria categoria={c.id} color={elegida ? '#93c5fd' : '#8b92a5'} /> {c.singular}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          {/* Selector de Marca */}
-                          <div>
-                            <label style={{ display: 'block', color: '#cbd5e1', fontSize: '0.82rem', fontWeight: 'bold', marginBottom: '8px' }}>
-                              Marca
-                            </label>
-
-                            {marcasFormulario.length > 0 && (
-                              <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setMarcaModoNuevo('existente');
-                                    if (!marcasFormulario.some(m => m.nombre === formNuevoModelo.marca)) {
-                                      setFormNuevoModelo({ ...formNuevoModelo, marca: marcasFormulario[0].nombre });
-                                    }
-                                  }}
-                                  style={{
-                                    flex: 1,
-                                    padding: '8px',
-                                    borderRadius: '8px',
-                                    border: 'none',
-                                    fontSize: '0.78rem',
-                                    fontWeight: 'bold',
-                                    cursor: 'pointer',
-                                    backgroundColor: marcaModoNuevo === 'existente' ? '#8b5cf6' : '#161920',
-                                    color: marcaModoNuevo === 'existente' ? 'white' : '#9ca3af'
-                                  }}
-                                >
-                                  Marca Existente
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setMarcaModoNuevo('nueva');
-                                    setFormNuevoModelo({ ...formNuevoModelo, marca: '' });
-                                  }}
-                                  style={{
-                                    flex: 1,
-                                    padding: '8px',
-                                    borderRadius: '8px',
-                                    border: 'none',
-                                    fontSize: '0.78rem',
-                                    fontWeight: 'bold',
-                                    cursor: 'pointer',
-                                    backgroundColor: marcaModoNuevo === 'nueva' ? '#8b5cf6' : '#161920',
-                                    color: marcaModoNuevo === 'nueva' ? 'white' : '#9ca3af'
-                                  }}
-                                >
-                                  + Nueva Marca
-                                </button>
-                              </div>
-                            )}
-
-                            {marcaModoNuevo === 'existente' && marcasFormulario.length > 0 ? (
-                              <select
-                                value={formNuevoModelo.marca}
-                                onChange={(e) => setFormNuevoModelo({ ...formNuevoModelo, marca: e.target.value })}
-                                required
-                                style={{
-                                  width: '100%',
-                                  padding: '12px 14px',
-                                  backgroundColor: '#111317',
-                                  border: '1px solid #1f242d',
-                                  borderRadius: '10px',
-                                  color: 'white',
-                                  fontSize: '0.9rem',
-                                  outline: 'none',
-                                  cursor: 'pointer'
-                                }}
-                              >
-                                {marcasFormulario.map(m => (
-                                  <option key={m.nombre} value={m.nombre}>
-                                    {m.nombre} ({m.modelos.length})
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <input
-                                required
-                                placeholder="Nombre de la marca"
-                                value={formNuevoModelo.marca}
-                                onChange={(e) => setFormNuevoModelo({ ...formNuevoModelo, marca: e.target.value })}
-                                style={{
-                                  width: '100%',
-                                  padding: '12px 14px',
-                                  backgroundColor: '#111317',
-                                  border: '1px solid #1f242d',
-                                  borderRadius: '10px',
-                                  color: 'white',
-                                  fontSize: '0.9rem',
-                                  outline: 'none'
-                                }}
-                              />
-                            )}
-                          </div>
-
-                          {/* Nombre del Modelo */}
-                          <div>
-                            <label style={{ display: 'block', color: '#cbd5e1', fontSize: '0.82rem', fontWeight: 'bold', marginBottom: '8px' }}>
-                              Nombre del Modelo
-                            </label>
-                            <input
-                              required
-                              placeholder={`Ej: ${datosCategoria(formNuevoModelo.categoria).ejemplo}`}
-                              value={formNuevoModelo.nombre}
-                              onChange={(e) => setFormNuevoModelo({ ...formNuevoModelo, nombre: e.target.value })}
-                              style={{
-                                width: '100%',
-                                padding: '12px 14px',
-                                backgroundColor: '#111317',
-                                border: '1px solid #1f242d',
-                                borderRadius: '10px',
-                                color: 'white',
-                                fontSize: '0.9rem',
-                                outline: 'none'
-                              }}
-                            />
-                          </div>
-
-                          {/* Botones de Acción */}
-                          <div style={{ display: 'flex', gap: '10px', marginTop: '8px' }}>
-                            <button
-                              type="button"
-                              onClick={() => setModalNuevoDispositivoAbierto(false)}
-                              style={{
-                                flex: 1,
-                                padding: '11px',
-                                borderRadius: '10px',
-                                border: '1px solid #1f242d',
-                                background: '#161920',
-                                color: '#9ca3af',
-                                fontWeight: 'bold',
-                                cursor: 'pointer',
-                                fontSize: '0.85rem'
-                              }}
-                            >
-                              Cancelar
-                            </button>
-                            <button
-                              type="submit"
-                              style={{
-                                flex: 2,
-                                padding: '11px',
-                                borderRadius: '10px',
-                                border: 'none',
-                                background: '#162032',
-                                color: 'white',
-                                fontWeight: 'bold',
-                                cursor: 'pointer',
-                                fontSize: '0.85rem',
-                                boxShadow: '0 4px 15px rgba(139, 92, 246, 0.4)'
-                              }}
-                            >
-                              Crear y Abrir Mediciones
-                            </button>
-                          </div>
-                        </form>
-                      </motion.div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                {formEquipo && (
+                  <ModalEquipo
+                    modelos={modelosLibreria}
+                    equipo={formEquipo.equipo}
+                    inicial={formEquipo.inicial}
+                    onGuardar={formEquipo.equipo ? guardarDatosEquipo : crearNuevoModeloDB}
+                    onCerrar={cerrarFormEquipo}
+                  />
+                )}
               </div>
             </motion.div>
           </motion.div>

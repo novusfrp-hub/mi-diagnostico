@@ -10,15 +10,15 @@ export function IconoCategoria({ categoria, size = 14, color = T.suave }) {
   return <Icono size={size} color={color} aria-hidden="true" style={{ flexShrink: 0 }} />;
 }
 
-export function SelectorCategoria({ valor, onCambiar, disabled }) {
+// Solo navega: lleva a las marcas de otra categoría. Los datos de un equipo se corrigen en ModalEquipo.
+export function MenuCategorias({ valor, onIr }) {
   return (
     <select
       value={valor}
-      disabled={disabled}
-      onChange={(e) => onCambiar(e.target.value)}
-      title="Categoría de este equipo"
-      aria-label="Categoría de este equipo"
-      style={{ height: '26px', padding: '0 6px', borderRadius: '6px', border: `1px solid ${T.borde}`, backgroundColor: T.control, color: T.boton, fontFamily: T.ui, fontSize: '12px' }}
+      onChange={(e) => onIr(e.target.value)}
+      title="Ir a otra categoría"
+      aria-label="Ir a otra categoría"
+      style={{ height: '26px', padding: '0 6px', borderRadius: '6px', border: `1px solid ${T.borde}`, backgroundColor: T.control, color: T.boton, fontFamily: T.ui, fontSize: '12px', cursor: 'pointer' }}
     >
       {CATEGORIAS_EQUIPO.map(c => <option key={c.id} value={c.id}>{c.plural}</option>)}
     </select>

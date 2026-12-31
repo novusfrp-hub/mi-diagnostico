@@ -528,14 +528,17 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     categoria: 'consulta',
     modos: ['Consulta', 'Diagnóstico', 'Estudio'],
     atajos: [],
-    tags: ['categoria', 'libreria', 'modelos', 'marcas', 'celulares', 'telefono', 'computadoras', 'laptop', 'macbook', 'tarjeta de video', 'rtx', 'consolas', 'playstation', 'buscar modelo', 'añadir equipo', 'crear modelo'],
+    tags: ['categoria', 'libreria', 'modelos', 'marcas', 'celulares', 'telefono', 'computadoras', 'laptop', 'macbook', 'tarjeta de video', 'rtx', 'consolas', 'playstation', 'buscar modelo', 'añadir equipo', 'crear modelo', 'editar equipo', 'renombrar', 'corregir nombre', 'cambiar marca', 'cambiar categoria', 'lapiz'],
     resumen: 'Separa los equipos en Celulares, Computadoras, Tarjetas de video y Consolas. Dentro de cada categoría salen solo sus marcas.',
     pasos: [
       'Abre "Librería Modelos" y elige la categoría arriba; el número indica cuántos equipos tiene. Después elige la marca y el modelo.',
       'Una marca puede estar en varias categorías: Apple muestra los iPhone en Celulares y las MacBook en Computadoras.',
       'En la primera pantalla, "Buscar marca o modelo..." busca en todas las categorías a la vez. Pulsa un resultado para abrirlo.',
       'Para crear un modelo pulsa "Añadir equipo", elige su categoría y su marca, y escribe el nombre. Si el equipo ya existe, el programa avisa y no lo reemplaza.',
-      'Los modelos anteriores se clasifican solos por su marca y nombre. Si uno quedó mal, ábrelo y cambia la categoría en la lista de arriba, junto a la marca (solo editores). Se guarda al momento.'
+      'Dentro de una marca o de un modelo, el menú de arriba lleva a otra categoría. Solo cambia lo que ves; no mueve ni guarda nada.',
+      'Para corregir el nombre, la marca o la categoría, pulsa el lápiz del modelo en la lista de su marca, cambia los datos y pulsa "Guardar cambios" (solo editores). La placa, las mediciones y el esquema no cambian.',
+      'Si la marca está mal escrita, usa "Corregir nombre" en ese formulario y elige si se corrige solo en ese equipo o en todos los de la marca.',
+      'Los modelos anteriores se clasifican solos por su marca y nombre.'
     ]
   },
   {
