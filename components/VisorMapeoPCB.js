@@ -87,6 +87,8 @@ import { parseBoardviewFile, generarPlacaDemoCad } from '../utils/boardviewCadPa
 import ModalCargarPlanos from './boardview/ModalCargarPlanos';
 import FranjaEsquema from './boardview/FranjaEsquema';
 import { Segmentado } from './ui/piezas';
+import LineaSegunEsquema from './boardview/LineaSegunEsquema';
+import { lineasDeIndice, lineasDePlaca } from '../utils/nombresDeLinea';
 import AvisoSinGuardar from './boardview/AvisoSinGuardar';
 import { armarPartes, voltearParte } from '../utils/cargarPlanos';
 import { acompanarVolteo, intercambiarCaras, reflejar } from '../utils/ensamblePlacas';
@@ -626,7 +628,7 @@ export default function VisorMapeoPCB({
   });
 
   // --- Capas de Imágenes de Fondo (Placa Cara A, Placa Cara B + Esquemático) ---
-  const [capaActiva, setCapaActiva] = useState('placa'); // 'placa' | 'esquema'
+  const [pestanaCapas, setPestanaCapas] = useState('placa'); // qué imagen se ajusta en "Capas / Fotos": 'placa' | 'esquema'
   const [imgPlacaCaraAUrl, setImgPlacaCaraAUrl] = useState(() => {
     const secInit = sectorInicial || 'Placa Completa';
     if (sectoresIniciales && sectoresIniciales[secInit]?.imagenCaraA) {
@@ -650,6 +652,8 @@ export default function VisorMapeoPCB({
   });
   const [showPlaca, setShowPlaca] = useState(true);
   const [showEsquema, setShowEsquema] = useState(false);
+  // La imagen del esquema solo manda en el lienzo mientras se muestra como fondo
+  const capaActiva = pestanaCapas === 'esquema' && showEsquema && imgEsquemaUrl ? 'esquema' : 'placa';
   const [placaOpacity, setPlacaOpacity] = useState(0.85);
   const [esquemaOpacity, setEsquemaOpacity] = useState(0.70);
   const [placaSize, setPlacaSize] = useState({ w: 1024, h: 1024 });
@@ -1006,7 +1010,7 @@ export default function VisorMapeoPCB({
 
   // Deja una placa en pantalla, sin tocar el modelo. Sirve para la vista temporal y sus partes.
   const cargarPlacaEnVista = (placa) => {
-    setCapaActiva('placa');
+    setPestanaCapas('placa');
     setTool('select');
     setDrawingStep(0);
     setOutlineTemp([]);
@@ -1466,6 +1470,8 @@ export default function VisorMapeoPCB({
         }
         return;
       }
+      // Con solo el esquema a la vista, los atajos no tocan una placa que no se ve
+      if (!svgRef.current && !esModoVistaRef.current && e.key !== 'Escape' && !((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key))) return;
       // Ctrl + D / Ctrl + Shift + D / Ctrl + Alt + D: Duplicar componente seleccionado (Molde Limpio / Misma Red / Eje H-V)
       if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D')) {
         if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA' && document.activeElement.tagName !== 'SELECT') {
@@ -2569,6 +2575,14 @@ export default function VisorMapeoPCB({
     }
   };
 
+  // Al escribir se sugieren primero los nombres de esta placa
+  const nombresPlaca = useMemo(() => (puedeEditarMapa ? lineasDePlaca(componentes) : []), [puedeEditarMapa, componentes]);
+  const sugerenciasDeLinea = useMemo(() => (
+    <datalist id="netname-sugerencias-main">
+      {[...new Set([...nombresPlaca, ...netNamesCustom])].map(n => <option key={n} value={n} />)}
+    </datalist>
+  ), [nombresPlaca, netNamesCustom]);
+
   const netsParaMostrar = useMemo(() => {
     let catalogoDinamico = {};
     if (typeof window !== 'undefined') {
@@ -2731,8 +2745,8 @@ export default function VisorMapeoPCB({
 
   // Una línea para todos los pads elegidos, en un solo paso de Ctrl + Z
   const destinoLinea = useMemo(() => padsParaLinea(componentesVisibles, seleccionMultiple), [componentesVisibles, seleccionMultiple]);
-  const asignarLineaAGrupo = (red, categoria = null) => {
-    const { pads, dudosas } = destinoLinea;
+  const asignarLineaAGrupo = (red, categoria = null, destino = destinoLinea) => {
+    const { pads, dudosas } = destino;
     const norm = normalizarNetName(red);
     if (!norm) return;
     const pendientes = dudosas.length === 0 ? '' : ` Sin asignar: ${dudosas.slice(0, 4).join(', ')}${dudosas.length > 4 ? ` y ${dudosas.length - 4} más` : ''}. Elige su pad con Ctrl + Shift + clic.`;
@@ -2889,7 +2903,7 @@ export default function VisorMapeoPCB({
 
   // Ajuste fino con teclado. Devuelve false si no hay nada que mover, y la tecla conserva su uso normal.
   const moverConTeclado = (dx, dy, soloPad) => {
-    if (!puedeEditarMapa || modoMedicionGuiada || tool !== 'select' || arrastreRef.current) return false;
+    if (!puedeEditarMapa || modoMedicionGuiada || tool !== 'select' || arrastreRef.current || !svgRef.current) return false;
     if (grupoSoloLinea) return false;
     if (seleccionMultiple.length > 0) {
       const claveGrupo = JSON.stringify(seleccionMultiple);
@@ -3865,7 +3879,7 @@ export default function VisorMapeoPCB({
     setSelectedPadId(padElegido?.id ?? null);
     setPiezaEntera(null);
     setLineaElegida(pad ? null : { compId: comp.id, padId: padElegido?.id, red });
-    if (!esModoVista) setSidebarAbierto(true);
+    if (!esModoVista && layoutConsulta === 'placa') setSidebarAbierto(true); // con el esquema al lado, el panel no vuelve a abrirse solo
     const zona = zonaDe({ comp, pad });
     const svg = svgRef.current;
     if (!svg) return;
@@ -3882,7 +3896,7 @@ export default function VisorMapeoPCB({
       x: cw / 2 - padCx * targetZoom,
       y: ch / 2 - padCy * targetZoom
     });
-  }, [caraPlaca, esModoVista, otraPlaca, espejoActivo, placaSize.w]);
+  }, [caraPlaca, esModoVista, layoutConsulta, otraPlaca, espejoActivo, placaSize.w]);
 
   const verTodaLaLinea = useCallback((listaPads) => {
     const lista = (listaPads && listaPads.length > 0) ? listaPads : padsLineaActivaLista;
@@ -3965,16 +3979,46 @@ export default function VisorMapeoPCB({
   }, [confirmandoPads, medidaGuiada, componentes]);
 
   // Clic en el esquema: marca en la placa la pieza o la línea de ese texto. Solo se prepara con el esquema a la vista.
-  const esquemaALaVista = esModoVista && layoutConsulta !== 'placa';
+  const esquemaALaVista = layoutConsulta !== 'placa';
   const destinoDeEsquema = useMemo(
     () => (esquemaALaVista ? crearDestinos(otraPlaca ? [...componentes, ...otraPlaca.componentes] : componentes) : null),
     [esquemaALaVista, componentes, otraPlaca]
   );
-  const nombresParaEsquema = useMemo(
-    () => (esquemaALaVista ? new Set([...componentes, ...(otraPlaca?.componentes || [])].map(c => c.nombre)) : null),
+  // Solo cambia si cambian los nombres: editar pads no obliga a leer otra vez las hojas
+  const listaParaEsquema = useMemo(
+    () => (esquemaALaVista ? [...new Set([...componentes, ...(otraPlaca?.componentes || [])].map(c => c.nombre))].sort().join('\n') : null),
     [esquemaALaVista, componentes, otraPlaca]
   );
+  const nombresParaEsquema = useMemo(() => (listaParaEsquema === null ? null : new Set(listaParaEsquema.split('\n'))), [listaParaEsquema]);
   const puntoEsquema = compActivo ? { comp: compActivo, pad: piezaEntera === compActivo.id && selectedPadId === '1' ? null : padActivo || null } : null;
+  // Modo Estudio: nombres de línea que existen en la placa o en su esquema, y a quién se le puede poner uno
+  const [indiceEsquema, setIndiceEsquema] = useState(null); // { archivo, indice }; queda aunque se cierre el panel
+  const indiceVigente = puedeEditarMapa && documentoEsquema && indiceEsquema?.archivo === documentoEsquema ? indiceEsquema.indice : null;
+  const nombresEsquema = useMemo(() => (indiceVigente ? lineasDeIndice(indiceVigente) : []), [indiceVigente]);
+  const lecturaPad = padActivo && pinLeido?.clave === `${compActivo.id}|${padActivo.id}` ? pinLeido : null;
+  const nombresReales = useMemo(() => {
+    const delPad = lecturaPad?.num ? [lecturaPad.red].filter(Boolean) : (lecturaPad?.redes || []);
+    return { pad: delPad, placa: nombresPlaca, esquema: nombresEsquema };
+  }, [lecturaPad, nombresPlaca, nombresEsquema]);
+  // null: sin esquema leído no se puede afirmar que el nombre no exista
+  const lineaExiste = useMemo(() => {
+    const red = normalizarNetName(padActivo?.netName);
+    if (!puedeEditarMapa || !esRedPropagable(red)) return null;
+    if (componentes.some(c => c.pads.some(p => p !== padActivo && normalizarNetName(p.netName) === red))) return true;
+    return indiceVigente ? indiceVigente.buscarNombre(red).length > 0 : null;
+  }, [puedeEditarMapa, padActivo, componentes, indiceVigente]);
+  const destinoDeLinea = !puedeEditarMapa || !esquemaALaVista ? null
+    : seleccionMultiple.length > 0 ? { grupo: true, linea: '', etiqueta: `${destinoLinea.pads.length} ${destinoLinea.pads.length === 1 ? 'pad' : 'pads'}` }
+      : padActivo ? { compId: compActivo.id, padId: padActivo.id, linea: sinLinea(padActivo) ? '' : normalizarNetName(padActivo.netName), etiqueta: `${compActivo.nombre} pin ${etiquetaPad(padActivo)}` }
+        : null;
+  const ponerLineaDelEsquema = (red, destino) => {
+    if (destino.grupo) { if (seleccionMultiple.length > 0) asignarLineaAGrupo(red); return; }
+    const comp = componentes.find(c => c.id === destino.compId);
+    const pad = comp?.pads.find(p => p.id === destino.padId);
+    if (!pad) return;
+    if ((comp.cara || 'A') !== caraPlaca) setCaraPlaca(comp.cara || 'A');
+    asignarLineaAGrupo(red, null, { pads: [{ comp, pad }], dudosas: [] });
+  };
   const [enfoque3D, setEnfoque3D] = useState(null);
   const marcarEnPlacaRef = useRef(null);
   useEffect(() => {
@@ -3995,7 +4039,9 @@ export default function VisorMapeoPCB({
       setLayoutConsulta('placa_esquema');
       setTimeout(() => marcarEnPlacaRef.current(destino, pad), 60);
     } else marcarEnPlacaRef.current(destino, pad);
-    return (destino.tipo === 'linea' ? pad : destino).comp.nombre;
+    // Lo que queda elegido: el esquema no salta a ello, porque el clic salió de ahí
+    const { comp, pad: elegido } = destino.tipo === 'linea' ? pad : destino;
+    return { pieza: comp.nombre, clave: elegido ? `${comp.id}|${elegido.id}` : null };
   };
 
   const navegarPadLinea = useCallback((delta) => {
@@ -6470,22 +6516,6 @@ export default function VisorMapeoPCB({
                      Secuencias ({secuencias.length})
                   </button>
                 )}
-                {Boolean(imgEsquemaUrl) && (
-                  <button
-                    type="button"
-                    onClick={() => setCapaActiva(prev => prev === 'placa' ? 'esquema' : 'placa')}
-                    style={{
-                      ...styles.imgBtn,
-                      backgroundColor: capaActiva === 'esquema' ? 'rgba(139, 92, 246, 0.25)' : '#161920',
-                      borderColor: capaActiva === 'esquema' ? '#8b5cf6' : '#1f242d',
-                      color: capaActiva === 'esquema' ? '#c4b5fd' : '#e5e7eb',
-                      fontWeight: 'bold'
-                    }}
-                    title="Alternar entre Foto de Placa y Diagrama Esquemático"
-                  >
-                    {capaActiva === 'placa' ? ' Ver Esquema' : ' Ver Placa'}
-                  </button>
-                )}
               </div>
             )}
 
@@ -6977,23 +7007,13 @@ export default function VisorMapeoPCB({
         <div style={{ ...styles.layerBar, position: 'relative', zIndex: 40 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
 
-            {/* Selector rápido Foto / Esquema */}
-            <div style={{ display: 'flex', background: '#111317', padding: '2px', borderRadius: '6px', border: '1px solid #1f242d' }}>
-              <button
-                onClick={() => setCapaActiva('placa')}
-                style={{ ...styles.capaBtn, ...(capaActiva === 'placa' && styles.capaBtnActive) }}
-                title={`Capa de Imagen de Placa: Cara ${caraPlaca} del sector "${sectorPlaca}"`}
-              >
-                 Foto Placa
-              </button>
-              <button
-                onClick={() => setCapaActiva('esquema')}
-                style={{ ...styles.capaBtn, ...(capaActiva === 'esquema' && styles.capaBtnActive) }}
-                title={`Capa de Diagrama Esquemático del sector "${sectorPlaca}"`}
-              >
-                 Esquema
-              </button>
-            </div>
+            {/* La placa, el esquema o los dos a la vez, igual que en Consulta */}
+            <Segmentado
+              etiqueta="Qué se ve"
+              opciones={[{ id: 'placa', label: 'Placa' }, { id: 'placa_esquema', label: 'Placa + esquema' }, { id: 'esquema', label: 'Esquema' }]}
+              valor={layoutConsulta}
+              onCambiar={setLayoutConsulta}
+            />
 
             {/* Crear la placa desde un archivo: solo en Estudio, que es donde se crea y se guarda */}
             {puedeEditarMapa && (
@@ -7059,14 +7079,21 @@ export default function VisorMapeoPCB({
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #161920', paddingBottom: '6px' }}>
                     <strong style={{ fontSize: '0.75rem', color: '#38bdf8' }}>
-                      {capaActiva === 'placa' ? ` Foto Placa (Cara ${caraPlaca})` : ' Capa Esquemático'}
+                      {pestanaCapas === 'placa' ? ` Foto Placa (Cara ${caraPlaca})` : ' Capa Esquemático'}
                     </strong>
                     <button type="button" onClick={() => setPopoverCapasAbierto(false)} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: 0 }}>
                       <X size={14} />
                     </button>
                   </div>
 
-                  {capaActiva === 'placa' ? (
+                  <Segmentado
+                    etiqueta="Imagen de fondo"
+                    opciones={[{ id: 'placa', label: 'Foto de placa' }, { id: 'esquema', label: 'Imagen de esquema' }]}
+                    valor={pestanaCapas}
+                    onCambiar={setPestanaCapas}
+                  />
+
+                  {pestanaCapas === 'placa' ? (
                     <>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                         <label style={styles.checkboxLabel}>
@@ -7522,7 +7549,7 @@ export default function VisorMapeoPCB({
         )}
 
         {/* LIENZO SVG 2D (Oculto si Modo Consulta está en '3D' o en solo 'esquema') */}
-        {(!esModoVista || (modoDimension === '2d' && layoutConsulta !== 'esquema')) && (
+        {(!esModoVista || modoDimension === '2d') && layoutConsulta !== 'esquema' && (
           <div
             ref={svgContainerRef}
             style={{
@@ -9769,6 +9796,7 @@ export default function VisorMapeoPCB({
                 botonLineaRef={botonLineaRef}
                 colorDeRed={obtenerColorRed}
                 tiposCustom={tiposCustom}
+                nombresReales={nombresReales}
                 onAgregarTipo={(nuevo, cat) => { if (nuevo?.trim()) agregarNetNamePersonalizado(nuevo, cat || 'custom'); }}
                 onAsignarLinea={asignarLineaAGrupo}
                 colocando={Boolean(clonesPorColocar)}
@@ -10085,8 +10113,8 @@ export default function VisorMapeoPCB({
           </div>
         )}
 
-        {/* PANEL DE DOCUMENTO / ESQUEMÁTICO DIVIDIDO (Solo Modo Consulta IDE: PDF local o imagen vinculada) */}
-        {esModoVista && (layoutConsulta === 'placa_esquema' || layoutConsulta === 'esquema') && (
+        {/* PANEL DE DOCUMENTO / ESQUEMÁTICO DIVIDIDO (todos los modos: PDF local o imagen vinculada) */}
+        {esquemaALaVista && (
           <VisorDocumentoSplit
             layoutConsulta={layoutConsulta}
             imgEsquemaUrl={imgEsquemaUrl}
@@ -10094,7 +10122,10 @@ export default function VisorMapeoPCB({
             activeNetName={activeNetName}
             selectedCompName={compActivo?.nombre || null}
             punto={puntoEsquema}
-            anchoInspector={inspectorConsultaAbierto ? 310 : 0}
+            anchoInspector={esModoVista ? (inspectorConsultaAbierto ? 310 : 0) : confirmandoPads ? 310 : sidebarAbierto ? sidebarAncho : 0}
+            onIndice={setIndiceEsquema}
+            destinoLinea={destinoDeLinea}
+            onPonerLinea={puedeEditarMapa ? ponerLineaDelEsquema : null}
             piezas={nombresParaEsquema}
             onPinDePad={setPinLeido}
             onCerrar={() => setLayoutConsulta('placa')}
@@ -10752,11 +10783,12 @@ export default function VisorMapeoPCB({
                             valor={padActivo.netName || padActivo.tipo || 'DATA'}
                             colorDeRed={obtenerColorRed}
                             nombreComponente={compActivo?.nombre || ''}
-                            idPad={padActivo?.id || ''}
+                            idPad={padActivo ? etiquetaPad(padActivo) : ''}
                             onChange={(val, cat) => {
                               actualizarPropiedadPad(padActivo.id, 'netName', val, cat);
                             }}
                             tiposCustom={tiposCustom}
+                            nombresReales={nombresReales}
                             onAgregarTipo={(nuevo, cat) => {
                               if (nuevo && nuevo.trim()) {
                                 agregarNetNamePersonalizado(nuevo, cat || 'custom');
@@ -10808,9 +10840,15 @@ export default function VisorMapeoPCB({
                             )}
                           </div>
 
-                          <datalist id="netname-sugerencias-main">
-                            {netNamesCustom.map(n => <option key={n} value={n} />)}
-                          </datalist>
+                          {sugerenciasDeLinea}
+                          <LineaSegunEsquema
+                            pieza={compActivo.nombre}
+                            linea={padActivo.netName}
+                            lectura={lecturaPad}
+                            existe={lineaExiste}
+                            onUsar={(red) => actualizarPropiedadPad(padActivo.id, 'netName', red)}
+                            onVerEsquema={documentoEsquema && !esquemaALaVista ? () => setLayoutConsulta('placa_esquema') : null}
+                          />
 
                           {/* Popover / Desplegable del Gestor de Net Names con Categorías y Lista Vertical */}
                           {mostrarGestorNets && (
@@ -12197,21 +12235,6 @@ const styles = {
     color: '#38bdf8',
     backgroundColor: '#161920',
     boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.5)'
-  },
-  capaBtn: {
-    padding: '4px 8px',
-    borderRadius: '4px',
-    border: 'none',
-    color: '#9ca3af',
-    background: 'transparent',
-    cursor: 'pointer',
-    fontWeight: 'bold',
-    fontSize: '0.7rem',
-    transition: 'all 0.15s'
-  },
-  capaBtnActive: {
-    color: '#ffffff',
-    backgroundColor: '#1f242d'
   },
   selectDark: {
     backgroundColor: '#111317',

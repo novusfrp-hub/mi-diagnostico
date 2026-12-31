@@ -190,12 +190,14 @@ export default function SelectorTipoLinea({
   nombreComponente = '',
   idPad = '',
   categoriaInicial = 'sensado',
+  nombresReales = null, // { pad: [], placa: [], esquema: [] }: líneas que existen en esta placa o en su esquema
   detalle = null, // sustituye a "Pin X • Actual" en el título
   disparador = null // (abrir) => elemento; sustituye al botón ancho del formulario
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [categoriaActiva, setCategoriaActiva] = useState(categoriaInicial);
+  const [verReales, setVerReales] = useState(false);
   const [busqueda, setBusqueda] = useState('');
   const [nuevaRedInput, setNuevaRedInput] = useState('');
   const [catalogoLocal, setCatalogoLocal] = useState(() => {
@@ -219,6 +221,7 @@ export default function SelectorTipoLinea({
     return def;
   });
 
+  const hayReales = Boolean(nombresReales && (nombresReales.pad.length || nombresReales.placa.length || nombresReales.esquema.length));
   const searchInputRef = useRef(null);
   const nuevoInputRef = useRef(null);
 
@@ -239,6 +242,7 @@ export default function SelectorTipoLinea({
   useEffect(() => {
     if (isOpen) {
       setBusqueda('');
+      setVerReales(hayReales);
       const v = String(valor || '').toUpperCase().trim();
       if (v === 'GND' || v === 'NC') {
         setCategoriaActiva('tierra');
@@ -283,7 +287,7 @@ export default function SelectorTipoLinea({
         }
       }, 50);
     }
-  }, [isOpen, valor]);
+  }, [isOpen, valor, hayReales]);
 
   // Cerrar con Escape
   useEffect(() => {
@@ -336,6 +340,9 @@ export default function SelectorTipoLinea({
     }
     setIsOpen(false);
   };
+
+  // El nombre viene de la placa o del esquema: la categoría la deduce quien lo recibe
+  const elegirReal = (nombre) => { onChange?.(nombre, null); setIsOpen(false); };
 
   const guardarNuevaRed = (e) => {
     if (e) e.preventDefault();
@@ -442,6 +449,22 @@ export default function SelectorTipoLinea({
     itemsAMostrar = obtenerItemsCategoria(categoriaActiva).map(item => ({ item, cat: categoriaActiva }));
   }
 
+  // Primero lo que existe en este equipo; el catálogo general va después y sin repetir
+  const MAXIMO_REALES = 120;
+  const grupos = [];
+  let hayExacta = false;
+  if (isOpen && hayReales && (query || verReales)) {
+    const vistos = new Set();
+    [['pad', 'De este pad, según el esquema'], ['placa', 'En esta placa'], ['esquema', 'En el esquema']].forEach(([id, titulo]) => {
+      const todos = nombresReales[id].filter((n) => (!query || n.includes(query)) && !vistos.has(n));
+      todos.forEach((n) => vistos.add(n));
+      if (todos.length) grupos.push({ id, titulo, todos });
+    });
+    hayExacta = vistos.has(query.replace(/\s+/g, '_'));
+    itemsAMostrar = query ? itemsAMostrar.filter(({ item }) => !vistos.has(item)) : [];
+  }
+  const tituloGrupo = { gridColumn: '1 / -1', fontSize: '11px', fontWeight: 600, color: '#8b92a5' };
+
   const renderModalContent = () => (
     <div
       onClick={(e) => {
@@ -453,6 +476,7 @@ export default function SelectorTipoLinea({
         left: 0,
         right: 0,
         bottom: 0,
+        colorScheme: 'dark',
         backgroundColor: 'rgba(0, 0, 0, 0.78)',
         backdropFilter: 'blur(5px)',
         zIndex: 999999,
@@ -610,7 +634,7 @@ export default function SelectorTipoLinea({
           </div>
 
           {/* Pregunta / Acción rápida si no existe la línea en la categoría actual */}
-          {busqueda.trim() && !obtenerItemsCategoria(categoriaActiva).some(x => x.toUpperCase() === busqueda.trim().toUpperCase().replace(/\s+/g, '_')) && (
+          {busqueda.trim() && !hayExacta && !obtenerItemsCategoria(categoriaActiva).some(x => x.toUpperCase() === busqueda.trim().toUpperCase().replace(/\s+/g, '_')) && (
             <div style={{
               marginTop: '10px',
               padding: '8px 12px',
@@ -707,18 +731,33 @@ export default function SelectorTipoLinea({
             borderBottom: '1px solid #161920',
             backgroundColor: '#090d16'
           }}>
+            {hayReales && (
+              <button
+                type="button"
+                aria-pressed={verReales}
+                onClick={() => setVerReales(true)}
+                style={{
+                  padding: '6px 12px', borderRadius: '8px', fontSize: '0.74rem', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap',
+                  border: verReales ? '1px solid #2b4c7e' : '1px solid #161920',
+                  background: verReales ? '#162032' : '#111317',
+                  color: verReales ? '#93c5fd' : '#94a3b8'
+                }}
+              >
+                De este equipo
+              </button>
+            )}
             {Object.keys(CATEGORIAS_LINEAS).map((key) => {
               const cat = CATEGORIAS_LINEAS[key];
               const colorCat = colorDeCategoria(key);
               const IconComp = cat.icon;
-              const isSelected = categoriaActiva === key;
+              const isSelected = !verReales && categoriaActiva === key;
               const count = obtenerItemsCategoria(key).length;
 
               return (
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setCategoriaActiva(key)}
+                  onClick={() => { setVerReales(false); setCategoriaActiva(key); }}
                   style={{
                     padding: '6px 12px',
                     borderRadius: '8px',
@@ -761,6 +800,30 @@ export default function SelectorTipoLinea({
           gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
           gap: '8px'
         }}>
+          {grupos.map(({ id, titulo, todos }) => (
+            <React.Fragment key={id}>
+              <div style={tituloGrupo}>{titulo}</div>
+              {todos.slice(0, MAXIMO_REALES).map((nombre) => (
+                <button
+                  key={nombre}
+                  type="button"
+                  onClick={() => elegirReal(nombre)}
+                  title={nombre}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, padding: '8px 10px', borderRadius: '6px', cursor: 'pointer',
+                    border: valor === nombre ? '1px solid #2b4c7e' : '1px solid #1f242d',
+                    backgroundColor: valor === nombre ? '#162032' : '#161920',
+                    color: valor === nombre ? '#93c5fd' : '#f3f4f6'
+                  }}
+                >
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', flexShrink: 0, backgroundColor: getPillColor(nombre) }} />
+                  <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombre}</span>
+                </button>
+              ))}
+              {todos.length > MAXIMO_REALES && <div style={{ ...tituloGrupo, fontWeight: 400 }}>Y {todos.length - MAXIMO_REALES} más. Escribe parte del nombre para encontrarla.</div>}
+            </React.Fragment>
+          ))}
+          {grupos.length > 0 && itemsAMostrar.length > 0 && <div style={tituloGrupo}>Catálogo general: no aparecen en este equipo</div>}
           {itemsAMostrar.length > 0 ? (
             itemsAMostrar.map(({ item, cat }) => {
               const isSelected = valor === item;
@@ -859,7 +922,7 @@ export default function SelectorTipoLinea({
                 </div>
               );
             })
-          ) : (
+          ) : grupos.length > 0 ? null : (
             <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '30px 10px', color: '#64748b', fontSize: '0.85rem' }}>
               No se encontraron líneas con "{busqueda}". Puedes crearla abajo 
             </div>

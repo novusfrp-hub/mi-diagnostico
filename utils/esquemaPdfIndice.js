@@ -47,6 +47,8 @@ export function crearIndice(paginas) {
   });
 
   return {
+    /** Todos los textos distintos del PDF. */
+    textos: () => [...exactos.keys()],
     /** Textos de una página, con su posición. */
     textosDe: (pagina) => porPagina.get(pagina) || [],
     /** Sitios donde aparece un nombre exacto (pieza o línea). */

@@ -4,10 +4,12 @@
 // El arrastre y el zoom mueven el DOM directamente (sin setState) y la página solo se redibuja al soltar.
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Crosshair, Maximize, Search, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crosshair, Maximize, Search, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { abrirDocumentoPdf, ubicarTextos } from '../../utils/planoPdfLector';
+import { esTierra } from '../../utils/esquemaRedes';
 import { crearIndice } from '../../utils/esquemaPdfIndice';
 import { pareceDesignador, textoEnPunto } from '../../utils/esquemaClicPlaca';
+import { lineasDePines, pareceLinea } from '../../utils/nombresDeLinea';
 import { crearLectorPines, padDePin, sitiosDePad } from '../../utils/esquemaPines';
 
 const MONO = "Consolas, 'JetBrains Mono', monospace";
@@ -24,8 +26,9 @@ const botonIcono = {
   cursor: 'pointer'
 };
 
+// `destinoLinea`: { etiqueta, linea, refs } a quién se le puede poner una línea pulsada (solo en Modo Estudio).
 // `punto`: { comp, pad } elegido en la placa; sin `pad` vale por la pieza entera. `piezas`: nombres de la placa.
-export default function VisorEsquemaPdf({ archivo, punto = null, piezas = null, onFallo = null, destinoDe = null, onElegirDestino = null, onPinDePad = null }) {
+export default function VisorEsquemaPdf({ archivo, punto = null, piezas = null, onFallo = null, destinoDe = null, onElegirDestino = null, onPinDePad = null, onIndice = null, destinoLinea = null, onPonerLinea = null }) {
   const objetivo = punto?.comp.nombre || null;
   const [estado, setEstado] = useState({ archivo: null, documento: null });
   const [vista, setVista] = useState({ pagina: 1, resultados: [], idx: 0, buscado: '' });
@@ -33,6 +36,8 @@ export default function VisorEsquemaPdf({ archivo, punto = null, piezas = null, 
   const [faltante, setFaltante] = useState(null); // aviso sobre lo último que se pulsó en el esquema
   const [pinesHoja, setPinesHoja] = useState({ lector: null, pagina: 0, lista: [] });
   const [medida, setMedida] = useState(null); // tamaño de la página actual a escala 1
+
+  const [lineaVista, setLineaVista] = useState(null); // línea pulsada en el esquema: { nombre, previo }
 
   const cajaRef = useRef(null);
   const hojaRef = useRef(null);
@@ -43,7 +48,8 @@ export default function VisorEsquemaPdf({ archivo, punto = null, piezas = null, 
   const senaladoRef = useRef(null); // recuadro del nombre bajo el cursor
   const quietoRef = useRef(false); // el próximo resultado se marca sin mover la hoja
   const onFalloRef = useRef(onFallo);
-  useEffect(() => { onFalloRef.current = onFallo; });
+  const onIndiceRef = useRef(onIndice);
+  useEffect(() => { onFalloRef.current = onFallo; onIndiceRef.current = onIndice; });
   const camaraRef = useRef({ x: 0, y: 0, z: 1 });
   const hojaPdfRef = useRef(null);
   const tareaDetalleRef = useRef(null);
@@ -71,9 +77,12 @@ export default function VisorEsquemaPdf({ archivo, punto = null, piezas = null, 
         }
         if (cancelado) { tarea.destroy(); return; }
         setVista({ pagina: 1, resultados: [], idx: 0, buscado: '' });
+        const indice = crearIndice(paginas);
+        onIndiceRef.current?.({ archivo, indice });
+        setLineaVista(null);
         setEstado({
           archivo,
-          documento: { doc: abierto.doc, OPS: abierto.pdfjs.OPS, total: abierto.doc.numPages, indice: crearIndice(paginas), conTexto: paginas.some(p => p.textos.length > 0) }
+          documento: { doc: abierto.doc, OPS: abierto.pdfjs.OPS, total: abierto.doc.numPages, indice, conTexto: paginas.some(p => p.textos.length > 0) }
         });
       } catch (err) {
         if (!cancelado) onFalloRef.current?.(err);
@@ -115,7 +124,7 @@ export default function VisorEsquemaPdf({ archivo, punto = null, piezas = null, 
     lector.dePieza(comp.nombre).then((pines) => {
       if (cancelado) return;
       const { sitios, num } = sitiosDePad(comp, pad, pines);
-      avisarPinRef.current?.({ clave: clavePunto, num });
+      avisarPinRef.current?.({ clave: clavePunto, num, ...lineasDePines(pines, num) });
       if (desdeAqui || comp.pads.length < 3 || pines.length === 0) return;
       if (sitios.length === 0) {
         setFaltante({ nombre: comp.nombre, texto: 'está en esta hoja, pero el plano no dice qué pin es ese pad. Confírmalo con el multímetro en Estudio.' });
@@ -139,11 +148,13 @@ export default function VisorEsquemaPdf({ archivo, punto = null, piezas = null, 
 
   // Nombres de la página que existen en la placa
   const textosPagina = useMemo(() => documento?.indice.textosDe(vista.pagina) || [], [documento, vista.pagina]);
+  const conLineas = Boolean(onPonerLinea); // en Estudio también responden las líneas que la placa aún no tiene
   const pulsables = useMemo(() => {
     if (!destinoDe) return [];
     const pines = pinesHoja.lector === lector && pinesHoja.pagina === vista.pagina ? pinesHoja.lista : [];
-    return [...pines, ...textosPagina.filter((t) => destinoDe(t.texto))];
-  }, [textosPagina, destinoDe, pinesHoja, lector, vista.pagina]);
+    const redes = new Set(pines.map((p) => p.red));
+    return [...pines, ...textosPagina.filter((t) => destinoDe(t.texto) || (conLineas && (redes.has(t.texto) ? !esTierra(t.texto) : pareceLinea(t.texto))))];
+  }, [textosPagina, destinoDe, conLineas, pinesHoja, lector, vista.pagina]);
   const enHoja = (e) => {
     const r = cajaRef.current.getBoundingClientRect();
     const { x, y, z } = camaraRef.current;
@@ -191,14 +202,27 @@ export default function VisorEsquemaPdf({ archivo, punto = null, piezas = null, 
     }
     if (t.ref) { elegirPin(t); return; }
     const destino = destinoDe(t.texto);
-    const elegida = onElegirDestino?.(destino); // nombre de la pieza que queda seleccionada
+    const esLinea = !destino || destino.tipo === 'linea';
+    setLineaVista(conLineas && esLinea ? { nombre: destino?.nombre || t.texto.trim().toUpperCase(), previo: destinoLinea } : null);
+    if (!destino) {
+      quietoRef.current = t !== actual;
+      senalar(null);
+      setFaltante(null);
+      setTexto('');
+      const sitios = documento.indice.buscarNombre(t.texto);
+      const lista = sitios.includes(t) ? sitios : [t];
+      setVista((v) => ({ ...v, resultados: lista, idx: lista.indexOf(t), buscado: t.texto }));
+      return;
+    }
+    const elegida = onElegirDestino?.(destino); // pieza y pad que quedan seleccionados en la placa
+    if (destino.tipo === 'linea' && elegida?.clave !== clavePunto) propioRef.current = elegida?.clave || null;
     const lista = documento.indice.buscarNombre(destino.nombre);
     const resultados = lista.includes(t) ? lista : [t];
     quietoRef.current = t !== actual;
     senalar(null);
     setFaltante(null);
     setTexto('');
-    setUltimo((u) => ({ ...u, propio: elegida || null }));
+    setUltimo((u) => ({ ...u, propio: elegida?.pieza || null }));
     setVista((v) => ({ ...v, resultados, idx: resultados.indexOf(t), buscado: t.texto }));
   };
 
@@ -397,6 +421,10 @@ export default function VisorEsquemaPdf({ archivo, punto = null, piezas = null, 
     caja.addEventListener('pointercancel', soltar);
   };
 
+  // Se ofrece al pad elegido ahora; si ese ya tiene la línea, al que estaba elegido antes del clic
+  const faltaLinea = (d) => Boolean(d && lineaVista && d.linea !== lineaVista.nombre);
+  const receptor = !lineaVista ? null : [destinoLinea, lineaVista.previo].find(faltaLinea) || null;
+
   const sinResultado = documento && vista.buscado && vista.resultados.length === 0;
 
   return (
@@ -450,6 +478,23 @@ export default function VisorEsquemaPdf({ archivo, punto = null, piezas = null, 
           <button type="button" style={botonIcono} title="Ver la página entera" aria-label="Ver la página entera" onClick={ajustar}><Maximize size={13} /></button>
         </span>
       </div>
+
+      {lineaVista && conLineas && (
+        <div role="status" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 10px', backgroundColor: '#111317', borderBottom: '1px solid #1f242d', color: '#8b92a5', fontSize: '11px', flexShrink: 0 }}>
+          <span style={{ fontFamily: MONO, color: '#f3f4f6', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lineaVista.nombre}</span>
+          {receptor ? (
+            <button
+              type="button"
+              onClick={() => { onPonerLinea(lineaVista.nombre, receptor); setLineaVista({ nombre: lineaVista.nombre, previo: null }); }}
+              title={receptor.linea ? `Ahora tiene ${receptor.linea}` : 'Ahora no tiene línea'}
+              style={{ ...botonIcono, flexShrink: 0, padding: '4px 8px', borderRadius: '6px', backgroundColor: '#2563eb', color: '#ffffff', fontSize: '11px', fontWeight: 600 }}
+            >
+              Poner a {receptor.etiqueta}
+            </button>
+          ) : <span>{destinoLinea ? 'Ya la tiene el pad elegido.' : 'Elige un pad en la placa para ponérsela.'}</span>}
+          <button type="button" style={{ ...botonIcono, marginLeft: 'auto', color: '#8b92a5' }} title="Cerrar" aria-label="Cerrar" onClick={() => setLineaVista(null)}><X size={13} /></button>
+        </div>
+      )}
 
       {faltante && !sinResultado && (
         <div role="status" style={{ padding: '5px 10px', backgroundColor: '#261c0c', color: '#f59e0b', fontSize: '11px', flexShrink: 0 }}>

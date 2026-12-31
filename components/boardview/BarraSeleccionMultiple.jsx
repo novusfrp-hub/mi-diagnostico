@@ -29,6 +29,7 @@ export default function BarraSeleccionMultiple({
   botonLineaRef,
   colorDeRed,
   tiposCustom,
+  nombresReales,
   onAgregarTipo,
   onAsignarLinea,
   colocando,
@@ -96,6 +97,7 @@ export default function BarraSeleccionMultiple({
             detalle={`Se asignará a ${padsLinea} ${padsLinea === 1 ? 'pad' : 'pads'}`}
             colorDeRed={colorDeRed}
             tiposCustom={tiposCustom}
+            nombresReales={nombresReales}
             onAgregarTipo={onAgregarTipo}
             onChange={onAsignarLinea}
             disparador={(abrir) => (

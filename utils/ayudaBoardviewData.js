@@ -363,12 +363,12 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     id: 'visor-split-pdf',
     titulo: 'Pasar de la placa al esquema y del esquema a la placa (Placa + esquema)',
     categoria: 'documentos',
-    modos: ['Consulta'],
+    modos: ['Consulta', 'Diagnóstico', 'Estudio'],
     atajos: ['Clic en un nombre del esquema', 'Ctrl + F', 'Rueda', 'Arrastrar'],
     tags: ['pdf', 'esquema', 'esquematico', 'documento', 'split', 'dividida', 'clic en el esquema', 'esquema a placa', 'seguir linea', 'saltar', 'ubicar', 'pin', 'numero de pin', 'numeracion', 'vbus', 'mitad', 'cerrar', 'copiar', 'copia rapida', 'buscar pdf', 'arrastrar', 'local'],
     resumen: 'Al pulsar una pieza de la placa, el esquema en PDF se abre en la página donde aparece y la marca con un recuadro rojo. Si eliges un pad, se centra en su número de pin. Al revés, un clic en el esquema marca esa pieza, ese pin o esa línea en la placa.',
     pasos: [
-      'En Modo Consulta pulsa "Placa + esquema" y después "Abrir PDF", o arrastra el archivo al panel derecho. Si creaste la placa con "PDF/CAD", ese PDF ya está puesto. La placa y el esquema ocupan la mitad cada uno: arrastra la línea del medio para cambiarlo y usa el botón del panel derecho para ver el inspector.',
+      'En Consulta, Diagnóstico o Estudio elige qué ver: "Placa", "Placa + esquema" o "Esquema". La primera vez pulsa "Placa + esquema" y después "Abrir PDF", o arrastra el archivo al panel derecho. Si creaste la placa con "PDF/CAD", ese PDF ya está puesto. La placa y el esquema ocupan la mitad cada uno: arrastra la línea del medio para cambiarlo y usa el botón del panel derecho para ver el inspector.',
       'Pulsa un pad: el esquema se centra en el número de ese pin, aunque la pieza sea la misma. Pulsa un número de pin en el esquema (64, B3...) y se selecciona ese pad en la placa. Si el panel dice "Pin 64 en el esquema (pad 32 de la placa)", esa placa aún usa la numeración del dibujo: mira "Poner las líneas a los pads".',
       'Si no se puede saber qué pad es un pin, un aviso lo dice en vez de marcar uno al azar.',
       'Pulsa una pieza en 2D o en 3D: el esquema salta a ella. Con solo la placa a la vista, usa "Ver en el esquema" en el panel de selección.',
@@ -379,6 +379,24 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Acerca con la rueda y mueve la hoja arrastrando. El botón de encuadre muestra la página entera.',
       'El esquema se recuerda para ese modelo en este navegador y se sube reducido (mira "Esquema en línea"). La X cierra el panel y vuelve a la placa sola; no borra nada. En una vista temporal solo se recuerda si pulsas "Usar en este modelo".',
       'Un PDF escaneado se puede ver, pero no permite buscar piezas. También puedes abrir imágenes.'
+    ]
+  },
+  {
+    id: 'nombre-real-de-linea',
+    titulo: 'Poner a un pad el nombre real de su línea',
+    categoria: 'documentos',
+    modos: ['Estudio'],
+    atajos: ['Clic en una línea del esquema', 'L'],
+    tags: ['nombre de linea', 'net name', 'nombre tecnico', 'real', 'generico', 'no recuerdo', 'seguir linea', 'asignar', 'esquema', 'usar', 'poner a', 'de este equipo', 'no aparece', 'coincide', 'pin'],
+    resumen: 'Toma el nombre de la línea del esquema o de la misma placa, sin tener que recordarlo, y avisa si el que escribiste no existe en ninguno de los dos.',
+    pasos: [
+      'En Modo Estudio pulsa "Placa + esquema" y elige un pad. Bajo "Net Name" aparece la línea que el esquema da a ese pin: pulsa "Usar" para ponerla. Si ya es la correcta, dice que coincide.',
+      'Si el esquema no permite saber qué pin es ese pad, aparecen las líneas de esa pieza para que elijas. Confírmala con el multímetro.',
+      'También puedes hacerlo desde el esquema: elige el pad en la placa, pulsa el nombre de la línea en el esquema y después "Poner a...". Si esa línea ya está en la placa, se marca entera para seguirla, y el botón sigue ofreciendo el pad que tenías elegido.',
+      'Con varios pads seleccionados (Ctrl + clic), "Poner a..." la pone a todos. Ctrl + Z lo deshace.',
+      'Al abrir la lista de líneas, "De este equipo" muestra primero los nombres de la placa y del esquema. Los del catálogo general quedan en las otras pestañas y, al buscar, van al final.',
+      'El aviso naranja indica que el nombre no sale en el esquema ni en otro pad. No lo cambia: puedes dejarlo si sabes que es correcto.',
+      'Los nombres del esquema aparecen después de abrirlo una vez en esa visita. Un PDF escaneado no los trae.'
     ]
   },
   {

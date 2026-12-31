@@ -30,6 +30,9 @@ export default function VisorDocumentoSplit({
   punto = null, // { comp, pad } elegido en la placa
   piezas = null,
   onPinDePad = null,
+  onIndice = null, // textos del PDF, al terminar de abrirlo
+  destinoLinea = null, // pads que pueden recibir una línea pulsada en el esquema
+  onPonerLinea = null,
   destinoDe = null, // qué pieza o línea de la placa nombra un texto del esquema
   onElegirDestino = null
 }) {
@@ -347,7 +350,7 @@ export default function VisorDocumentoSplit({
         }}
       >
         {mostrarLocal && docLocal.tipo === 'pdf' && pdfFallido !== archivo ? (
-          <VisorEsquemaPdf archivo={archivo} punto={punto} piezas={piezas} onPinDePad={onPinDePad} destinoDe={destinoDe} onElegirDestino={onElegirDestino} onFallo={() => setPdfFallido(archivo)} />
+          <VisorEsquemaPdf archivo={archivo} punto={punto} piezas={piezas} onPinDePad={onPinDePad} onIndice={onIndice} destinoLinea={destinoLinea} onPonerLinea={onPonerLinea} destinoDe={destinoDe} onElegirDestino={onElegirDestino} onFallo={() => setPdfFallido(archivo)} />
         ) : mostrarLocal && !docLocal.url ? null : mostrarLocal && docLocal.tipo === 'pdf' ? (
           <iframe
             src={docLocal.url}
