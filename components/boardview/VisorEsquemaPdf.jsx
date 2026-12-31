@@ -1,6 +1,6 @@
 // components/boardview/VisorEsquemaPdf.jsx
 // Muestra un PDF y salta al sitio donde aparece la pieza seleccionada en la placa. Al revés, un clic en el nombre
-// de una pieza o de una línea la marca en la placa.
+// de una pieza o de una línea la marca en la placa, y el clic en el número de un pin selecciona ese pad.
 // El arrastre y el zoom mueven el DOM directamente (sin setState) y la página solo se redibuja al soltar.
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, Crosshair, Maximize, Search, ZoomIn, ZoomOut
 import { abrirDocumentoPdf, ubicarTextos } from '../../utils/planoPdfLector';
 import { crearIndice } from '../../utils/esquemaPdfIndice';
 import { pareceDesignador, textoEnPunto } from '../../utils/esquemaClicPlaca';
+import { crearLectorPines, padDePin, sitiosDePad } from '../../utils/esquemaPines';
 
 const MONO = "Consolas, 'JetBrains Mono', monospace";
 const ZOOM_MAX = 16;
@@ -23,11 +24,14 @@ const botonIcono = {
   cursor: 'pointer'
 };
 
-export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = null, destinoDe = null, onElegirDestino = null }) {
+// `punto`: { comp, pad } elegido en la placa; sin `pad` vale por la pieza entera. `piezas`: nombres de la placa.
+export default function VisorEsquemaPdf({ archivo, punto = null, piezas = null, onFallo = null, destinoDe = null, onElegirDestino = null, onPinDePad = null }) {
+  const objetivo = punto?.comp.nombre || null;
   const [estado, setEstado] = useState({ archivo: null, documento: null });
   const [vista, setVista] = useState({ pagina: 1, resultados: [], idx: 0, buscado: '' });
   const [texto, setTexto] = useState('');
-  const [faltante, setFaltante] = useState(null); // pieza del esquema pulsada que no está en la placa
+  const [faltante, setFaltante] = useState(null); // aviso sobre lo último que se pulsó en el esquema
+  const [pinesHoja, setPinesHoja] = useState({ lector: null, pagina: 0, lista: [] });
   const [medida, setMedida] = useState(null); // tamaño de la página actual a escala 1
 
   const cajaRef = useRef(null);
@@ -69,7 +73,7 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
         setVista({ pagina: 1, resultados: [], idx: 0, buscado: '' });
         setEstado({
           archivo,
-          documento: { doc: abierto.doc, total: abierto.doc.numPages, indice: crearIndice(paginas), conTexto: paginas.some(p => p.textos.length > 0) }
+          documento: { doc: abierto.doc, OPS: abierto.pdfjs.OPS, total: abierto.doc.numPages, indice: crearIndice(paginas), conTexto: paginas.some(p => p.textos.length > 0) }
         });
       } catch (err) {
         if (!cancelado) onFalloRef.current?.(err);
@@ -85,17 +89,61 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
     setVista(v => ({ pagina: resultados[0]?.pagina || v.pagina, resultados, idx: 0, buscado: objetivo }));
   };
 
+  // Los pines se leen hoja por hoja, solo cuando se ven o se buscan
+  const lector = useMemo(() => (documento?.conTexto && piezas ? crearLectorPines({ ...documento, piezas }) : null), [documento, piezas]);
+
   // Saltar cuando cambia la pieza seleccionada en la placa o cuando el PDF termina de abrirse
   // `propio`: pieza elegida desde este mismo esquema; no hay que saltar, ya se está viendo
   const [ultimo, setUltimo] = useState({ objetivo: null, documento: null, propio: null });
+  const propioRef = useRef(null); // pieza y pad elegidos desde este mismo esquema
   if (documento && (ultimo.objetivo !== objetivo || ultimo.documento !== documento)) {
     setUltimo({ objetivo, documento, propio: null });
     if (objetivo && objetivo !== ultimo.propio) irAObjetivo();
   }
 
+  // Y después, al número del pin elegido
+  const clavePunto = punto?.pad ? `${punto.comp.id}|${punto.pad.id}` : '';
+  const puntoRef = useRef(null);
+  const avisarPinRef = useRef(null);
+  useEffect(() => { puntoRef.current = punto; avisarPinRef.current = onPinDePad; });
+  useEffect(() => {
+    if (!lector || !clavePunto) return undefined;
+    let cancelado = false;
+    const { comp, pad } = puntoRef.current;
+    const desdeAqui = propioRef.current === clavePunto;
+    propioRef.current = null;
+    lector.dePieza(comp.nombre).then((pines) => {
+      if (cancelado) return;
+      const { sitios, num } = sitiosDePad(comp, pad, pines);
+      avisarPinRef.current?.({ clave: clavePunto, num });
+      if (desdeAqui || comp.pads.length < 3 || pines.length === 0) return;
+      if (sitios.length === 0) {
+        setFaltante({ nombre: comp.nombre, texto: 'está en esta hoja, pero el plano no dice qué pin es ese pad. Confírmalo con el multímetro en Estudio.' });
+        return;
+      }
+      setFaltante(null);
+      setVista({ pagina: sitios[0].pagina, resultados: sitios, idx: 0, buscado: comp.nombre });
+    });
+    return () => { cancelado = true; };
+  }, [lector, clavePunto]);
+
+  // Pines de la hoja a la vista, para poder pulsarlos
+  useEffect(() => {
+    if (!lector || !destinoDe) return undefined;
+    let cancelado = false;
+    const espera = setTimeout(() => lector.deHoja(vista.pagina).then((lista) => {
+      if (!cancelado) setPinesHoja({ lector, pagina: vista.pagina, lista });
+    }), 500);
+    return () => { cancelado = true; clearTimeout(espera); };
+  }, [lector, destinoDe, vista.pagina]);
+
   // Nombres de la página que existen en la placa
   const textosPagina = useMemo(() => documento?.indice.textosDe(vista.pagina) || [], [documento, vista.pagina]);
-  const pulsables = useMemo(() => (destinoDe ? textosPagina.filter((t) => destinoDe(t.texto)) : []), [textosPagina, destinoDe]);
+  const pulsables = useMemo(() => {
+    if (!destinoDe) return [];
+    const pines = pinesHoja.lector === lector && pinesHoja.pagina === vista.pagina ? pinesHoja.lista : [];
+    return [...pines, ...textosPagina.filter((t) => destinoDe(t.texto))];
+  }, [textosPagina, destinoDe, pinesHoja, lector, vista.pagina]);
   const enHoja = (e) => {
     const r = cajaRef.current.getBoundingClientRect();
     const { x, y, z } = camaraRef.current;
@@ -116,14 +164,32 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
     nodo.style.height = `${t.h * z + 6}px`;
   };
 
+  const elegirPin = async (pin) => {
+    const comp = destinoDe(pin.ref)?.comp;
+    if (!comp) return;
+    senalar(null);
+    const { pad, exacto } = padDePin(comp, pin, await lector.dePieza(pin.ref));
+    propioRef.current = pad ? `${comp.id}|${pad.id}` : null;
+    onElegirDestino?.(pad ? { tipo: 'pin', nombre: comp.nombre, comp, pad } : { tipo: 'pieza', nombre: comp.nombre, comp });
+    quietoRef.current = pin !== actual;
+    setTexto('');
+    setFaltante(exacto ? null : {
+      nombre: `${comp.nombre}, pin ${pin.num}`,
+      texto: pad ? 'comparte línea con el pad marcado; el plano no permite saber cuál de ellos es.' : 'aún no tiene un pad seguro en la placa. Se marcó la pieza.'
+    });
+    setUltimo((u) => ({ ...u, propio: comp.nombre }));
+    setVista((v) => ({ ...v, resultados: [pin], idx: 0, buscado: comp.nombre }));
+  };
+
   const elegirEnHoja = (e) => {
     const punto = enHoja(e);
     const t = textoEnPunto(pulsables, ...punto);
     if (!t) {
       const otro = destinoDe && textoEnPunto(textosPagina, ...punto);
-      setFaltante(otro && pareceDesignador(otro.texto) ? otro.texto : null);
+      setFaltante(otro && pareceDesignador(otro.texto) ? { nombre: otro.texto, texto: 'está en el esquema, pero no en esta placa.' } : null);
       return;
     }
+    if (t.ref) { elegirPin(t); return; }
     const destino = destinoDe(t.texto);
     const elegida = onElegirDestino?.(destino); // nombre de la pieza que queda seleccionada
     const lista = documento.indice.buscarNombre(destino.nombre);
@@ -365,7 +431,7 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
             {vista.resultados.length > 1 && (
               <button type="button" style={botonIcono} title="Resultado anterior" aria-label="Resultado anterior" onClick={() => irAResultado(vista.idx - 1)}><ChevronLeft size={13} /></button>
             )}
-            {actual.texto} {vista.idx + 1}/{vista.resultados.length}
+            {actual.ref ? `${actual.ref} · pin ${actual.num}` : actual.texto} {vista.idx + 1}/{vista.resultados.length}
             {vista.resultados.length > 1 && (
               <button type="button" style={botonIcono} title="Resultado siguiente" aria-label="Resultado siguiente" onClick={() => irAResultado(vista.idx + 1)}><ChevronRight size={13} /></button>
             )}
@@ -387,7 +453,7 @@ export default function VisorEsquemaPdf({ archivo, objetivo = null, onFallo = nu
 
       {faltante && !sinResultado && (
         <div role="status" style={{ padding: '5px 10px', backgroundColor: '#261c0c', color: '#f59e0b', fontSize: '11px', flexShrink: 0 }}>
-          <span style={{ fontFamily: MONO }}>{faltante}</span> está en el esquema, pero no en esta placa.
+          <span style={{ fontFamily: MONO }}>{faltante.nombre}</span> {faltante.texto}
         </div>
       )}
 

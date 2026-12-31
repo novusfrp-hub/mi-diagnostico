@@ -517,6 +517,8 @@ export default function Visor3DProceduralPCB({
         else shape.lineTo(sx, sy);
       });
       shape.closePath();
+      const huecos = ensamble?.huecos || [];
+      huecos.forEach(({ puntos }) => shape.holes.push(new THREE.Path(puntos.map(pt => new THREE.Vector2(to3dX(pt.x), -to3dZ(pt.y))))));
 
       const extrudeGeo = new THREE.ExtrudeGeometry(shape, { depth: boardThick, bevelEnabled: false });
       extrudeGeo.rotateX(-Math.PI / 2);
@@ -538,6 +540,11 @@ export default function Visor3DProceduralPCB({
       const gBot = new THREE.BufferGeometry().setFromPoints(ptsBot);
       scene.add(new THREE.LineLoop(gBot, lineMat));
       disposables.push(gBot);
+      huecos.forEach(({ puntos }) => [1, -1].forEach((lado) => {
+        const g = new THREE.BufferGeometry().setFromPoints(puntos.map(pt => new THREE.Vector3(to3dX(pt.x), lado * (boardThick / 2 + 0.04), to3dZ(pt.y))));
+        scene.add(new THREE.LineLoop(g, lineMat));
+        disposables.push(g);
+      }));
     } else {
       const boxGeo = new THREE.BoxGeometry(w3d, boardThick, h3d);
       const sideMat = new THREE.MeshLambertMaterial({ color: 0x14171d });
@@ -609,10 +616,11 @@ export default function Visor3DProceduralPCB({
     }
 
     // 1B. Franja separadora y placa montada encima
-    const agregarLamina = (puntos, capa, desde, alto, color, borde) => {
+    const agregarLamina = (puntos, capa, desde, alto, color, borde, huecos = []) => {
       const shape = new THREE.Shape();
       puntos.forEach((pt, idx) => (idx === 0 ? shape.moveTo(capa.x(pt.x), -capa.z(pt.y)) : shape.lineTo(capa.x(pt.x), -capa.z(pt.y))));
       shape.closePath();
+      huecos.forEach((h) => shape.holes.push(new THREE.Path(h.puntos.map((pt) => new THREE.Vector2(capa.x(pt.x), -capa.z(pt.y))))));
       const geo = new THREE.ExtrudeGeometry(shape, { depth: alto, bevelEnabled: false });
       geo.rotateX(-Math.PI / 2);
       geo.translate(0, desde, 0);
@@ -634,7 +642,7 @@ export default function Visor3DProceduralPCB({
       agregarLamina(ensamble.franja.puntos, capa, inicio, altoFranja, 0x3a3528, 0x8a7446);
     }
     if (verSuperior && placaSuperior.contorno?.length > 3) {
-      const malla = agregarLamina(placaSuperior.contorno, capas.superior.A, capas.superior.centro - boardThick / 2, boardThick, bitmapColorHex, 0xa38452);
+      const malla = agregarLamina(placaSuperior.contorno, capas.superior.A, capas.superior.centro - boardThick / 2, boardThick, bitmapColorHex, 0xa38452, placaSuperior.ensamble?.huecos);
       malla.userData = { superior: true };
       pickableMeshes.push(malla);
     }

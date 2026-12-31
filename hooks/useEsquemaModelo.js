@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { borrarEsquemaLocal, guardarEsquemaLocal, leerEsquemaLocal } from '../utils/esquemaPdfLocal';
-import { MAXIMO, alIniciarSesion, bajarDeNube, borrarDeNube, consultarNube, haySesion, subirANube } from '../utils/esquemaNube';
+import { MAXIMO, alIniciarSesion, bajarDeNube, consultarNube, haySesion, subirANube } from '../utils/esquemaNube';
 
 // Junto a cada esquema: { modelo, antes, despues, listo, lote, subido, elegido }
 //   lote: versión que tiene este navegador; elegido: lo puso alguien aquí y falta subirlo
@@ -38,7 +38,7 @@ export default function useEsquemaModelo(clave, modelo, puedeSubir) {
   const [intento, setIntento] = useState(0);
   const claveRef = useRef(clave);
   const modeloRef = useRef(modelo);
-  const vigenteRef = useRef(new Map()); // último archivo de cada modelo en esta visita; null si se quitó
+  const vigenteRef = useRef(new Map()); // último archivo de cada modelo en esta visita
   const enCursoRef = useRef(new Set());
   useEffect(() => { claveRef.current = clave; modeloRef.current = modelo; });
 
@@ -100,7 +100,7 @@ export default function useEsquemaModelo(clave, modelo, puedeSubir) {
         await subirANube(id, final, ficha, (parte) => { if (vigente()) avisar(id, { tipo: 'avance', texto: 'Subiendo el esquema', parte }); });
         if (!vigente()) return;
         await anotar(id, { subido: true, elegido: false });
-        avisar(id, { tipo: 'listo', texto: `${peso} Subido: ya se abre desde cualquier equipo.` });
+        avisar(id, { tipo: 'listo', texto: `${peso} El esquema ya está en línea y se abre desde cualquier equipo.` });
       } catch (err) {
         console.warn('No se pudo subir el esquema:', err);
         if (vigente()) avisar(id, { tipo: 'reintentar', texto: `${peso} No se pudo subir. ${motivo(err)}` });
@@ -155,22 +155,6 @@ export default function useEsquemaModelo(clave, modelo, puedeSubir) {
 
   const vincular = useCallback(async (archivo) => {
     if (!clave) { setEsquema({ clave, archivo }); return; }
-    if (!archivo) {
-      const enTodas = puedeSubir && (await leerFicha(clave).catch(() => ({}))).subido;
-      if (enTodas && !window.confirm('Se quitará el esquema de este modelo en todos los equipos.\n\n¿Quitarlo?')) return;
-      try {
-        if (enTodas) await borrarDeNube(clave);
-      } catch (err) {
-        console.warn('No se pudo quitar el esquema en línea:', err);
-        avisar(clave, { tipo: 'error', texto: `No se pudo quitar el esquema. ${motivo(err)}` });
-        return;
-      }
-      mostrar(clave, null);
-      setEstado({ clave, aviso: null });
-      await borrarEsquemaLocal(clave).catch(() => {});
-      await borrarEsquemaLocal(FICHA + clave).catch(() => {});
-      return;
-    }
     mostrar(clave, archivo);
     setEstado({ clave, aviso: null });
     try {
@@ -180,7 +164,7 @@ export default function useEsquemaModelo(clave, modelo, puedeSubir) {
       console.warn('El navegador no pudo guardar una copia del esquema:', err);
     }
     procesar(clave, archivo);
-  }, [clave, avisar, mostrar, procesar, puedeSubir]);
+  }, [clave, mostrar, procesar]);
 
   const reintentar = useCallback(() => { setEstado({ clave: null, aviso: null }); setIntento((n) => n + 1); }, []);
   const cerrarAviso = useCallback(() => setEstado({ clave: null, aviso: null }), []);

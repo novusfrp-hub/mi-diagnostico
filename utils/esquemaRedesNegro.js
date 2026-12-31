@@ -287,7 +287,7 @@ export function leerPaginaNegra({ textos, trazos }, piezas) {
     leidas.add(ref.texto);
     suyos.forEach((n, k) => {
       const r = red.raiz(cables[k]);
-      pines.push({ ref: ref.texto, num: n.texto, nombres: nombres.get(r) || [], grupo: r });
+      pines.push({ ref: ref.texto, num: n.texto, nombres: nombres.get(r) || [], grupo: r, sitio: n });
     });
   });
   const pasivos = refs.filter((t) => !leidas.has(t.texto) && DOS_EXTREMOS.test(t.texto));
@@ -377,7 +377,7 @@ export function leerPaginaNegra({ textos, trazos }, piezas) {
     }, u * 1.6);
     patas.forEach((t, k) => {
       const r = red.raiz(t.nodo);
-      if (num.has(k)) pines.push({ ref, num: cerca[num.get(k)].texto, nombres: nombres.get(r) || [], grupo: r });
+      if (num.has(k)) pines.push({ ref, num: cerca[num.get(k)].texto, nombres: nombres.get(r) || [], grupo: r, sitio: cerca[num.get(k)] });
     });
   });
 

@@ -93,7 +93,7 @@ function emparejar(listaA, listaB, costo, maximo) {
 const segmentosDe = (trazo) => trazo.pts.slice(1).map((p, i) => [trazo.pts[i], p]).filter((s) => mide(s) > 0.05);
 
 /**
- * Pines de una página: [{ ref, num, nombres: [{ red, peso }], grupo }].
+ * Pines de una página: [{ ref, num, nombres: [{ red, peso }], grupo, sitio }]. `sitio` es el texto de su número.
  * `piezas` es el conjunto de nombres de la placa; sirve para saber qué texto nombra una pieza.
  */
 export function leerPagina({ textos, trazos }, piezas) {
@@ -305,7 +305,8 @@ export function leerPagina({ textos, trazos }, piezas) {
       ref: piezas.has(texto) ? texto : texto.match(REF)[1],
       num: deNumero.has(i) ? numeros[deNumero.get(i)].texto : '',
       nombres: puestos.get(r) || [],
-      grupo: r
+      grupo: r,
+      sitio: numeros[deNumero.get(i)]
     }];
   });
 }
@@ -314,7 +315,7 @@ export function leerPagina({ textos, trazos }, piezas) {
  * Junta las páginas: Map pieza -> [{ num, red, libre? }]. `libre`: no se sabe a qué extremo de la pieza corresponde. Una unión sin nombre toma el de uno de sus pines (N_R1902_2),
  * para que se vea qué queda conectado. `red` vacía = pin que el esquema deja sin conectar a nada.
  */
-export function leerRedes(paginas, piezas) {
+export function leerRedes(paginas, piezas, conSitio = false) {
   // Cada marca dibuja a su manera. Un lector ajeno solo acierta alguna pieza por casualidad: gana el que más lee
   const cuantas = (hojas) => new Set(hojas.flat().map((q) => q.ref)).size;
   let leidas = paginas.map((p) => leerPagina(p, piezas));
@@ -341,8 +342,20 @@ export function leerRedes(paginas, piezas) {
         ? 'GND'
         : [...q.nombres].sort((a, b) => a.peso - b.peso || veces.get(b.red) - veces.get(a.red))[0]?.red || provisional(q);
       if (!salida.has(q.ref)) salida.set(q.ref, []);
-      salida.get(q.ref).push({ num: q.num, red, ...(q.libre ? { libre: true } : {}) });
+      salida.get(q.ref).push({ num: q.num, red, ...(q.libre ? { libre: true } : {}), ...(conSitio ? { sitio: q.sitio } : {}) });
     });
   });
   return salida;
+}
+
+/** Lo mismo con una sola hoja, y con el sitio de cada número: Map pieza -> [{ num, red, sitio }]. */
+export function leerPinesDePagina(pagina, piezas) {
+  const presentes = new Set();
+  pagina.textos.forEach((t) => {
+    const texto = t.texto.trim();
+    const [, base] = texto.match(/^([A-Z]+\d{2,})(?:[A-Z]|-\d{1,2})$/) || []; // U1000A, UCP4000-1
+    if (piezas.has(texto)) presentes.add(texto);
+    else if (base && piezas.has(base)) presentes.add(base);
+  });
+  return presentes.size > 0 ? leerRedes([pagina], presentes, true) : new Map();
 }

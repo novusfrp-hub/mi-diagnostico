@@ -18,6 +18,7 @@ import ModalGestionUsuarios from '../components/ModalGestionUsuarios.js';
 import ModalEstadoUsuario from '../components/ModalEstadoUsuario.js';
 import { toPng } from 'html-to-image';
 import useAutoSave from '../hooks/useAutoSave';
+import usePlacaSinGuardar, { soloPlaca } from '../hooks/usePlacaSinGuardar';
 import { decodificarPerillaUT61EPlus, procesarTramaUT61EPlus, enviarComandoDMM } from '../lib/ut61eProtocol';
 import { sanitizarYMigrarModeloAStorage, deduplicarImagenesModelo, rehidratarImagenesModelo } from '../lib/storageHelper';
 import { useMCMeter } from '../hooks/useMCMeter';
@@ -1722,6 +1723,7 @@ export default function AppDiagnostico() {
           const parsed = JSON.parse(localBackup);
           if ((!modConBateria.boardviewComponentes || modConBateria.boardviewComponentes.length === 0) && parsed.componentes) {
             modConBateria.boardviewComponentes = parsed.componentes;
+            if (parsed.componentes.length > 0) placaSinGuardar.marcar(mod.id, soloPlaca(mod)); // estaba solo en este navegador
           }
           if (!modConBateria.boardviewImagenPlacaCaraA && parsed.imagenPlacaCaraA) {
             modConBateria.boardviewImagenPlacaCaraA = parsed.imagenPlacaCaraA;
@@ -2544,10 +2546,12 @@ export default function AppDiagnostico() {
   );
 
   const [guardandoBoardview, setGuardandoBoardview] = useState(false);
+  const placaSinGuardar = usePlacaSinGuardar(modeloActivo?.id);
 
   const guardarBoardviewDB = async (payload) => {
     if (!modeloActivo) return;
     setGuardandoBoardview(true);
+    const version = placaSinGuardar.versionActual();
 
     let nuevosComp = [];
     let nuevaPlacaCaraA = '';
@@ -2604,43 +2608,18 @@ export default function AppDiagnostico() {
 
     try {
       await guardarModeloActualDB(modeloActualizado, true);
-      if (typeof descartarCambiosBoardview === 'function') {
-        descartarCambiosBoardview();
-      }
+      placaSinGuardar.guardado(version, soloPlaca(modeloActualizado));
       const compsA = nuevosComp.filter(c => (c.cara || 'A') === 'A').length;
       const compsB = nuevosComp.filter(c => c.cara === 'B').length;
       return { ok: true, sector: nuevoSector, compsA, compsB };
     } catch (err) {
       console.error("Error al guardar Boardview en Firestore:", err);
+      placaSinGuardar.marcar(modeloActivo.id, soloPlaca(modeloActivo));
       return { ok: false, error: err?.message || String(err) };
     } finally {
       setGuardandoBoardview(false);
     }
   };
-
-  const boardviewDataParaAutoSave = useMemo(() => {
-    if (!modeloActivo) return null;
-    return {
-      sectores: modeloActivo.boardviewSectores || null,
-      componentes: modeloActivo.boardviewComponentes || [],
-      imagenPlacaCaraA: modeloActivo.boardviewImagenPlacaCaraA || modeloActivo.boardviewImagenPlaca || '',
-      imagenPlacaCaraB: modeloActivo.boardviewImagenPlacaCaraB || '',
-      imagenEsquema: modeloActivo.boardviewImagenEsquema || '',
-      sector: modeloActivo.boardviewSector || 'Placa Completa'
-    };
-  }, [modeloActivo?.id, modeloActivo?.boardviewSectores, modeloActivo?.boardviewComponentes, modeloActivo?.boardviewImagenPlacaCaraA, modeloActivo?.boardviewImagenPlacaCaraB, modeloActivo?.boardviewImagenPlaca, modeloActivo?.boardviewImagenEsquema, modeloActivo?.boardviewSector]);
-
-  const {
-    cambiosPendientes: cambiosPendientesBoardview,
-    guardando: autoGuardandoBoardview,
-    ultimaSincronizacion: ultimaSincBoardview,
-    sincronizarAhora: sincronizarBoardviewAhora,
-    descartarCambios: descartarCambiosBoardview
-  } = useAutoSave(
-    modeloActivo ? `boardview_borrador_${modeloActivo.id}` : null,
-    boardviewDataParaAutoSave,
-    guardarModeloActualDB
-  );
 
   const abrirLibreria = () => {
     setLibreriaVisible(true);
@@ -5182,7 +5161,11 @@ export default function AppDiagnostico() {
                 modeloId={modeloActivo.id}
                 puedeEditar={puedeEditarHardware}
                 modoInicial={modoInicialBoardview}
-                onCerrar={() => {
+                onCerrar={(descartar = false) => {
+                  if (descartar) {
+                    const antes = placaSinGuardar.descartar();
+                    if (antes) setModeloActivo(prev => ({ ...prev, ...antes }));
+                  }
                   setModalBoardviewAbierto(false);
                   setSectorInicialBoardviewOverride(null);
                 }}
@@ -5199,6 +5182,7 @@ export default function AppDiagnostico() {
                 onDesconectarUsb={desconectarMultimetroUSB}
                 onCambios={(payload) => {
                   if (payload && typeof payload === 'object') {
+                    if (!payload.yaGuardado) placaSinGuardar.marcar(modeloActivo.id, soloPlaca(modeloActivo));
                     setModeloActivo(prev => ({
                       ...prev,
                       ...(payload.sectores !== undefined ? { boardviewSectores: payload.sectores } : {}),
@@ -5216,9 +5200,8 @@ export default function AppDiagnostico() {
                 onCambiarEscala={(nuevaEscala) => setEscalaIc(nuevaEscala)}
                 tiposCustom={tiposCustom}
                 setTiposCustom={setTiposCustom}
-                guardando={guardandoBoardview || autoGuardandoBoardview}
-                cambiosPendientes={cambiosPendientesBoardview}
-                ultimaSincronizacion={ultimaSincBoardview}
+                guardando={guardandoBoardview}
+                cambiosPendientes={placaSinGuardar.sinGuardar}
                 onGuardar={guardarBoardviewDB}
               />
             </div>

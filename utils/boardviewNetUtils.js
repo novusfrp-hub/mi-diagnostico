@@ -5,6 +5,9 @@
  * Normaliza un nombre de red para comparación consistente
  * Convierte a mayúsculas, recorta espacios y reemplaza secuencias de espacios por guión bajo.
  */
+/** Número del pin como lo llama el esquema (`pin`); si no se conoce, el del pad en la placa. */
+export const etiquetaPad = (pad) => String(pad.pin ?? pad.id);
+
 export function normalizarNetName(netName) {
   if (!netName || typeof netName !== 'string') return '';
   return netName.trim().toUpperCase().replace(/\s+/g, '_');

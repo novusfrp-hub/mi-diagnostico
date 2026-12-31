@@ -400,7 +400,7 @@ function leerTrazos({ textos, trazos }, piezas) {
     const r = red.raiz(c.toca);
     if (!cuerpos.has(r)) cuerpos.set(r, { b: miembros.get(r).map((j) => segs[j].b).reduce(abarcar), patas: [], conNumero: 0 });
     const o = cuerpos.get(r);
-    o.patas.push({ ...c, num: deNumero.has(i) ? numeros[deNumero.get(i)].texto : '' });
+    o.patas.push({ ...c, num: deNumero.has(i) ? numeros[deNumero.get(i)].texto : '', sitio: numeros[deNumero.get(i)] });
     if (deNumero.has(i)) o.conNumero += 1;
   });
   const chips = [...cuerpos.values()].filter((o) => o.conNumero > 0).map((o) => ({ ...o, chip: true }));
@@ -439,7 +439,7 @@ function leerTrazos({ textos, trazos }, piezas) {
     if (!de.has(i)) return;
     const ref = pieza(conCuerpo[de.get(i)].texto);
     if (s.chip) {
-      s.patas.filter((c) => c.num).forEach((c) => pin(c.cable, { ref, num: c.num }));
+      s.patas.filter((c) => c.num).forEach((c) => pin(c.cable, { ref, num: c.num, sitio: c.sitio }));
     } else if (!dudosos.has(i)) {
       s.cables.forEach((c, k) => pin(c, { ref, num: '', lado: k + 1, libre: true }));
     }

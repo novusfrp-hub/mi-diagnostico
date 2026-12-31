@@ -56,10 +56,3 @@ export async function bajarDeNube(id, ficha, onAvance = () => {}) {
   if (archivo.size !== ficha.bytes) throw new Error('El esquema en línea está incompleto.');
   return archivo;
 }
-
-export async function borrarDeNube(id) {
-  const ficha = await consultarNube(id);
-  if (!ficha) return;
-  await deleteDoc(fichaDe(id));
-  await borrarPartes(id, ficha);
-}

@@ -10,7 +10,8 @@ import {
   esRedPropagable,
   extraerValorPad,
   normalizarConectoresFpc,
-  obtenerValoresPinFpc
+  obtenerValoresPinFpc,
+  etiquetaPad
 } from '../../utils/boardviewNetUtils';
 import { detectarFamiliaSemanticaNet } from '../../utils/lineColorTheme';
 import { lineasPendientes, puntosDeLinea } from '../../utils/lineasPieza';
@@ -66,6 +67,7 @@ function evaluarEstadoPad(pad, escala) {
 }
 
 export default function InspectorConsultaPro({
+  pinLeido = null, // número que el esquema abierto da al pad elegido
   componentes = [],
   otraPlaca = null, // { nombre, componentes } placa unida a esta, si también está a la vista
   compActivo = null,
@@ -122,6 +124,8 @@ export default function InspectorConsultaPro({
     if (!padActivo) return null;
     return detectarFamiliaSemanticaNet(padActivo.netName || padActivo.tipo, padActivo, themeColores);
   }, [padActivo, activeNetName, themeColores]);
+  // Si la placa todavía numera distinto, se dicen los dos números para no confundirlos
+  const pinActivo = padActivo && (pinLeido && pinLeido !== etiquetaPad(padActivo) ? `Pin ${pinLeido} en el esquema (pad ${etiquetaPad(padActivo)} de la placa)` : `Pin ${etiquetaPad(padActivo)}`);
   const porConfirmar = useMemo(() => lineasPendientes(compActivo).length > 0, [compActivo]);
   const irAPunto = (comp, pad) => {
     const red = pad ? null : lineasPendientes(comp).find((p) => normalizarNetName(p.red) === netNorm)?.red;
@@ -165,7 +169,7 @@ export default function InspectorConsultaPro({
           vistos.add(key);
           resultado.push({
             key,
-            titulo: pad ? `${comp.nombre}.${pad.id}` : comp.nombre,
+            titulo: pad ? `${comp.nombre}.${etiquetaPad(pad)}` : comp.nombre,
             subtitulo: `${comp.tipo} · ${placa || `Cara ${comp.cara || 'A'}`}`,
             comp,
             pad
@@ -378,7 +382,7 @@ export default function InspectorConsultaPro({
                         }}
                       >
                         <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.76rem', fontWeight: 600 }}>
-                          {comp.nombre}.{pad.id}
+                          {comp.nombre}.{etiquetaPad(pad)}
                         </span>
                         <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.74rem', color: '#ef4444', fontWeight: 700 }}>
                           {valAct} {escalaCfg.unidad}
@@ -413,7 +417,7 @@ export default function InspectorConsultaPro({
                       >
                         <div>
                           <div style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.76rem', fontWeight: 600 }}>
-                            {comp.nombre}.{pad.id}
+                            {comp.nombre}.{etiquetaPad(pad)}
                           </div>
                           <div style={{ fontSize: '0.67rem', color: '#8b92a5' }}>
                             Ref: {valSano}
@@ -530,7 +534,7 @@ export default function InspectorConsultaPro({
                 )}
               </div>
               <div style={{ fontSize: '0.72rem', color: '#8b92a5', marginTop: '3px' }}>
-                Cara {compActivo.cara || 'A'}{padActivo && !porConfirmar ? ` · Pin ${padActivo.id}` : ''}{compActivo.bolasEsquema ? ' · posición aproximada' : ''}
+                Cara {compActivo.cara || 'A'}{padActivo && !porConfirmar ? ` · ${pinActivo}` : ''}{compActivo.bolasEsquema ? ' · posición aproximada' : ''}
               </div>
             </div>
 
@@ -727,7 +731,7 @@ export default function InspectorConsultaPro({
                         >
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0 }}>
                             <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.76rem', fontWeight: 600, color: esActual ? '#fca5a5' : '#f3f4f6' }}>
-                              {comp.nombre}{pad ? `.${pad.id}` : ''}
+                              {comp.nombre}{pad ? `.${etiquetaPad(pad)}` : ''}
                             </span>
                             <span style={{ fontSize: '0.67rem', color: '#8b92a5' }}>
                               {desc}{placa ? ` · ${placa}` : (comp.cara && comp.cara !== (compActivo.cara || 'A')) ? ` · Cara ${comp.cara}` : ''}
@@ -850,7 +854,7 @@ export default function InspectorConsultaPro({
                             justifyContent: 'space-between'
                           }}
                         >
-                          <span>{comp.nombre}{pad ? `.${pad.id}` : ' · por confirmar'}</span>
+                          <span>{comp.nombre}{pad ? `.${etiquetaPad(pad)}` : ' · por confirmar'}</span>
                           <span style={{ color: '#6b7280', fontSize: '0.66rem' }}>{placa || `Cara ${comp.cara || 'A'}`}</span>
                         </button>
                       );

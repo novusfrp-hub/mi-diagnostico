@@ -3,6 +3,7 @@
 // Sigue al cursor escribiendo su posición en el nodo, sin redibujar la placa en cada mousemove.
 
 import React, { useLayoutEffect, useRef } from 'react';
+import { etiquetaPad } from '../../utils/boardviewNetUtils';
 
 const MONO = "Consolas, 'JetBrains Mono', monospace";
 const ESCALAS = [
@@ -91,7 +92,7 @@ export default function TooltipPad({ comp, pad, familia, escala, padsEnLinea, cu
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
         <span style={{ fontFamily: MONO, fontSize: '13px', fontWeight: 600, color: '#f3f4f6', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {comp.nombre}.{pad.id}
+          {comp.nombre}.{etiquetaPad(pad)}
         </span>
         <span style={{ fontSize: '11px', color: '#8b92a5', whiteSpace: 'nowrap' }}>{String(comp.tipo).replace(/_/g, ' ')}</span>
       </div>

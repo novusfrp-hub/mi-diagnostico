@@ -130,7 +130,9 @@ function numeracionesValidas(comp, pines) {
   const n = comp.pads.length;
   // Un plano que no marca GND no sirve para descartar: los dos sentidos quedan por confirmar
   if ((comp.padsSupuestos || pines.some((p) => p.libre)) && n <= 2 && !comp.pads.some(esGnd)) return n === 1 ? [{ pinDePad: [0] }] : [{ pinDePad: [0, 1] }, { pinDePad: [1, 0] }];
-  const encaja = (pinDePad) => comp.pads.every((p, i) => esGnd(p) === (pines[pinDePad[i]].red === 'GND'));
+  // Pads que el programa dibujó sin saber su orden: ninguno está marcado como GND, así que eso no descarta nada
+  const supuestos = comp.padsSupuestos && n > 2;
+  const encaja = (pinDePad) => comp.pads.every((p, i) => (supuestos && !esGnd(p)) || esGnd(p) === (pines[pinDePad[i]].red === 'GND'));
   if (n === 1) return encaja([0]) ? [{ pinDePad: [0] }] : [];
   if (n === 2) return [[0, 1], [1, 0]].filter(encaja).map((pinDePad) => ({ pinDePad }));
 
@@ -141,7 +143,7 @@ function numeracionesValidas(comp, pines) {
   };
   let candidatas = [];
   const conSuNombre = comp.pads.map((p) => pines.findIndex((q) => q.num === String(p.id))); // bolas que ya se llaman A1, A2...
-  if (pines.every((p) => BOLA.test(p.num)) && conSuNombre.every((i) => i >= 0) && encaja(conSuNombre)) return [{ pinDePad: conSuNombre }];
+  if (!supuestos && (comp.bolasEsquema || pines.every((p) => BOLA.test(p.num))) && conSuNombre.every((i) => i >= 0) && encaja(conSuNombre)) return [{ pinDePad: conSuNombre }];
   if (pines.every((p) => BOLA.test(p.num)) && new Set(pines.map((p) => p.num)).size === n) {
     candidatas = [...numeracionesBga(comp.pads, pines)].map(({ espejo, orden }) => ({ espejo, pinDePad: invertir(orden, pines.map((_, i) => i)) }));
   } else {
@@ -150,7 +152,12 @@ function numeracionesValidas(comp, pines) {
       candidatas = [...numeracionesCorridas(comp.pads, n)].map((c) => ({ espejo: c.espejo, pinDePad: invertir(c.orden, orden.map((o) => o[1])) }));
     }
   }
-  return candidatas.filter((c) => encaja(c.pinDePad));
+  const uno = supuestos && comp.esquinaGuia ? pines.findIndex((p) => p.num === '1') : -1;
+  const enSuEsquina = ({ pinDePad }) => {
+    const [x, y] = centro(comp.pads[pinDePad.indexOf(uno)]);
+    return (y < comp.h / 2 ? 'T' : 'B') + (x < comp.w / 2 ? 'L' : 'R') === comp.esquinaGuia;
+  };
+  return candidatas.filter((c) => encaja(c.pinDePad) && (uno < 0 || enSuEsquina(c)));
 }
 
 /** Un pad ya nombrado con una línea de su pieza descarta las numeraciones que le darían otra. */
@@ -162,6 +169,17 @@ function segunLineasPuestas(comp, pines, validas) {
   return quedan.length > 0 ? quedan : validas;
 }
 
+/** Número que el esquema da a cada pad: Map id del pad -> número, o null si queda alguna duda. */
+export function pinesDePads(comp, pines) {
+  if (!comp?.pads?.length || pines?.length !== comp.pads.length) return null;
+  return numerar(comp, pines, segunLineasPuestas(comp, pines, numeracionesValidas(comp, pines)));
+}
+function numerar(comp, pines, validas) {
+  // Los pines que se confunden entre sí pero van a la misma línea dan igual: vale cualquiera de sus órdenes
+  if (validas.length === 0 || pines.some((p) => !p.num) || !comp.pads.every((_, i) => validas.every((v) => pines[v.pinDePad[i]].red === pines[validas[0].pinDePad[i]].red))) return null;
+  return new Map(comp.pads.map((p, i) => [p.id, pines[validas[0].pinDePad[i]].num]));
+}
+
 /** Condensadores de cuatro patas (iPhone) dibujados con dos pads: cuentan sus dos líneas. */
 function enDosExtremos(comp, pines) {
   if (!pines || !comp.padsSupuestos || comp.pads.length !== 2 || pines.length < 3) return pines;
@@ -170,7 +188,8 @@ function enDosExtremos(comp, pines) {
 }
 
 /**
- * Cruza la placa con el esquema: { asignaciones: [{ comp, pad, red }], pendientes: [{ comp, opciones }], resumen }.
+ * Cruza la placa con el esquema: { asignaciones: [{ comp, pad, red }], numeros: Map id de la pieza -> Map id del
+ * pad -> su número en el esquema, pendientes: [{ comp, opciones }], resumen }.
  * Cada opción de una pieza pendiente es una lista con la línea de cada pad, en su orden.
  * Nunca propone cambios en pads que ya tienen línea.
  */
@@ -201,6 +220,7 @@ export function cruzarEsquema(componentes, redes) {
 
   const asignaciones = [];
   const pendientes = [];
+  const numeros = new Map();
   casos.forEach(({ comp, pines, validas }) => {
     const [normal, volteado] = votos.get(comp.cara) || [0, 0];
     const claro = Math.max(normal, volteado) >= 2 && Math.min(normal, volteado) <= Math.max(normal, volteado) * 0.1;
@@ -217,15 +237,22 @@ export function cruzarEsquema(componentes, redes) {
       const distintas = new Map(utiles.map((v) => v.pinDePad.map((k) => pines[k].red)).map((o) => [o.join('|'), o]));
       pendientes.push({ comp, opciones: [...distintas.values()] });
     }
+    if (comp.pads.length > 2) {
+      const nums = numerar(comp, pines, utiles);
+      if (nums) numeros.set(comp.id, nums);
+    }
     if (dudosos === 0) resumen.completas += 1;
     else if (dudosos < comp.pads.length) resumen.parciales += 1;
     else resumen.dudosas.push(comp.nombre);
   });
-  return { asignaciones, pendientes, resumen };
+  return { asignaciones, numeros, pendientes, resumen };
 }
 
-/** Pone las líneas propuestas. `categoriaDe(red)` decide la familia; si la línea ya existía, manda la suya. */
-export function aplicarAsignaciones(componentes, asignaciones, categoriaDe) {
+/**
+ * Pone las líneas propuestas. `categoriaDe(red)` decide la familia; si la línea ya existía, manda la suya.
+ * Con `numeros`, cada pad guarda además en `pin` el número que le da el esquema, si no es el que ya tenía.
+ */
+export function aplicarAsignaciones(componentes, asignaciones, categoriaDe, numeros = null) {
   const categorias = new Map();
   componentes.forEach((c) => c.pads.forEach((p) => {
     const red = normalizarNetName(p.netName);
@@ -234,10 +261,12 @@ export function aplicarAsignaciones(componentes, asignaciones, categoriaDe) {
   const porPieza = new Map();
   asignaciones.forEach(({ comp, pad, red }) => porPieza.set(comp.id, (porPieza.get(comp.id) || new Map()).set(pad.id, red)));
   return componentes.map((comp) => {
-    const nuevas = porPieza.get(comp.id);
-    if (!nuevas) return comp;
+    const nuevas = porPieza.get(comp.id) || new Map();
+    const nums = numeros?.get(comp.id);
+    if (nuevas.size === 0 && !nums) return comp;
     const { lineas, ...resto } = comp;
-    const pads = comp.pads.map((pad) => {
+    const pads = comp.pads.map((original) => {
+      const pad = nums ? conPin(original, nums.get(original.id)) : original;
       const red = nuevas.get(pad.id);
       if (!red || !sinNombre(pad)) return pad;
       if (!categorias.has(red)) categorias.set(red, categoriaDe(red));
@@ -247,18 +276,29 @@ export function aplicarAsignaciones(componentes, asignaciones, categoriaDe) {
   });
 }
 
+function conPin(pad, num) {
+  const { pin, ...resto } = pad;
+  if (num === String(pad.id)) return pin === undefined ? pad : resto;
+  return pin === num ? pad : { ...resto, pin: num };
+}
+
 /**
  * Todo lo que un esquema aporta a una placa: bolas de los chips sin pads, líneas seguras en su pad y, en las
  * piezas dudosas, la lista de sus líneas. `resumen.conLista`: piezas sin pads que solo llevan esa lista.
+ * `resumen.numeradas`: piezas que pasan a usar los números de pin del esquema.
  */
 export function aplicarEsquema(componentes, redes, categoriaDe) {
   const conBolas = ponerBolas(componentes, redes, categoriaDe);
-  const { asignaciones, pendientes, resumen } = cruzarEsquema(conBolas.componentes, redes);
+  const { asignaciones, numeros, pendientes, resumen } = cruzarEsquema(conBolas.componentes, redes);
   const { chips, bolas } = conBolas;
+  const conLineas = aplicarAsignaciones(conBolas.componentes, asignaciones, categoriaDe, numeros);
+  const numeradas = conLineas
+    .filter((c, i) => c.pads.some((p, j) => p.pin !== conBolas.componentes[i].pads[j].pin))
+    .map((c) => c.nombre);
   return {
-    componentes: anotarLineas(aplicarAsignaciones(conBolas.componentes, asignaciones, categoriaDe), redes),
+    componentes: anotarLineas(conLineas, redes),
     asignaciones,
     pendientes,
-    resumen: { ...resumen, chips, bolas, conLista: resumen.sinPads }
+    resumen: { ...resumen, chips, bolas, conLista: resumen.sinPads, numeradas }
   };
 }

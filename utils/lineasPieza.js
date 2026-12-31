@@ -1,11 +1,13 @@
 // utils/lineasPieza.js
 // Lo que el esquema dice de una pieza cuando no se sabe qué pad lleva cada línea.
 //   - Chips dibujados sin pads: si el esquema nombra sus bolas y el plano marca el pin 1, las bolas se colocan.
+//   - Si los numera 1, 2, 3... se colocan según el encapsulado (patasSupuestas.js); los que no son seguros van sin línea.
 //   - El resto guarda en `lineas` las que tiene, en un texto corto "num:línea num:línea" (sin número si se desconoce).
 // Nada de esto asigna una línea a un pad dudoso: queda pendiente hasta confirmarla.
 
 import { padConLinea } from './asignarLinea';
 import { esRedPropagable, normalizarNetName } from './boardviewNetUtils';
+import { repartirPatas } from './patasSupuestas';
 
 const JEDEC = 'ABCDEFGHJKLMNPRTUVWY'; // sin I, O, Q, S, X, Z
 const TODAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -33,7 +35,8 @@ function bolasDe(comp, pines) {
     const desvio = (ancho / alto) / proporcion;
     return desvio > 0.84 && desvio < 1.19;
   };
-  if (!cuadra(cols / filas) && !(alTresbolillo && cuadra(cols / 2 / (filas * 0.8)))) return null;
+  const lpddr4 = filas === 22 && cols === 12 && cuadra((cols * 0.8) / (filas * 0.65)); // memoria con distinto paso a lo ancho
+  if (!cuadra(cols / filas) && !lpddr4 && !(alTresbolillo && cuadra(cols / 2 / (filas * 0.8)))) return null;
 
   const [px, py] = [ancho / cols, alto / filas];
   const d = Math.max(1, (alTresbolillo ? Math.min(px * 2, Math.hypot(px, py)) : Math.min(px, py)) * 0.6);
@@ -45,14 +48,33 @@ function bolasDe(comp, pines) {
   });
 }
 
-/** Pone las bolas con nombre y línea a los chips que el plano trae sin pads. */
+/** Pines numerados de corrido desde el 1, en orden, o null. */
+function pinesCorridos(pines) {
+  const orden = pines.map((p) => ({ ...p, n: /^\d+$/.test(p.num) ? Number(p.num) : NaN })).sort((a, b) => a.n - b.n);
+  return orden.length > 0 && orden.every((p, k) => p.n === k + 1) ? orden : null;
+}
+
+/** Pone los pines con nombre y línea a los chips y conectores que el plano trae sin pads. */
 export function ponerBolas(componentes, redes, categoriaDe) {
   let chips = 0;
   let bolas = 0;
   const nuevos = componentes.map((comp) => {
     const pines = redes.get(comp.nombre);
-    const sitios = comp.pads.length === 0 && pines ? bolasDe(comp, pines) : null;
-    if (!sitios) return comp;
+    if (comp.pads.length > 0 || !pines) return comp;
+    const sitios = bolasDe(comp, pines);
+    if (!sitios) {
+      const corridos = pinesCorridos(pines);
+      const patas = corridos && repartirPatas(comp, corridos.length);
+      if (!patas) return comp;
+      const { lineas, ...resto } = comp;
+      const linea = ({ red }, pad) => (red && patas.seguro ? padConLinea(pad, red, categoriaDe(red)) : pad);
+      return {
+        ...resto,
+        ...(corridos.length > 1 ? { bolasEsquema: true } : {}),
+        ...(patas.seguro ? {} : { padsSupuestos: 1 }),
+        pads: corridos.map((p, i) => linea(p, { id: p.num, netName: 'SIN_NET', tipo: 'DATA', forma: 'rect', ...patas.sitios[i] }))
+      };
+    }
     chips += 1;
     bolas += sitios.length;
     const { lineas, ...resto } = comp;

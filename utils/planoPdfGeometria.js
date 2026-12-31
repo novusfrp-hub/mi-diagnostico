@@ -138,9 +138,47 @@ export function buscarContorno(cadenas, zona) {
       if (b.w > zona.w * 0.6 && b.h > zona.h * 0.6) candidatas.push({ ...c, area: b.w * b.h });
     });
   });
-  const negro = (c) => /^#0{3,6}$/.test(c.color);
-  candidatas.sort((a, b) => Number(negro(a)) - Number(negro(b)) || b.area - a.area);
+  candidatas.sort((a, b) => Number(esNegro(a.color)) - Number(esNegro(b.color)) || b.area - a.area);
   return candidatas[0]?.pts || [];
+}
+const esNegro = (color) => /^#0{3,6}$/.test(color);
+
+/**
+ * Agujeros grandes de la placa (el de la cámara, sobre todo): líneas cerradas del mismo color que el borde, dentro
+ * de él y sin ninguna pieza en su interior. Si el plano es negro o hay demasiadas (algunos dibujan así las zonas de
+ * soldadura), ese color no distingue nada y se exige un tamaño que ninguna caja suelta tiene.
+ */
+const MAXIMO_HUECOS = 8;
+const HUECO_GRANDE = 0.015; // parte de la placa
+function buscarHuecos(cadenas, contorno, piezas) {
+  if (contorno.length < 4) return [];
+  const lados = (pts) => pts.map(([x, y]) => ({ x, y }));
+  const borde = lados(contorno);
+  const total = caja(contorno);
+  const color = cadenas.find((c) => c.pts.some((p) => contorno.some((q) => cerca(p, q, 0.01))) && caja(c.pts).w + caja(c.pts).h > total.w * 0.01 && cerca(c.pts[0], contorno.find((q) => cerca(c.pts[0], q, 0.01)) || [NaN, NaN], 0.01))?.color;
+  const minimo = total.w * total.h * (esNegro(color) ? HUECO_GRANDE : 0.0008);
+  const centros = piezas.map(({ forma: f }) => ({ x: (f.x1 + f.x2) / 2, y: (f.y1 + f.y2) / 2 }));
+  const deEseColor = cadenas.filter((c) => c.color === color && c.pts.length > 1).map((c) => ({ ...c, pts: [...c.pts] }));
+  const vistos = [];
+  const huecos = unirPorExtremos(deEseColor, 0.1).filter((c) => cerrada(c.pts, 0.5)).map((c) => ({ pts: c.pts, b: caja(c.pts) }))
+    .filter(({ b }) => b.w * b.h > minimo && b.w < total.w * 0.6 && b.h < total.h * 0.9)
+    .filter(({ pts, b }) => {
+      const figura = lados(pts);
+      if (!figura.every((p) => puntoEn(p, borde)) || centros.some((p) => puntoEn(p, figura))) return false;
+      if (vistos.some((v) => Math.abs(v.x1 - b.x1) + Math.abs(v.y2 - b.y2) < total.w * 0.004)) return false; // trazado dos veces
+      vistos.push(b);
+      return true;
+    });
+  const valen = huecos.length > MAXIMO_HUECOS ? huecos.filter(({ b }) => b.w * b.h > total.w * total.h * HUECO_GRANDE) : huecos;
+  return valen.map(({ pts }) => pts);
+}
+function puntoEn({ x, y }, puntos) {
+  let dentro = false;
+  for (let i = 0, j = puntos.length - 1; i < puntos.length; j = i++) {
+    const [a, b] = [puntos[i], puntos[j]];
+    if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) dentro = !dentro;
+  }
+  return dentro;
 }
 
 const ALTO_LETRA = 3; // las tolerancias están pensadas para letras de unos 3 puntos
@@ -217,7 +255,7 @@ function tipoDe(nombre, circular) {
 
 /** Esquina del encapsulado más próxima al punto del pin 1. */
 function esquinaPin1(b, puntos) {
-  const p = puntos.find((c) => c.x > b.x1 && c.x < b.x2 && c.y > b.y1 && c.y < b.y2);
+  const p = puntos.find((c) => c.x > b.x1 && c.x < b.x2 && c.y > b.y1 && c.y < b.y2 && (!c.d || c.d < Math.min(b.w, b.h) * 0.4));
   if (!p) return null;
   return `${p.y < (b.y1 + b.y2) / 2 ? 'T' : 'B'}${p.x < (b.x1 + b.x2) / 2 ? 'L' : 'R'}`;
 }
@@ -419,6 +457,13 @@ export function interpretarPlano(hoja) {
     .map((r) => ({ ...caja(r.pts), lados: r.pts.length }))
     .filter((b) => b.lados > 8 && b.w < total.w * 0.02 && Math.abs(b.w - b.h) < b.w * 0.1)
     .map((b) => ({ x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2 }));
+  // Otros planos la dibujan como un circulito sin rellenar
+  seguidas.forEach((c) => {
+    if (c.pts.length < 9 || !cerrada(c.pts)) return;
+    const b = caja(c.pts);
+    if (b.w < total.w * 0.02 && Math.abs(b.w - b.h) < b.w * 0.1) puntos.push({ x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2, d: b.w });
+  });
+  const huecos = buscarHuecos(seguidas, contorno, piezas).map((pts) => ({ puntos: simplificar(pts, 0.12).map(([x, y]) => ({ x: ex(x), y: ey(y) })) }));
 
   const franja = buscarFranja(seguidas, nombres, total.w);
   const sello = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`; // distinto en cada página
@@ -429,7 +474,7 @@ export function interpretarPlano(hoja) {
     const h = Math.max(6, ey(b.y2) - y);
     const circular = b.lados > 12 && Math.abs(b.w - b.h) < Math.max(b.w, b.h) * 0.05;
     const tipo = tipoDe(nombre, circular);
-    const guia = tipo === 'IC' ? esquinaPin1(b, puntos) : null;
+    const guia = tipo === 'IC' || tipo === 'Conector' ? esquinaPin1(b, puntos) : null;
     const pads = padsDe(nombre, tipo, w, h);
     return {
       id: `pdf_${sello}_${idx}`,
@@ -453,6 +498,7 @@ export function interpretarPlano(hoja) {
     componentes,
     outline: simplificar(contorno, 0.12).map(([x, y]) => ({ x: ex(x), y: ey(y) })),
     escala: escala * k,
+    ...(huecos.length > 0 ? { huecos } : {}),
     ...(franja ? { franja: { nombre: franja.nombre, puntos: simplificar(franja.pts, 0.12).map(([x, y]) => ({ x: ex(x), y: ey(y) })) } } : {}),
     width: Math.round(total.w * escala + MARGEN * 2),
     height: Math.round(total.h * escala + MARGEN * 2),

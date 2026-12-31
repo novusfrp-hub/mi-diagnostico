@@ -5,6 +5,7 @@
 // Datos que se guardan en el sector, dentro de `ensamble` (todo opcional; sin él, el sector funciona como siempre):
 //   ejeB:      la Cara B está dibujada vista por detrás. Un punto x de una cara es ejeB - x en la otra.
 //   agujeros:  [{ x, y, d }] agujeros de la placa, vistos desde la Cara A como el contorno
+//   huecos:    [{ puntos }] agujeros con forma (el de la cámara), también vistos desde la Cara A
 //   franja:    { nombre, cara, puntos } separador entre placas, en coordenadas de su cara
 //   montadaEn: { sector, cara, k, dx, dy } esta placa va encima de esa cara: x' = x * k + dx
 //              { sector, cara, k, junto: true } es una subplaca: va aparte, unida por un flex, y k iguala las escalas
@@ -134,7 +135,8 @@ export function intercambiarCaras({ componentes, contorno, rutasRedes, ensamble 
   const nuevo = ensamble && {
     ...ensamble,
     ...(ensamble.franja ? { franja: { ...ensamble.franja, cara: otra(ensamble.franja.cara) } } : {}),
-    ...(ensamble.agujeros && ensamble.ejeB ? { agujeros: reflejar(ensamble.agujeros, ensamble.ejeB) } : {})
+    ...(ensamble.agujeros && ensamble.ejeB ? { agujeros: reflejar(ensamble.agujeros, ensamble.ejeB) } : {}),
+    ...(ensamble.huecos && ensamble.ejeB ? { huecos: ensamble.huecos.map((h) => ({ puntos: reflejar(h.puntos, ensamble.ejeB) })) } : {})
   };
   return {
     componentes: componentes.map((c) => ({ ...c, cara: otra(c.cara) })),
@@ -191,6 +193,7 @@ export function partesPorPagina(planos) {
       ...placa,
       ensamble: {
         ...(placa.outline.length > 3 ? { ejeB: ejeDe(placa.outline) } : {}),
+        ...(placa.huecos ? { huecos: placa.huecos } : {}),
         ...(placa.franja ? { franja: { ...placa.franja, cara: 'A' } } : {})
       }
     }
@@ -238,11 +241,14 @@ export function juntarPlanos(planos) {
     const franja = otra.placa.franja
       ? { nombre: otra.placa.franja.nombre, cara: 'B', puntos: llevar(otra.placa.franja.puntos, mapa).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })) }
       : (plano.placa.franja ? { ...plano.placa.franja, cara: 'A' } : null);
+    const huecos = plano.placa.huecos || otra.placa.huecos?.map((h) => ({
+      puntos: reflejar(llevar(h.puntos, mapa), ejeDe(plano.placa.outline)).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))
+    }));
     const unida = {
       componentes: [...plano.placa.componentes, ...otra.placa.componentes.map((c) => moverPieza(c, mapa))],
       contorno: plano.placa.outline,
       rutasRedes: plano.placa.rutasRedes,
-      ensamble: { ejeB: ejeDe(plano.placa.outline), ...(franja ? { franja } : {}), ...(mapa.agujeros ? { agujeros: mapa.agujeros } : {}) }
+      ensamble: { ejeB: ejeDe(plano.placa.outline), ...(franja ? { franja } : {}), ...(mapa.agujeros ? { agujeros: mapa.agujeros } : {}), ...(huecos ? { huecos } : {}) }
     };
     if (plano.placa.sinContorno) rodearDosCaras(unida);
     const voltear = franja?.cara === 'B';

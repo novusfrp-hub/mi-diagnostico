@@ -25,6 +25,11 @@ export default function VisorDocumentoSplit({
   selectedCompName = null,
   archivo = null, // File abierto desde el PC; lo guarda el componente padre
   onArchivo,
+  onCerrar, // la X solo cierra el panel: el esquema sigue en el modelo
+  anchoInspector = 0, // px que ocupa el inspector: la placa y el esquema se reparten el resto
+  punto = null, // { comp, pad } elegido en la placa
+  piezas = null,
+  onPinDePad = null,
   destinoDe = null, // qué pieza o línea de la placa nombra un texto del esquema
   onElegirDestino = null
 }) {
@@ -34,7 +39,7 @@ export default function VisorDocumentoSplit({
   const [arrastrandoArchivo, setArrastrandoArchivo] = useState(false);
   const [copiadoTexto, setCopiadoTexto] = useState('');
   const [zoomImg, setZoomImg] = useState(1);
-  const [anchoPorc, setAnchoPorc] = useState(44);
+  const [anchoPorc, setAnchoPorc] = useState(50);
   const fileInputRef = useRef(null);
   const panelRef = useRef(null);
 
@@ -58,14 +63,10 @@ export default function VisorDocumentoSplit({
 
   const cargarArchivoLocal = (file) => {
     if (!file || (!esPdfLocal(file) && !esImagenLocal(file))) return;
+    if (archivo && !window.confirm(`Ya hay un esquema abierto: "${archivo.name || 'esquema del modelo'}".\n\n¿Reemplazarlo por "${file.name}"?`)) return;
     onArchivo(file);
     setFuenteActiva('local');
     setZoomImg(1);
-  };
-
-  const cerrarDocLocal = () => {
-    onArchivo(null);
-    setFuenteActiva('auto');
   };
 
   const copiarTermino = async (texto) => {
@@ -90,7 +91,7 @@ export default function VisorDocumentoSplit({
     const onMove = (ev) => {
       const deltaX = startX - ev.clientX;
       const nuevoAnchoPx = startWidthPx + deltaX;
-      const pct = Math.max(24, Math.min(72, (nuevoAnchoPx / Math.max(300, rectPadre.width)) * 100));
+      const pct = Math.max(24, Math.min(72, (nuevoAnchoPx / Math.max(300, rectPadre.width - anchoInspector)) * 100));
       setAnchoPorc(Math.round(pct * 10) / 10);
     };
     const onUp = () => {
@@ -118,7 +119,7 @@ export default function VisorDocumentoSplit({
       }}
       style={{
         position: 'relative',
-        flex: layoutConsulta === 'esquema' ? 1 : `0 0 ${anchoPorc}%`,
+        flex: layoutConsulta === 'esquema' ? 1 : `0 0 calc((100% - ${anchoInspector}px) * ${anchoPorc / 100})`,
         minWidth: layoutConsulta === 'esquema' ? 0 : '280px',
         height: '100%',
         backgroundColor: '#0b0d11',
@@ -307,11 +308,12 @@ export default function VisorDocumentoSplit({
             <FolderOpen size={12} /> Abrir PDF
           </button>
 
-          {mostrarLocal && (
+          {onCerrar && (
             <button
               type="button"
-              onClick={cerrarDocLocal}
-              title="Quitar este documento del modelo (el archivo de tu PC no se borra)"
+              onClick={onCerrar}
+              title="Cerrar el esquema y ver solo la placa"
+              aria-label="Cerrar el esquema y ver solo la placa"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -345,7 +347,7 @@ export default function VisorDocumentoSplit({
         }}
       >
         {mostrarLocal && docLocal.tipo === 'pdf' && pdfFallido !== archivo ? (
-          <VisorEsquemaPdf archivo={archivo} objetivo={selectedCompName} destinoDe={destinoDe} onElegirDestino={onElegirDestino} onFallo={() => setPdfFallido(archivo)} />
+          <VisorEsquemaPdf archivo={archivo} punto={punto} piezas={piezas} onPinDePad={onPinDePad} destinoDe={destinoDe} onElegirDestino={onElegirDestino} onFallo={() => setPdfFallido(archivo)} />
         ) : mostrarLocal && !docLocal.url ? null : mostrarLocal && docLocal.tipo === 'pdf' ? (
           <iframe
             src={docLocal.url}

@@ -140,13 +140,14 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     categoria: 'vista3d',
     modos: ['Estudio', 'Consulta'],
     atajos: ['Shift', 'Enter', 'Esc'],
-    tags: ['contorno', 'recortar', 'silueta', 'placa', 'bitmap', 'borneo', 'color placa', 'angulos', '45 grados', '90 grados', 'chaflan'],
+    tags: ['contorno', 'recortar', 'silueta', 'placa', 'bitmap', 'borneo', 'color placa', 'angulos', '45 grados', '90 grados', 'chaflan', 'agujero', 'hueco', 'camara', 'corte', 'ranura'],
     resumen: 'Calca la silueta real de la tarjeta sobre la foto para apagar la fotografía y ver un Bitmap vectorial limpio con el color de PCB elegido tanto en 2D como extruido en 3D.',
     pasos: [
       'En Modo Estudio, pulsa "Contorno PCB" en la barra superior.',
       'Haz clic en cada esquina de la placa siguiendo su borde. Mantén presionado Shift para bloquear el trazo a ángulos exactos de 0°, 45° o 90°.',
       'Elige el color de sustrato mate (Carbón IDE, Verde PCB, Azul PCB o Negro Mate) desde los círculos de la barra superior.',
-      'Cierra el contorno haciendo clic en el primer punto verde o pulsando Enter, y luego pulsa Guardar (Ctrl + S).',
+      'Cierra el contorno haciendo clic en el primer punto verde o pulsando Enter, y luego pulsa "Guardar placa" (Ctrl + S).',
+      'Agujero de la cámara u otro hueco: si el plano lo dibuja con la misma línea del borde, sale solo al crear la placa. Si falta, pulsa "Contorno PCB", elige "Agujero" y trázalo igual que el borde. Vale para las dos caras y se ve en 2D y en 3D. "Quitar último agujero" borra el más reciente.',
       'En Modo Consulta, alterna entre "Foto" y "Bitmap" en la barra inferior de 2D o 3D.'
     ]
   },
@@ -206,7 +207,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     pasos: [
       'En Modo Estudio pulsa "PDF/CAD", junto a "Capas / Fotos", y elige a la vez el PDF del plano y el del esquema (con Ctrl + clic). También sirve un solo PDF que traiga las dos cosas, o solo el plano. En la ventana puedes agregar otro PDF o arrastrarlo.',
       'El programa reconoce cuál es cuál, encuentra las páginas de cada cara y muestra una sola revisión: las caras en miniatura, cuántos pads recibirán línea y qué queda por confirmar. Si las caras están al revés, pulsa "Intercambiar caras".',
-      'Pulsa "Usar en este modelo" para dejarla en el sector actual y guarda con Ctrl + S. Si el sector ya tenía piezas, te avisa antes de reemplazarlas. Si quedaron pads por confirmar, se abre el panel que te guía con el multímetro.',
+      'Pulsa "Usar en este modelo" para dejarla en el sector actual. Si estaba vacío, se guarda sola. Si ya tenía piezas, te avisa antes de reemplazarlas y después debes pulsar "Guardar placa". Si quedaron pads por confirmar, se abre el panel que te guía con el multímetro.',
       'Las líneas se leen de los esquemas hechos con OrCAD, a color (Xiaomi, POCO, Moto G60) o en negro (Moto G24), de los de Samsung y de los de iPhone. Los de otras marcas quedan vinculados para consultarlos desde cada pieza. Si el esquema es de otro equipo, te avisa y no lo usa.',
       'Con "Solo ver" se abre como vista temporal, sin tocar el modelo. En la franja superior aparecen las placas encontradas con su número de piezas: pulsa otra para verla. Si dos páginas son caras de la misma placa, se unen solas (mira "Placas de varias partes").',
       'Cada nombre va dentro de su pieza y se ajusta a su tamaño: acerca con la rueda para leer las más pequeñas.',
@@ -215,7 +216,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Para revisarla en 3D pasa a Modo Consulta: la vista temporal sigue abierta. En 3D el alto de cada pieza es aproximado: se calcula por su tipo y su tamaño.',
       'Hay dos clases de plano. Si dibuja los pads (como el del Redmi 9A, cuyos nombres son líneas y no texto), se traen los pads reales de cada pieza, también los de los chips. Los pads del color de tierra quedan como GND y los puntos de prueba con rótulo (VBAT, VBUS, IDDIG...) con ese nombre; el resto, como SIN_NET. Los pines se numeran de izquierda a derecha y de arriba abajo: no es la numeración del fabricante.',
       'Si el plano no trae el borde de la placa, se pone un rectángulo provisional. Calca el real sobre una foto de la placa: mira "Foto guía para calcar el borde".',
-      'Si el plano solo dibuja cajas (como el del Note 20), no trae redes ni pines: las piezas de dos terminales reciben un pad en cada extremo marcado SIN_NET (línea sin identificar) y los chips quedan sin pads. Si además lee el esquema, pone las bolas de los chips BGA con su nombre y su línea, en su sitio aproximado (mira "Líneas de una pieza según el esquema").',
+      'Si el plano solo dibuja cajas (como el del Note 20), no trae redes ni pines: las piezas de dos terminales reciben un pad en cada extremo marcado SIN_NET (línea sin identificar) y los chips quedan sin pads. Si además lee el esquema, pone las bolas de los BGA y las patas de los chips y conectores (FPC) en su sitio aproximado. Cuando no se puede saber cuál es el pin 1, las patas salen sin línea (mira "Líneas de una pieza según el esquema").',
       'Para salir de la vista temporal pulsa "Volver a mi placa". Para conservarla, en Modo Estudio pulsa "Usar en este modelo" (reemplaza el sector actual) y después guarda. Hazlo antes de medir: en la vista temporal no se guardan las mediciones de Diagnóstico. Hazlo en un sector sin foto: las piezas del plano no coinciden con una foto ya cargada.',
       'El plano puede estar al principio, en medio o al final del PDF, y las páginas en cualquier orden. La placa con más piezas queda como principal; si el PDF trae también una subplaca, se guarda aparte (mira "Placas de varias partes").',
       'El PDF debe ser vectorial: un plano escaneado no se puede convertir. Se omiten blindajes y agujeros. Si alguna pieza queda "sin forma reconocible", añádela a mano.'
@@ -234,6 +235,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Abre en Modo Estudio una placa creada desde un plano. Pulsa "Líneas del esquema", elige el PDF del esquema (no el del plano) y pulsa "Leer esquema".',
       'Antes de cambiar nada verás cuántos pads recibirán línea y qué piezas quedan fuera. Si te parece bien, pulsa "Asignar". Ctrl + Z lo deshace todo de una vez. Guarda con Ctrl + S.',
       'Si el plano trae los pads reales, como el del Redmi 9A, no los numera. El programa prueba las posiciones posibles de cada pieza y solo acepta las que hacen coincidir todos los GND del plano con los del esquema.',
+      'En esas piezas la placa pasa a usar los números de pin del esquema: el OVP U1602 del Redmi 9A muestra B3, C2 y C3 en vez de 8, 4 y 7. Si ya tenías la placa, pulsa "Líneas del esquema", "Leer esquema" y "Numerar" o "Asignar". Las piezas en las que no se puede asegurar conservan su número.',
       'Quedan "por confirmar", sobre todo, las resistencias, bobinas y condensadores con una línea distinta en cada lado y sin GND: no se sabe qué pad es cuál. Al pulsar "Asignar" se abre "Pads por confirmar", que te guía con el multímetro (mira ese artículo).',
       'Los pads que ya tenían línea no se tocan. Los pines que el esquema deja sin conectar siguen como SIN_NET.',
       'Un nombre como N_R1902_2 es una unión que el esquema no nombra: es la que llega al pin 2 de R1902.',
@@ -348,12 +350,12 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     tags: ['subir', 'nube', 'en linea', 'online', 'otro pc', 'otra computadora', 'bajar', 'cargar', 'reducir', 'comprimir', 'peso', 'megas', 'mb', 'logos', 'marca de agua', 'pdf', 'esquema', 'automatico', 'firebase', 'sesion'],
     resumen: 'Cargas el PDF una sola vez. El programa lo reduce, comprueba que se lee igual y lo sube junto a la placa. Después, al abrir el modelo en cualquier equipo con tu cuenta, el esquema se carga solo.',
     pasos: [
-      'Carga el PDF como siempre: en Estudio con "PDF/CAD" y "Usar en este modelo", con "Líneas del esquema", o en Consulta con "Placa + esquema" y "Abrir PDF". Abajo ves el avance y, al terminar, "Subido". La placa se guarda aparte, con Ctrl + S.',
+      'Carga el PDF como siempre: en Estudio con "PDF/CAD" y "Usar en este modelo", con "Líneas del esquema", o en Consulta con "Placa + esquema" y "Abrir PDF". Abajo ves el avance y un aviso cuando ya está en línea. Ese aviso es solo del esquema: la placa se guarda aparte, con "Guardar placa".',
       'En otro equipo inicia sesión y abre el modelo. El esquema baja una vez y queda en ese navegador; si alguien lo cambia, baja el nuevo.',
-      'Suben y quitan esquemas las cuentas de editor y de administrador. Los técnicos activos los ven. Si un técnico abre otro PDF, queda solo en su navegador.',
+      'Suben esquemas las cuentas de editor y de administrador. Los técnicos activos los ven. Si un técnico abre otro PDF, queda solo en su navegador.',
       'Se quitan los logos en imagen, los enlaces y los datos ocultos. El texto y el dibujo no cambian: se comparan uno por uno con el original. Un logo que ya forma parte de una foto no se puede quitar.',
       'Las fotos y las páginas escaneadas pierden algo de resolución. Tu PDF original no se toca.',
-      'Cada modelo tiene un solo esquema: cargar otro reemplaza al anterior en todos los equipos. La X lo quita del modelo en todos los equipos, después de confirmarlo.',
+      'Cada modelo tiene un solo esquema: cargar otro reemplaza al anterior en todos los equipos. Te pregunta antes de reemplazarlo. La X solo cierra el panel.',
       'Si falla la conexión, pulsa "Reintentar" o vuelve a abrir el modelo: continúa solo. Un esquema de más de 15 MB ya reducido no se sube.'
     ]
   },
@@ -363,17 +365,19 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     categoria: 'documentos',
     modos: ['Consulta'],
     atajos: ['Clic en un nombre del esquema', 'Ctrl + F', 'Rueda', 'Arrastrar'],
-    tags: ['pdf', 'esquema', 'esquematico', 'documento', 'split', 'dividida', 'clic en el esquema', 'esquema a placa', 'seguir linea', 'saltar', 'ubicar', 'copiar', 'copia rapida', 'buscar pdf', 'arrastrar', 'local'],
-    resumen: 'Al pulsar una pieza de la placa, el esquema en PDF se abre en la página donde aparece y la marca con un recuadro rojo. Al revés, un clic en un nombre del esquema marca esa pieza o esa línea en la placa.',
+    tags: ['pdf', 'esquema', 'esquematico', 'documento', 'split', 'dividida', 'clic en el esquema', 'esquema a placa', 'seguir linea', 'saltar', 'ubicar', 'pin', 'numero de pin', 'numeracion', 'vbus', 'mitad', 'cerrar', 'copiar', 'copia rapida', 'buscar pdf', 'arrastrar', 'local'],
+    resumen: 'Al pulsar una pieza de la placa, el esquema en PDF se abre en la página donde aparece y la marca con un recuadro rojo. Si eliges un pad, se centra en su número de pin. Al revés, un clic en el esquema marca esa pieza, ese pin o esa línea en la placa.',
     pasos: [
-      'En Modo Consulta pulsa "Placa + esquema" y después "Abrir PDF", o arrastra el archivo al panel derecho. Si creaste la placa con "PDF/CAD", ese PDF ya está puesto.',
+      'En Modo Consulta pulsa "Placa + esquema" y después "Abrir PDF", o arrastra el archivo al panel derecho. Si creaste la placa con "PDF/CAD", ese PDF ya está puesto. La placa y el esquema ocupan la mitad cada uno: arrastra la línea del medio para cambiarlo y usa el botón del panel derecho para ver el inspector.',
+      'Pulsa un pad: el esquema se centra en el número de ese pin, aunque la pieza sea la misma. Pulsa un número de pin en el esquema (64, B3...) y se selecciona ese pad en la placa. Si el panel dice "Pin 64 en el esquema (pad 32 de la placa)", esa placa aún usa la numeración del dibujo: mira "Poner las líneas a los pads".',
+      'Si no se puede saber qué pad es un pin, un aviso lo dice en vez de marcar uno al azar.',
       'Pulsa una pieza en 2D o en 3D: el esquema salta a ella. Con solo la placa a la vista, usa "Ver en el esquema" en el panel de selección.',
       'Del esquema a la placa: pasa el cursor sobre el nombre de una pieza o de una línea. Si está en la placa aparece un recuadro azul; haz clic y la placa la marca y la centra, en 2D o en 3D. El esquema no se mueve de sitio.',
       'Las líneas solo responden si los pads de la placa ya las tienen asignadas (mira "Líneas del esquema"). GND no responde, porque está en toda la placa. Si la pieza no está en esta placa, un aviso lo dice.',
       'Si la pieza aparece varias veces o está repartida en partes (U7000-1, U7000-2, o U901A, U901B), pasa de una a otra con las flechas junto a su nombre.',
       'Para buscar una línea u otro texto pulsa Ctrl + F, escríbelo y pulsa Enter. Enter otra vez pasa al siguiente resultado. El botón con el nombre de la pieza te devuelve a ella.',
       'Acerca con la rueda y mueve la hoja arrastrando. El botón de encuadre muestra la página entera.',
-      'El esquema se recuerda para ese modelo en este navegador y se sube reducido (mira "Esquema en línea"). La X lo quita del modelo sin borrar el archivo de tu PC. En una vista temporal solo se recuerda si pulsas "Usar en este modelo".',
+      'El esquema se recuerda para ese modelo en este navegador y se sube reducido (mira "Esquema en línea"). La X cierra el panel y vuelve a la placa sola; no borra nada. En una vista temporal solo se recuerda si pulsas "Usar en este modelo".',
       'Un PDF escaneado se puede ver, pero no permite buscar piezas. También puedes abrir imágenes.'
     ]
   },
@@ -419,6 +423,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Pulsa Ctrl + K (o haz clic en el buscador superior) para filtrar cualquier designador (R1401, TP1) o red (VBUS, I2C). Arriba salen las líneas, con cuántos puntos tienen: al elegir una se marcan todas sus piezas y la placa se encuadra. Debajo salen las piezas.',
       'Pasa el ratón por un pad en 2D para ver su línea, familia, estado y las escalas que tengan valor.',
       'Al seleccionar una línea, usa las flechas ← / → (o los botones < Anterior | Siguiente > abajo) para recorrer cada pad de la red.',
+      'El botón "Hilos" dibuja rectas entre los puntos de una misma línea. "Activa": solo los de la línea elegida. "Todas": los de toda la placa. "Off": ninguno. Son una guía para ver qué va con qué; no son las pistas reales.',
       'Revisa la sección "Dónde medir" en el inspector derecho para ver primero los puntos físicamente más accesibles (TestPoints, FPC y pasivos).',
       'Pulsa "Colores" en la sub-barra para elegir entre el tema clásico o la paleta de 16 familias (gris reservado para GND y rojo coral solo para selección activa).',
       'La misma red tiene el mismo color en Consulta, Diagnóstico y Estudio. En Consulta se ve con "Buses" activado. En Diagnóstico y Estudio, un pad con medición actual cambia a verde (correcto), naranja (alterado) o rojo (corto).'
@@ -452,7 +457,8 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Los .brd de MacBook (820-xxxx) y los GenCAD traen cada pin con su línea: no hace falta esquema ni confirmar pads. En los .brd el tamaño de los pads es aproximado, los pines se numeran por orden y los puntos de prueba sin nombre aparecen como PT1, PT2... De los GenCAD no se traen las pistas.',
       'El archivo se abre como vista temporal: tu placa queda intacta y nada se guarda en el modelo. Pulsa "Volver a mi placa" para recuperarla tal como estaba, con sus pistas, secuencias e historial.',
       'Mientras la vista temporal está abierta no se puede cambiar, reasignar ni eliminar sectores.',
-      'Si editaste la vista temporal, se pide confirmación antes de descartarla. Para quedarte con esa placa, en Modo Estudio pulsa "Usar en este modelo" o Guardar (Ctrl + S). Se pide confirmación antes de reemplazar el sector.'
+      'Si editaste la vista temporal, se pide confirmación antes de descartarla. Para quedarte con esa placa, en Modo Estudio pulsa "Usar en este modelo" o Guardar (Ctrl + S). Se pide confirmación antes de reemplazar el sector; si estaba vacío, se guarda solo.',
+      'En línea se guarda la placa ya convertida (piezas, pads y líneas), no el archivo original: ocupa menos y se abre en cualquier equipo al entrar al modelo. Un modelo admite hasta 1 MB; una placa de MacBook usa unos 0,6 MB. Conserva el archivo original en tu PC.'
     ]
   },
   {
@@ -507,7 +513,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     tags: ['atajos', 'teclado', 'teclas', 'guardar', 'deshacer', 'rehacer', 'rotar', 'eliminar', 'cancelar', 'salir'],
     resumen: 'Resumen rápido de todos los atajos de teclado activos en el visor Boardview.',
     pasos: [
-      'Ctrl + S: Guardar Boardview manualmente en Firebase y respaldo local (Estudio).',
+      'Ctrl + S: Guarda la placa en línea (Estudio). Junto al botón "Guardar placa" se lee "Sin guardar" mientras falte; cuando dice "Placa guardada" ya está en línea. Al cerrar con cambios pendientes pregunta si guardarlos.',
       'Ctrl + Z / Ctrl + Y (o Ctrl + Shift + Z): Deshacer y rehacer cambios en componentes y pistas. Cada arrastre, cambio de tamaño o cambio de nombre cuenta como un solo paso.',
       'Ctrl + K: Abrir buscador rápido de componentes y redes (Modo Consulta).',
       'R: Rota 90° el componente seleccionado o el fantasma del Sello SMD en 1 Clic.',

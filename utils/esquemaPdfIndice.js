@@ -35,6 +35,11 @@ export function crearIndice(paginas) {
       .sort((a, b) => a.pagina - b.pagina || a.clave.localeCompare(b.clave, 'es', { numeric: true }));
   };
 
+  // Los chips grandes van en partes: si el nombre entero solo sale en el plano, valen las partes
+  const deNombre = (clave) => {
+    const enteros = exactos.get(clave) || [];
+    return enteros.some((e) => !e.ubicacion) ? enteros : (porLetra.get(clave) || enteros);
+  };
   const porPagina = new Map();
   entradas.forEach((e) => {
     if (!porPagina.has(e.pagina)) porPagina.set(e.pagina, []);
@@ -45,12 +50,12 @@ export function crearIndice(paginas) {
     /** Textos de una página, con su posición. */
     textosDe: (pagina) => porPagina.get(pagina) || [],
     /** Sitios donde aparece un nombre exacto (pieza o línea). */
-    buscarNombre: (nombre) => preferirEsquema(exactos.get(limpiar(nombre)) || porLetra.get(limpiar(nombre)) || []),
+    buscarNombre: (nombre) => preferirEsquema(deNombre(limpiar(nombre))),
     /** Búsqueda escrita a mano: exacta y, si no hay, cualquier texto que la contenga. */
     buscarTexto(texto) {
       const clave = limpiar(texto);
       if (clave.length < 2) return [];
-      const exacta = preferirEsquema(exactos.get(clave) || porLetra.get(clave) || []);
+      const exacta = preferirEsquema(deNombre(clave));
       return exacta.length > 0 ? exacta : preferirEsquema(entradas.filter((e) => e.clave.includes(clave))).slice(0, 200);
     }
   };
