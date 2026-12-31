@@ -523,6 +523,22 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     ]
   },
   {
+    id: 'libreria-categorias',
+    titulo: 'Categorías de la Librería de Modelos',
+    categoria: 'consulta',
+    modos: ['Consulta', 'Diagnóstico', 'Estudio'],
+    atajos: [],
+    tags: ['categoria', 'libreria', 'modelos', 'marcas', 'celulares', 'telefono', 'computadoras', 'laptop', 'macbook', 'tarjeta de video', 'rtx', 'consolas', 'playstation', 'buscar modelo', 'añadir equipo', 'crear modelo'],
+    resumen: 'Separa los equipos en Celulares, Computadoras, Tarjetas de video y Consolas. Dentro de cada categoría salen solo sus marcas.',
+    pasos: [
+      'Abre "Librería Modelos" y elige la categoría arriba; el número indica cuántos equipos tiene. Después elige la marca y el modelo.',
+      'Una marca puede estar en varias categorías: Apple muestra los iPhone en Celulares y las MacBook en Computadoras.',
+      'En la primera pantalla, "Buscar marca o modelo..." busca en todas las categorías a la vez. Pulsa un resultado para abrirlo.',
+      'Para crear un modelo pulsa "Añadir equipo", elige su categoría y su marca, y escribe el nombre. Si el equipo ya existe, el programa avisa y no lo reemplaza.',
+      'Los modelos anteriores se clasifican solos por su marca y nombre. Si uno quedó mal, ábrelo y cambia la categoría en la lista de arriba, junto a la marca (solo editores). Se guarda al momento.'
+    ]
+  },
+  {
     id: 'atajos-generales',
     titulo: 'Atajos de Teclado Generales',
     categoria: 'atajos',

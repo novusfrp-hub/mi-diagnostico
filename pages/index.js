@@ -30,6 +30,8 @@ import MultimetroMiniHUD from '../components/MultimetroMiniHUD';
 import MarshallSuiteDualHUD from '../components/MarshallSuiteDualHUD';
 import ModalAyudaDocs from '../components/boardview/ModalAyudaDocs';
 import { esCorreoSuperAdmin } from '../utils/rolesUsuario';
+import CatalogoEquipos, { IconoCategoria, SelectorCategoria } from '../components/boardview/CatalogoEquipos';
+import { CATEGORIAS_EQUIPO, categoriaDeEquipo, datosCategoria, marcasDeCategoria, mismaMarca } from '../utils/categoriasEquipo';
 
 const LETRAS_FILAS = [
   'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'R', 'T', 'U', 'V', 'W', 'Y',
@@ -1502,18 +1504,29 @@ export default function AppDiagnostico() {
   const [marcaModoNuevo, setMarcaModoNuevo] = useState('existente'); // 'existente' | 'nueva'
   const [busquedaHardwareDb, setBusquedaHardwareDb] = useState('');
 
-  const marcasDisponibles = useMemo(() => {
-    const map = {};
-    modelosLibreria.forEach(m => {
-      const rawMarca = (m.marca || 'Otras').trim();
-      const key = rawMarca.toUpperCase();
-      if (!map[key]) {
-        map[key] = { nombre: rawMarca, modelos: [] };
-      }
-      map[key].modelos.push(m);
-    });
-    return Object.values(map).sort((a, b) => a.nombre.localeCompare(b.nombre));
-  }, [modelosLibreria]);
+  const [categoriaDb, setCategoriaDb] = useState('celular');
+  const marcasFormulario = modalNuevoDispositivoAbierto ? marcasDeCategoria(modelosLibreria, formNuevoModelo.categoria || categoriaDb) : [];
+
+  const abrirNuevoEquipo = ({ categoria = categoriaDb, marca = '', nombre = '' } = {}) => {
+    const marcas = marcasDeCategoria(modelosLibreria, categoria);
+    setMarcaModoNuevo(marcas.length > 0 ? 'existente' : 'nueva');
+    setFormNuevoModelo({ categoria, marca: marca || marcas[0]?.nombre || '', nombre });
+    setModalNuevoDispositivoAbierto(true);
+  };
+
+  const cambiarCategoriaModelo = async (categoria) => {
+    const id = modeloActivo?.id;
+    if (!id) return;
+    try {
+      await updateDoc(doc(db, 'hardware_db', id), { categoria });
+      setModeloActivo(prev => (prev?.id === id ? { ...prev, categoria } : prev));
+      setModelosLibreria(prev => prev.map(m => (m.id === id ? { ...m, categoria } : m)));
+      setCategoriaDb(categoria);
+    } catch (error) {
+      console.error('Error al cambiar la categoría:', error);
+      alert('No se pudo cambiar la categoría: ' + error.message);
+    }
+  };
   const [imagenFpcVisible, setImagenFpcVisible] = useState(false);
   const [tipoImagenViendo, setTipoImagenViendo] = useState('placa');
   const [modalFpcAbierto, setModalFpcAbierto] = useState(false);
@@ -1751,6 +1764,7 @@ export default function AppDiagnostico() {
 
     setModeloActivo(modConBateria);
     setMarcaDbSeleccionada(modConBateria.marca || null);
+    setCategoriaDb(categoriaDeEquipo(modConBateria));
     setNivelDb('mediciones');
     setFpcActivo(modConBateria.fpcs?.[0] || null);
     setIcActivo(modConBateria.ics?.[0] || null);
@@ -2185,7 +2199,12 @@ export default function AppDiagnostico() {
     e.preventDefault();
     if (!formNuevoModelo.marca || !formNuevoModelo.nombre) return;
     const idUnico = `${formNuevoModelo.marca}_${formNuevoModelo.nombre}`.toLowerCase().replace(/\s+/g, '_');
+    if (modelosLibreria.some(m => m.id === idUnico)) {
+      alert(`"${formNuevoModelo.marca} ${formNuevoModelo.nombre}" ya está en la librería. Búscalo por su nombre.`);
+      return;
+    }
     const nuevoObj = {
+      categoria: formNuevoModelo.categoria || categoriaDb,
       marca: formNuevoModelo.marca,
       nombre: formNuevoModelo.nombre,
       fpcs: [],
@@ -2205,6 +2224,7 @@ export default function AppDiagnostico() {
       setBusquedaHardwareDb('');
       await cargarLibreriaDB();
       setMarcaDbSeleccionada(nuevoObj.marca);
+      setCategoriaDb(nuevoObj.categoria);
       setModeloActivo({ ...nuevoObj, id: idUnico });
       setNivelDb('mediciones');
     } catch (error) {
@@ -3120,8 +3140,8 @@ export default function AppDiagnostico() {
                 {/* BARRA SUPERIOR UNIFICADA DE NAVEGACIÓN Y ACCIONES */}
                 <div style={{ padding: '12px 20px', borderBottom: '1px solid #1f242d', backgroundColor: '#0d1117', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', flexShrink: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    {/* Botón directo de Inicio para volver inmediatamente al catálogo de marcas */}
-                    {nivelDb !== 'marcas' && (
+                    {/* Botón directo de Inicio; en la lista de modelos ya está "Volver a Marcas" */}
+                    {nivelDb === 'mediciones' && (
                       <button
                         onClick={() => {
                           setNivelDb('marcas');
@@ -3171,12 +3191,22 @@ export default function AppDiagnostico() {
                         title="Ir al inicio de Marshall Hardware Suite"
                       >
                         <Cpu size={20} color="#8b5cf6" />
-                        <span style={{ color: '#fff', fontSize: '0.92rem', fontWeight: '800', letterSpacing: '0.03em' }}>MARSHALL HARDWARE SUITE</span>
-                        <span style={{ fontSize: '0.62rem', background: 'rgba(139, 92, 246, 0.25)', color: '#c084fc', border: '1px solid rgba(139, 92, 246, 0.4)', padding: '1px 6px', borderRadius: '4px', fontWeight: 'bold' }}>MHS PRO</span>
+                        {nivelDb !== 'mediciones' && (
+                          <>
+                            <span style={{ color: '#fff', fontSize: '0.92rem', fontWeight: '800', letterSpacing: '0.03em' }}>MARSHALL HARDWARE SUITE</span>
+                            <span style={{ fontSize: '0.62rem', background: 'rgba(139, 92, 246, 0.25)', color: '#c084fc', border: '1px solid rgba(139, 92, 246, 0.4)', padding: '1px 6px', borderRadius: '4px', fontWeight: 'bold' }}>MHS PRO</span>
+                          </>
+                        )}
                       </div>
                       {marcaDbSeleccionada && (
                         <>
-                          <span style={{ color: '#4b5563', fontSize: '1rem' }}>/</span>
+                          <span style={{ color: '#8b92a5', fontSize: '1rem' }}>/</span>
+                          {nivelDb === 'mediciones' && modeloActivo && puedeEditarHardware ? (
+                            <SelectorCategoria valor={categoriaDeEquipo(modeloActivo)} onCambiar={cambiarCategoriaModelo} />
+                          ) : (
+                            <span style={{ color: '#cbd5e1', fontSize: '12px' }}>{datosCategoria(categoriaDb).plural}</span>
+                          )}
+                          <span style={{ color: '#8b92a5', fontSize: '1rem' }}>/</span>
                           <span
                             onClick={() => { if (nivelDb === 'mediciones') { setNivelDb('modelos'); setBusquedaHardwareDb(''); } }}
                             style={{ color: '#c084fc', fontWeight: 'bold', fontSize: '0.9rem', cursor: nivelDb === 'mediciones' ? 'pointer' : 'default', padding: '2px 6px', borderRadius: '4px' }}
@@ -3202,7 +3232,7 @@ export default function AppDiagnostico() {
                           type="text"
                           value={busquedaHardwareDb}
                           onChange={(e) => setBusquedaHardwareDb(e.target.value)}
-                          placeholder={nivelDb === 'marcas' ? 'Buscar marca...' : `Buscar modelo en ${marcaDbSeleccionada}...`}
+                          placeholder={nivelDb === 'marcas' ? 'Buscar marca o modelo...' : `Buscar modelo en ${marcaDbSeleccionada}...`}
                           style={{ width: '100%', padding: '7px 28px 7px 32px', backgroundColor: '#161920', border: '1px solid #1f242d', borderRadius: '8px', color: 'white', fontSize: '0.82rem', outline: 'none' }}
                         />
                         {busquedaHardwareDb && (
@@ -3222,17 +3252,10 @@ export default function AppDiagnostico() {
                           {esSuperAdmin ? ' SUPER ADMIN' : ' EDITOR'}
                         </span>
                         <button
-                          onClick={() => {
-                            setMarcaModoNuevo(marcaDbSeleccionada ? 'existente' : (marcasDisponibles.length > 0 ? 'existente' : 'nueva'));
-                            setFormNuevoModelo({
-                              marca: marcaDbSeleccionada || (marcasDisponibles[0]?.nombre || ''),
-                              nombre: ''
-                            });
-                            setModalNuevoDispositivoAbierto(true);
-                          }}
+                          onClick={() => abrirNuevoEquipo({ marca: marcaDbSeleccionada || '' })}
                           style={{ background: '#162032', color: 'white', border: 'none', padding: '7px 14px', borderRadius: '8px', fontWeight: 'bold', fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: 'none' }}
                         >
-                          <Plus size={15} /> + Añadir Teléfono
+                          <Plus size={15} /> Añadir equipo
                         </button>
                       </div>
                     ) : (
@@ -3316,116 +3339,24 @@ export default function AppDiagnostico() {
                   </div>
                 </div>
 
-                {/* NIVEL 1: DASHBOARD COMPLETO DE MARCAS (COMPACTO ~1/4 DE TAMAÑO) */}
-                {nivelDb === 'marcas' && (() => {
-                  const marcasFiltradas = marcasDisponibles.filter(m =>
-                    m.nombre.toLowerCase().includes(busquedaHardwareDb.toLowerCase().trim())
-                  );
-                  const totalModelosRegistrados = marcasDisponibles.reduce((acc, m) => acc + (m.modelos?.length || 0), 0);
-
-                  return (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '18px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                        <div>
-                          <h2 style={{ color: '#fff', fontSize: '1.25rem', margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '800' }}>
-                            <Smartphone size={22} color="#38bdf8" /> Marcas de Dispositivos
-                          </h2>
-                          <p style={{ color: '#9ca3af', fontSize: '0.8rem', margin: 0 }}>
-                            Selecciona una marca para explorar sus modelos o añade nuevos equipos.
-                          </p>
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                          <div style={{ background: '#161920', border: '1px solid #1f242d', padding: '5px 12px', borderRadius: '10px', textAlign: 'center' }}>
-                            <span style={{ color: '#c084fc', fontSize: '1rem', fontWeight: 'bold' }}>{marcasDisponibles.length}</span>
-                            <span style={{ color: '#9ca3af', fontSize: '0.7rem', marginLeft: '6px', fontWeight: '600' }}>Marcas</span>
-                          </div>
-                          <div style={{ background: '#161920', border: '1px solid #1f242d', padding: '5px 12px', borderRadius: '10px', textAlign: 'center' }}>
-                            <span style={{ color: '#38bdf8', fontSize: '1rem', fontWeight: 'bold' }}>{totalModelosRegistrados}</span>
-                            <span style={{ color: '#9ca3af', fontSize: '0.7rem', marginLeft: '6px', fontWeight: '600' }}>Modelos</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Rejilla compacta de marcas: ~1/4 del tamaño anterior pero con ancho suficiente para marcas largas */}
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))', gap: '10px' }}>
-                        {marcasFiltradas.map(m => (
-                          <div
-                            key={m.nombre}
-                            onClick={() => {
-                              setMarcaDbSeleccionada(m.nombre);
-                              setNivelDb('modelos');
-                              setBusquedaHardwareDb('');
-                            }}
-                            style={{
-                              backgroundColor: '#161e2e',
-                              border: '1px solid #2d3748',
-                              borderRadius: '10px',
-                              padding: '10px 12px',
-                              cursor: 'pointer',
-                              transition: 'all 0.15s ease',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: '8px',
-                              boxShadow: '0 2px 6px rgba(0,0,0,0.25)'
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.borderColor = '#8b5cf6';
-                              e.currentTarget.style.transform = 'translateY(-2px)';
-                              e.currentTarget.style.boxShadow = '0 6px 14px rgba(139, 92, 246, 0.25)';
-                              e.currentTarget.style.backgroundColor = '#1c2538';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.borderColor = '#2d3748';
-                              e.currentTarget.style.transform = 'translateY(0)';
-                              e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.25)';
-                              e.currentTarget.style.backgroundColor = '#161e2e';
-                            }}
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                              <div style={{ width: '28px', height: '28px', borderRadius: '7px', background: 'rgba(139, 92, 246, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#c084fc', flexShrink: 0 }}>
-                                <Smartphone size={15} />
-                              </div>
-                              <span style={{ color: 'white', fontSize: '0.88rem', fontWeight: 'bold', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {m.nombre}
-                              </span>
-                            </div>
-                            <span style={{ fontSize: '0.7rem', fontWeight: 'bold', background: '#111317', color: '#38bdf8', padding: '2px 7px', borderRadius: '10px', border: '1px solid #1f242d', flexShrink: 0 }}>
-                              {m.modelos.length}
-                            </span>
-                          </div>
-                        ))}
-
-                        {marcasFiltradas.length === 0 && (
-                          <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px 20px', backgroundColor: '#161e2e', borderRadius: '12px', border: '1px dashed #1f242d' }}>
-                            <Smartphone size={36} style={{ opacity: 0.3, marginBottom: '10px', color: '#8b5cf6' }} />
-                            <h4 style={{ color: '#d1d5db', margin: '0 0 6px 0', fontSize: '1rem' }}>
-                              {busquedaHardwareDb ? `No se encontraron marcas para "${busquedaHardwareDb}"` : 'No hay marcas en la base de datos'}
-                            </h4>
-                            <p style={{ fontSize: '0.8rem', color: '#9ca3af', maxWidth: '360px', margin: '0 auto 12px auto' }}>
-                              {busquedaHardwareDb ? 'Prueba con otro término o crea una nueva marca.' : 'Comienza añadiendo tu primer dispositivo a la base de datos.'}
-                            </p>
-                            <button
-                              onClick={() => {
-                                setMarcaModoNuevo('nueva');
-                                setFormNuevoModelo({ marca: busquedaHardwareDb || '', nombre: '' });
-                                setModalNuevoDispositivoAbierto(true);
-                              }}
-                              style={{ backgroundColor: '#8b5cf6', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem' }}
-                            >
-                              <Plus size={15} /> Crear Teléfono Ahora
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
+                {/* NIVEL 1: CATEGORÍAS, MARCAS Y BÚSQUEDA EN TODA LA LIBRERÍA */}
+                {nivelDb === 'marcas' && (
+                  <CatalogoEquipos
+                    modelos={modelosLibreria}
+                    categoria={categoriaDb}
+                    busqueda={busquedaHardwareDb}
+                    puedeEditar={puedeEditarHardware}
+                    onCategoria={(id) => { setCategoriaDb(id); setBusquedaHardwareDb(''); }}
+                    onMarca={(marca) => { setMarcaDbSeleccionada(marca); setNivelDb('modelos'); setBusquedaHardwareDb(''); }}
+                    onModelo={(mod) => { seleccionarModeloLibreria(mod); setBusquedaHardwareDb(''); }}
+                    onAgregar={(nombre) => abrirNuevoEquipo({ nombre })}
+                  />
+                )}
 
                 {/* NIVEL 2: DASHBOARD COMPLETO DE MODELOS DE LA MARCA (COMPACTO ~1/4 DE TAMAÑO) */}
                 {nivelDb === 'modelos' && (() => {
                   const modelosDeMarca = modelosLibreria.filter(
-                    m => (m.marca || '').trim().toUpperCase() === (marcaDbSeleccionada || '').trim().toUpperCase()
+                    m => mismaMarca(m.marca, marcaDbSeleccionada) && categoriaDeEquipo(m) === categoriaDb
                   );
                   const modelosFiltrados = modelosDeMarca.filter(
                     m => m.nombre.toLowerCase().includes(busquedaHardwareDb.toLowerCase().trim())
@@ -3446,11 +3377,7 @@ export default function AppDiagnostico() {
 
                         {puedeEditarHardware && (
                           <button
-                            onClick={() => {
-                              setMarcaModoNuevo('existente');
-                              setFormNuevoModelo({ marca: marcaDbSeleccionada, nombre: '' });
-                              setModalNuevoDispositivoAbierto(true);
-                            }}
+                            onClick={() => abrirNuevoEquipo({ marca: marcaDbSeleccionada })}
                             style={{ background: 'rgba(139, 92, 246, 0.15)', border: '1px solid #8b5cf6', color: '#c084fc', padding: '7px 14px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px' }}
                           >
                             <Plus size={15} /> Añadir Modelo a {marcaDbSeleccionada}
@@ -3536,11 +3463,7 @@ export default function AppDiagnostico() {
                               Registra el primer modelo de esta marca para comenzar a guardar mediciones.
                             </p>
                             <button
-                              onClick={() => {
-                                setMarcaModoNuevo('existente');
-                                setFormNuevoModelo({ marca: marcaDbSeleccionada, nombre: busquedaHardwareDb || '' });
-                                setModalNuevoDispositivoAbierto(true);
-                              }}
+                              onClick={() => abrirNuevoEquipo({ marca: marcaDbSeleccionada, nombre: busquedaHardwareDb })}
                               style={{ backgroundColor: '#8b5cf6', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem' }}
                             >
                               <Plus size={15} /> Añadir Modelo
@@ -4678,10 +4601,10 @@ export default function AppDiagnostico() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                             <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: 'rgba(139, 92, 246, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#c084fc' }}>
-                              <Smartphone size={22} />
+                              <IconoCategoria categoria={formNuevoModelo.categoria} size={22} color="#c084fc" />
                             </div>
                             <div>
-                              <h3 style={{ color: 'white', margin: 0, fontSize: '1.2rem', fontWeight: 'bold' }}>Añadir Nuevo Teléfono</h3>
+                              <h3 style={{ color: 'white', margin: 0, fontSize: '1.2rem', fontWeight: 'bold' }}>Añadir equipo</h3>
                               <span style={{ color: '#9ca3af', fontSize: '0.75rem' }}>Registro en Marshall Hardware Suite (MHS Pro)</span>
                             </div>
                           </div>
@@ -4694,20 +4617,46 @@ export default function AppDiagnostico() {
                         </div>
 
                         <form onSubmit={crearNuevoModeloDB} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                          {/* Categoría: cambia las marcas que se ofrecen debajo */}
+                          <div>
+                            <span style={{ display: 'block', color: '#cbd5e1', fontSize: '0.82rem', fontWeight: 'bold', marginBottom: '8px' }}>
+                              Categoría
+                            </span>
+                            <div role="group" aria-label="Categoría" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                              {CATEGORIAS_EQUIPO.map(c => {
+                                const elegida = c.id === formNuevoModelo.categoria;
+                                return (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    aria-pressed={elegida}
+                                    onClick={() => abrirNuevoEquipo({ categoria: c.id, nombre: formNuevoModelo.nombre })}
+                                    style={{
+                                      display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 600,
+                                      border: `1px solid ${elegida ? '#2b4c7e' : '#1f242d'}`, backgroundColor: elegida ? '#162032' : '#161920', color: elegida ? '#93c5fd' : '#cbd5e1'
+                                    }}
+                                  >
+                                    <IconoCategoria categoria={c.id} color={elegida ? '#93c5fd' : '#8b92a5'} /> {c.singular}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
                           {/* Selector de Marca */}
                           <div>
                             <label style={{ display: 'block', color: '#cbd5e1', fontSize: '0.82rem', fontWeight: 'bold', marginBottom: '8px' }}>
-                              Marca del Dispositivo
+                              Marca
                             </label>
 
-                            {marcasDisponibles.length > 0 && (
+                            {marcasFormulario.length > 0 && (
                               <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setMarcaModoNuevo('existente');
-                                    if (!formNuevoModelo.marca && marcasDisponibles.length > 0) {
-                                      setFormNuevoModelo({ ...formNuevoModelo, marca: marcasDisponibles[0].nombre });
+                                    if (!marcasFormulario.some(m => m.nombre === formNuevoModelo.marca)) {
+                                      setFormNuevoModelo({ ...formNuevoModelo, marca: marcasFormulario[0].nombre });
                                     }
                                   }}
                                   style={{
@@ -4747,7 +4696,7 @@ export default function AppDiagnostico() {
                               </div>
                             )}
 
-                            {marcaModoNuevo === 'existente' && marcasDisponibles.length > 0 ? (
+                            {marcaModoNuevo === 'existente' && marcasFormulario.length > 0 ? (
                               <select
                                 value={formNuevoModelo.marca}
                                 onChange={(e) => setFormNuevoModelo({ ...formNuevoModelo, marca: e.target.value })}
@@ -4764,16 +4713,16 @@ export default function AppDiagnostico() {
                                   cursor: 'pointer'
                                 }}
                               >
-                                {marcasDisponibles.map(m => (
+                                {marcasFormulario.map(m => (
                                   <option key={m.nombre} value={m.nombre}>
-                                    {m.nombre} ({m.modelos.length} modelos)
+                                    {m.nombre} ({m.modelos.length})
                                   </option>
                                 ))}
                               </select>
                             ) : (
                               <input
                                 required
-                                placeholder="Nombre de la marca (ej: Xiaomi, Apple, Motorola)..."
+                                placeholder="Nombre de la marca"
                                 value={formNuevoModelo.marca}
                                 onChange={(e) => setFormNuevoModelo({ ...formNuevoModelo, marca: e.target.value })}
                                 style={{
@@ -4797,7 +4746,7 @@ export default function AppDiagnostico() {
                             </label>
                             <input
                               required
-                              placeholder="Ej: POCO X3 Pro, Galaxy A52, iPhone 13..."
+                              placeholder={`Ej: ${datosCategoria(formNuevoModelo.categoria).ejemplo}`}
                               value={formNuevoModelo.nombre}
                               onChange={(e) => setFormNuevoModelo({ ...formNuevoModelo, nombre: e.target.value })}
                               style={{
