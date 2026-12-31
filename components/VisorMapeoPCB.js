@@ -5560,6 +5560,8 @@ export default function VisorMapeoPCB({
     setSectorPlaca(nuevoNombreSector);
     setImgPlacaCaraAUrl(destino.imagenCaraA || IMAGEN_PREDETERMINADA);
     setImgPlacaCaraBUrl(destino.imagenCaraB || '');
+    // Una placa sin foto apaga "Mostrar Foto"; al ir a un sector con foto se vuelve a encender
+    if ([destino.imagenCaraA, destino.imagenCaraB].some(img => img && img !== IMAGEN_PREDETERMINADA)) setShowPlaca(true);
     setImgEsquemaUrl(destino.imagenEsquema || '');
     setComponentes(Array.isArray(destino.componentes) ? destino.componentes : []);
     setRutasRedes(destino.rutasRedes || {});
