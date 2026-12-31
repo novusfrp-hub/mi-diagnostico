@@ -6,6 +6,7 @@
 //   pieza = [id, nombre, tipo, cara, x, y, w, h, [pads], resto?]
 //   pad   = [id, red, tipo, forma, x_rel, y_rel, w, h, resto?]
 // Los textos repetidos van por número. `resto` lleva cualquier otro campo, así no se pierde nada.
+// Si `resto` es solo la lectura en cero de un pad de tierra, se guarda un 1 en su lugar: hay miles y llenaban el documento.
 
 const MINIMO_PIEZAS = 120; // las placas pequeñas siguen guardándose como antes
 const VALORES = ['valorSanoDiodo', 'valorSanoVoltio', 'valorSanoUa', 'valorSanoOhmio',
@@ -21,6 +22,9 @@ const restoDe = (obj, conocidos, omitir = () => false) => {
   return Object.keys(resto).length > 0 ? [resto] : [];
 };
 const sinMedir = (k, v) => VALORES.includes(k) && (v === '---' || v === '' || v === null);
+const TIERRA = { valorActualDiodo: '0.000', valorActualVoltio: '0.000', valorActualUa: '0', valorActualOhmio: '0' };
+const esTierra = (resto) => Object.keys(resto).length === 4 && Object.keys(TIERRA).every((k) => resto[k] === TIERRA[k]);
+const restoDePad = (d) => restoDe(d, DE_PAD, sinMedir).map((resto) => (esTierra(resto) ? 1 : resto));
 
 export function compactarComponentes(componentes) {
   const textos = [];
@@ -33,7 +37,7 @@ export function compactarComponentes(componentes) {
   const c = componentes.map((p) => [
     p.id, p.nombre, ref(p.tipo), ref(p.cara), p.x, p.y, p.w, p.h,
     (p.pads || []).map((d) => [
-      d.id, ref(d.netName), ref(d.tipo), ref(d.forma), d.x_rel, d.y_rel, d.w, d.h, ...restoDe(d, DE_PAD, sinMedir)
+      d.id, ref(d.netName), ref(d.tipo), ref(d.forma), d.x_rel, d.y_rel, d.w, d.h, ...restoDePad(d)
     ]),
     ...restoDe(p, DE_PIEZA)
   ]);
@@ -56,7 +60,7 @@ export function expandirComponentes(texto) {
     pads: fila[8].map((pad) => ({
       ...armar(DE_PAD, pad, ['netName', 'tipo', 'forma']),
       ...Object.fromEntries(VALORES.map((k) => [k, '---'])),
-      ...(pad[8] || {})
+      ...(pad[8] === 1 ? TIERRA : pad[8] || {})
     })),
     ...(fila[9] || {})
   }));
