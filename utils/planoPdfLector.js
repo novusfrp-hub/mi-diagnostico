@@ -2,7 +2,8 @@
 // Lee una página de un PDF en el navegador y entrega su dibujo vectorial a planoPdfGeometria.
 // No sube nada. pdfjs-dist va con versión fija en package.json porque se usa el formato interno de sus trazos.
 
-import { interpretarPlano } from './planoPdfGeometria';
+import { ES_PIEZA, interpretarPlano } from './planoPdfGeometria';
+import { separarCaras } from './planoPdfDosCaras';
 
 export const multiplicar = (a, b) => [
   a[0] * b[0] + a[2] * b[1],
@@ -122,13 +123,34 @@ export async function abrirDocumentoPdf(buffer) {
  * Si ninguna página lo cumple, se aceptan las que al menos tengan bastantes piezas colocadas.
  */
 export function elegirPlanos(paginas) {
-  const claros = paginas.filter(({ placa }) => placa.componentes.length >= 5 && placa.componentes.length > placa.sinForma.length);
-  return claros.length > 0 ? claros : paginas.filter(({ placa }) => placa.componentes.length >= 20);
+  // Un diagrama de bloques también tiene nombres en cajas (MT6768, I2C1), pero no de piezas de una placa
+  const dePiezas = ({ placa }) => placa.componentes.filter((c) => (ES_PIEZA.test(c.nombre) || /^TP\d/.test(c.nombre))).length > placa.componentes.length * 0.5;
+  const claros = paginas.filter((p) => p.placa.componentes.length >= 5 && (p.mitad || (p.placa.componentes.length > p.placa.sinForma.length && dePiezas(p))));
+  return claros.length > 0 ? claros : paginas.filter((p) => p.placa.componentes.length >= 20 && dePiezas(p));
+}
+
+/** Dos caras de la misma placa miden lo mismo. */
+const mismaMedida = ([a, b]) => ['x', 'y'].every((eje) => {
+  const [m, n] = [a, b].map(({ outline, escala }) => {
+    const v = outline.map((p) => p[eje]);
+    return (Math.max(...v) - Math.min(...v)) / escala;
+  });
+  return Math.abs(m / n - 1) < 0.03;
+});
+
+/** Los planos de una página: uno, o dos si trae las dos caras juntas (cada una con su propio borde). */
+export function interpretarPagina(geometria, pagina) {
+  const mitades = separarCaras(geometria).map((par) => par.map(interpretarPlano)).find((par) => par.every((p) => p.outline.length > 3 && p.componentes.length >= 5) && mismaMedida(par)
+    && par.reduce((n, p) => n + p.componentes.length - p.sinForma.length, 0) > 0);
+  if (mitades) {
+    return mitades.map((placa, i) => ({ pagina, mitad: i + 1, placa }));
+  }
+  return [{ pagina, placa: interpretarPlano(geometria) }];
 }
 
 /**
  * Revisa todas las páginas del PDF y devuelve las que son planos de ubicación, ya convertidas en placa:
- * { total, planos: [{ pagina, placa }] }. Cada placa tiene la forma de parseBoardviewFile.
+ * { total, planos: [{ pagina, mitad?, placa }] }. Cada placa tiene la forma de parseBoardviewFile.
  */
 export async function buscarPlanosPdf(buffer, onAvance = () => {}) {
   const { pdfjs, tarea, doc } = await abrirDocumentoPdf(buffer);
@@ -142,22 +164,25 @@ export async function buscarPlanosPdf(buffer, onAvance = () => {}) {
         const geometria = await extraerGeometriaPagina(hoja, pdfjs.OPS);
         hoja.cleanup();
         if (geometria.textos.length > 0) conTexto = true;
-        paginas.push({ pagina, placa: interpretarPlano(geometria) });
+        paginas.push(...interpretarPagina(geometria, pagina));
       } catch (err) {
         console.warn(`Página ${pagina} del PDF ilegible:`, err); // una hoja dañada no impide usar las demás
       }
     }
-    const planos = elegirPlanos(paginas).map(({ pagina, placa }) => ({
+    const planos = elegirPlanos(paginas).map(({ pagina, mitad, placa }) => ({
       pagina,
+      ...(mitad ? { mitad } : {}),
       placa: {
         ...placa,
         stats: { componentes: placa.componentes.length, pads: placa.componentes.reduce((n, c) => n + c.pads.length, 0), nets: 0 }
       }
     }));
     if (planos.length === 0) {
-      throw new Error(conTexto
+      const error = new Error(conTexto
         ? 'Ninguna página de este PDF es un plano de ubicación de piezas: no se encontraron nombres (C100, U201...) sobre sus piezas.'
         : 'Este PDF está escaneado: no tiene texto. Hace falta un plano vectorial, con nombres que se puedan seleccionar.');
+      error.sinPlanos = conTexto; // se leyó bien, pero es otra cosa: seguramente el esquema
+      throw error;
     }
     return { total: doc.numPages, planos };
   } finally {

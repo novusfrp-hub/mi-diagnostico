@@ -66,9 +66,10 @@ export default function PanelConfirmarPads({ componentes, redes, onAsignar, onEn
   const n = actual && medida.id === actual.comp.id ? Math.min(medida.n, actual.preguntas.length - 1) : 0;
   const pregunta = actual?.preguntas[n];
   const referencia = pregunta?.referencia;
+  const seMide = Boolean(referencia || pregunta?.tierra);
 
   // Llevar la placa a la pieza y a su punto de apoyo cada vez que cambia lo que hay que medir
-  const clave = actual ? `${actual.comp.id}|${n}|${referencia?.comp.id}|${referencia?.pad.id}|${pregunta.pads.join()}` : '';
+  const clave = actual ? `${actual.comp.id}|${n}|${pregunta.red}|${referencia?.comp.id}|${referencia?.pad.id}|${pregunta.pads.join()}` : '';
   const enfocarRef = useRef(null);
   useEffect(() => { enfocarRef.current = () => onEnfocar(actual ? { comp: actual.comp, pads: pregunta.pads, referencia } : null); });
   useEffect(() => { enfocarRef.current(); }, [clave]);
@@ -97,7 +98,7 @@ export default function PanelConfirmarPads({ componentes, redes, onAsignar, onEn
   useEffect(() => {
     teclaRef.current = (tecla) => {
       if (!pregunta) return;
-      if (tecla === '0') { if (referencia) ninguno(); } else if (Number(tecla) <= pregunta.pads.length) elegir(pregunta.pads[Number(tecla) - 1]);
+      if (tecla === '0') { if (seMide) ninguno(); } else if (Number(tecla) <= pregunta.pads.length) elegir(pregunta.pads[Number(tecla) - 1]);
     };
   });
   useEffect(() => {
@@ -140,6 +141,12 @@ export default function PanelConfirmarPads({ componentes, redes, onAsignar, onEn
                   <li>Deja una punta en <Red>{referencia.comp.nombre}</Red>, el pad con la cruz en la placa{pregunta.otraCara ? ` (Cara ${cara(referencia.comp)})` : ''}. Es <Red>{pregunta.red}</Red>.</li>
                   <li>Toca con la otra los pads numerados y pulsa aquí el que pita.</li>
                 </ol>
+              ) : pregunta.tierra ? (
+                <ol style={{ margin: '0 0 8px', paddingLeft: '18px' }}>
+                  <li>Placa sin batería y multímetro en continuidad.</li>
+                  <li>Deja una punta en el blindaje o en otro punto de <Red>GND</Red>.</li>
+                  <li>Toca con la otra los pads numerados y pulsa aquí el que pita.</li>
+                </ol>
               ) : (
                 <p style={{ margin: '0 0 8px' }}>
                   No hay otro punto conocido de <Red>{pregunta.red}</Red> donde apoyar la punta. Si sabes cuál es su pad, púlsalo. Si no, sáltala: puede aparecer uno al confirmar otras piezas.
@@ -147,15 +154,15 @@ export default function PanelConfirmarPads({ componentes, redes, onAsignar, onEn
               )}
               <DibujoPieza comp={actual.comp} elegibles={pregunta.pads} onElegir={elegir} />
               <p style={{ margin: '4px 0 8px', fontSize: '11px', color: T.suave }}>
-                Los números son para el teclado, no son los pines.{referencia ? ' 0 = no pita ninguno.' : ''}
+                Los números son para el teclado, no son los pines.{seMide ? ' 0 = no pita ninguno.' : ''}
               </p>
               {actual.tapada && <p style={{ margin: '0 0 8px', color: T.aviso }}>Las bolas quedan debajo del chip: solo se alcanzan con la pieza retirada.</p>}
-              {referencia && pregunta.pitan > 1 && <p style={{ margin: '0 0 8px', color: T.suave }}>Esta línea llega a {pregunta.pitan} de estos pads: pulsa cualquiera de los que pitan.</p>}
-              {referencia && pregunta.pitan === 1 && (uneSusLados(actual.comp)
+              {seMide && pregunta.pitan > 1 && <p style={{ margin: '0 0 8px', color: T.suave }}>Esta línea llega a {pregunta.pitan} de estos pads: pulsa cualquiera de los que pitan.</p>}
+              {seMide && pregunta.pitan === 1 && (uneSusLados(actual.comp)
                 ? <p style={{ margin: '0 0 8px', color: T.aviso }}>Esta pieza une sus dos lados: es normal que piten los dos. Solo se distinguen con ella retirada; si no, sáltala.</p>
                 : <p style={{ margin: '0 0 8px', color: T.suave }}>Si {varios ? 'pitan varios' : 'pitan los dos'}, no elijas: sáltala.</p>)}
               <div style={{ display: 'flex', gap: '8px' }}>
-                {referencia && <Boton onClick={ninguno}>{n + 1 < actual.preguntas.length ? 'Ninguno pita: probar otro punto' : 'Ninguno pita'}</Boton>}
+                {seMide && <Boton onClick={ninguno}>{n + 1 < actual.preguntas.length ? 'Ninguno pita: probar otro punto' : 'Ninguno pita'}</Boton>}
                 <Boton icono={ChevronRight} onClick={saltar}>Saltar</Boton>
               </div>
             </Seccion>
@@ -178,9 +185,9 @@ export default function PanelConfirmarPads({ componentes, redes, onAsignar, onEn
                   <Boton
                     key={p.comp.id}
                     activo={p === actual}
-                    etiqueta={`Cara ${cara(p.comp)}${p.preguntas[0].referencia ? '' : ' · sin punto conocido'}${saltadas.has(p.comp.id) ? ' · saltada' : ''}`}
+                    etiqueta={`Cara ${cara(p.comp)}${p.preguntas[0].referencia || p.preguntas[0].tierra ? '' : ' · sin punto conocido'}${saltadas.has(p.comp.id) ? ' · saltada' : ''}`}
                     onClick={() => setElegida(p.comp.id)}
-                    style={{ fontFamily: T.mono, ...(p !== actual && !p.preguntas[0].referencia ? { color: T.suave } : {}) }}
+                    style={{ fontFamily: T.mono, ...(p !== actual && !p.preguntas[0].referencia && !p.preguntas[0].tierra ? { color: T.suave } : {}) }}
                   >
                     {p.comp.nombre}
                   </Boton>

@@ -1,10 +1,12 @@
 // utils/boardviewCadParser.js
 // Lector 100% en navegador (0 costo servidor/Firestore) para formatos abiertos de Boardview CAD:
 // - .bvr (BVRAW_FORMAT_1 / BVRAW_FORMAT_3)
-// - .cad (Samsung ASCII CAD)
-// - .brd (TopTest / Allegro ASCII texto)
+// - .cad (Samsung ASCII CAD, y GenCAD en boardviewFormatos.js)
+// - .brd (TopTest / Allegro ASCII texto, y Landrex de MacBook en boardviewFormatos.js)
 // - .asc (PADS / Mentor ASCII)
 // - .json (Boardview JSON normalizado)
+
+import { decodificarBrd, esBrdCodificado, esBrdEnClaro, esGencad, leerBrd, leerGencad } from './boardviewFormatos';
 
 /**
  * Normaliza coordenadas arbitrarias del archivo CAD a un lienzo cómodo (ej. ~1400px de ancho)
@@ -347,6 +349,11 @@ function parseBrdOrCadAscii(texto) {
  */
 export function parseBoardviewFile(fileName, textContent, arrayBuffer = null) {
   const ext = (fileName.split('.').pop() || '').toLowerCase();
+
+  const bytes = arrayBuffer ? new Uint8Array(arrayBuffer) : null;
+  if (bytes && esBrdCodificado(bytes)) return leerBrd(decodificarBrd(bytes));
+  if (esBrdEnClaro(textContent)) return leerBrd(textContent);
+  if (esGencad(textContent)) return leerGencad(textContent);
 
   if (esArchivoBinarioCifrado(textContent, arrayBuffer)) {
     throw new Error(

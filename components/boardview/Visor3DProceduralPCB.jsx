@@ -13,6 +13,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { orientacionDesde, permitirGiroCompleto, ponerArriba, posicionPorCara } from '../../utils/camaraLibre3D';
 import { Image as ImageIcon, Layers, X } from 'lucide-react';
 import { normalizarNetName, esRedPropagable } from '../../utils/boardviewNetUtils';
+import { tieneLineaPendiente } from '../../utils/lineasPieza';
 import { cajaDe, puntoDentro } from '../../utils/ensamblePlacas';
 import { agregarConector3D, medidasPadConector, METAL } from './conectores3D';
 
@@ -165,13 +166,15 @@ export default function Visor3DProceduralPCB({
   onLimpiarSeleccion = null,
   enfoque = null, // { piezas } ids a los que debe ir la cámara, primero el seleccionado; cada objeto nuevo es una orden
   ensamble = null,
-  placaSuperior = null, // { nombre, componentes, contorno, ensamble } placa que va montada sobre esta
+  placaSuperior = null, // { nombre, componentes, contorno, ensamble } placa montada sobre esta o subplaca (montadaEn.junto)
   onAbrirSuperior = null
 }) {
   const [modoSuperior, setModoSuperior] = useState('montada'); // 'montada' | 'separada' | 'oculta'
   const [piezaSuperior, setPiezaSuperior] = useState(null);
   const montaje = placaSuperior?.ensamble?.montadaEn || null;
-  const verSuperior = Boolean(montaje) && modoSuperior !== 'oculta';
+  const esSubplaca = Boolean(montaje?.junto);
+  const [verSubplaca, setVerSubplaca] = useState(false); // es otra placa: solo acompaña a la principal si se pide
+  const verSuperior = esSubplaca ? verSubplaca : Boolean(montaje) && modoSuperior !== 'oculta';
   const camaraRef = useRef(null); // conserva el punto de vista cuando se rehace la escena
   const mountRef = useRef(null);
   const labelRefsMap = useRef(new Map());
@@ -196,24 +199,27 @@ export default function Visor3DProceduralPCB({
   const totalPuntosNetActiva = useMemo(() => {
     if (!esNetActivaValida) return 0;
     let total = 0;
-    componentes.forEach(c => {
+    [...componentes, ...(verSuperior ? placaSuperior.componentes : [])].forEach(c => {
       (c.pads || []).forEach(p => {
         if (normalizarNetName(p.netName) === netNormActiva) total += 1;
       });
+      if (tieneLineaPendiente(c, netNormActiva)) total += 1;
     });
     return total;
-  }, [componentes, esNetActivaValida, netNormActiva]);
+  }, [componentes, esNetActivaValida, netNormActiva, verSuperior, placaSuperior]);
 
   // Etiquetas flotantes optimizadas:
   // - Arriba se muestra siempre la píldora fija con el nombre de la línea activa
   // - Sobre la placa: designador físico en componentes/pines sueltos y conteo compacto ("5 pines") en bloques
   const etiquetasVisibles = useMemo(() => {
     if (esNetActivaValida) {
-      const tocados = componentes.filter(c => (c.pads || []).some(p => normalizarNetName(p.netName) === netNormActiva));
-      const noPines = tocados
+      const tocados = componentes.filter(c => (c.pads || []).some(p => normalizarNetName(p.netName) === netNormActiva) || tieneLineaPendiente(c, netNormActiva));
+      const deLaOtra = new Set(verSuperior ? placaSuperior.componentes.filter(c => (c.pads || []).some(p => normalizarNetName(p.netName) === netNormActiva) || tieneLineaPendiente(c, netNormActiva)) : []);
+      const noPines = [...tocados, ...deLaOtra]
         .filter(c => c.tipo !== 'Pin_FPC')
         .map(c => ({
-          key: c.id,
+          key: `${deLaOtra.has(c) ? 'sup_' : ''}${c.id}`,
+          superior: deLaOtra.has(c),
           comp: c,
           cara: c.cara || 'A',
           x: c.x + c.w / 2,
@@ -260,7 +266,7 @@ export default function Visor3DProceduralPCB({
         prioridad: (c.tipo === 'IC' || c.tipo === 'Conector') ? 1 : 2
       }));
     // Lo que queda debajo de la placa superior no se nombra mientras esté tapado
-    const tapada = (c) => verSuperior && (c.cara || 'A') === montaje.cara && placaSuperior.contorno?.length > 3
+    const tapada = (c) => verSuperior && !esSubplaca && (c.cara || 'A') === montaje.cara && placaSuperior.contorno?.length > 3
       && puntoDentro((c.x + c.w / 2 - montaje.dx) / montaje.k, (c.y + c.h / 2 - montaje.dy) / montaje.k, placaSuperior.contorno);
     const libres = componentes.filter(c => !tapada(c));
     return [
@@ -268,7 +274,7 @@ export default function Visor3DProceduralPCB({
       ...generales(libres, 'A'),
       ...generales(libres, 'B')
     ];
-  }, [componentes, esNetActivaValida, netNormActiva, selectedCompId, mostrarNombres3D, verSuperior, montaje, placaSuperior]);
+  }, [componentes, esNetActivaValida, netNormActiva, selectedCompId, mostrarNombres3D, verSuperior, esSubplaca, montaje, placaSuperior]);
 
   const etiquetasRef = useRef(etiquetasVisibles);
   useEffect(() => {
@@ -291,7 +297,7 @@ export default function Visor3DProceduralPCB({
   const ejeB = ensamble?.ejeB || 0;
   // La franja mantiene separadas las placas: debe librar la pieza más alta que queda debajo
   const altoFranja = useMemo(() => {
-    const cara = ensamble?.franja?.cara || montaje?.cara;
+    const cara = ensamble?.franja?.cara || (esSubplaca ? null : montaje?.cara);
     if (!cara) return 0;
     const caja = cajaDe(ensamble?.franja?.puntos || contornoPlaca);
     return componentes.reduce((alto, c) => (
@@ -299,7 +305,26 @@ export default function Visor3DProceduralPCB({
         ? Math.max(alto, alturaPieza(c.tipo, c.w * normScale, c.h * normScale) + 0.5)
         : alto
     ), 1.2);
-  }, [componentes, contornoPlaca, ensamble, montaje, normScale]);
+  }, [componentes, contornoPlaca, ensamble, montaje, esSubplaca, normScale]);
+
+  // La subplaca va en el mismo plano que la principal, centrada bajo ella como dentro del equipo
+  const sitioSubplaca = useMemo(() => {
+    if (!esSubplaca) return null;
+    const cajaDePlaca = (contorno, piezas) => cajaDe(contorno?.length > 2 ? contorno : piezas.flatMap(c => [{ x: c.x, y: c.y }, { x: c.x + c.w, y: c.y + c.h }]));
+    const arriba = outlineActivo.length > 2 ? cajaDe(outlineActivo) : { x: 0, y: 0, w: boardW, h: boardH };
+    const abajo = cajaDePlaca(placaSuperior.contorno, placaSuperior.componentes);
+    const { k } = montaje;
+    const hueco = arriba.w * 0.09;
+    return {
+      dx: arriba.x + arriba.w / 2 - (abajo.x + abajo.w / 2) * k,
+      dy: arriba.y + arriba.h + hueco - abajo.y * k,
+      alto: Math.max(0, arriba.y + arriba.h + hueco + abajo.h * k - boardH) * normScale
+    };
+  }, [esSubplaca, montaje, placaSuperior, outlineActivo, boardW, boardH, normScale]);
+  // La cámara encuadra las dos placas y deja libre el sitio de la barra inferior
+  const altoExtra = verSuperior && sitioSubplaca ? sitioSubplaca.alto + (h3d + sitioSubplaca.alto) * 0.16 : 0;
+  const altoVista = h3d + altoExtra;
+  const centroVista = altoExtra / 2;
 
   const capas = useMemo(() => {
     const deCara = (cara) => {
@@ -308,6 +333,23 @@ export default function Visor3DProceduralPCB({
     };
     const salida = { principal: { A: deCara('A'), B: deCara('B') }, superior: null };
     if (!montaje) return salida;
+    if (sitioSubplaca) {
+      const { dx, dy } = sitioSubplaca;
+      const ejeSub = placaSuperior.ensamble.ejeB || 0;
+      const deSub = (cara) => {
+        const espejo = cara === 'B' && ejeSub > 0;
+        return {
+          dir: cara === 'B' ? -1 : 1,
+          grosor: boardThick,
+          escala: normScale * montaje.k,
+          espejo,
+          x: (v) => to3dX((espejo ? ejeSub - v : v) * montaje.k + dx),
+          z: (v) => to3dZ(v * montaje.k + dy)
+        };
+      };
+      salida.superior = { A: deSub('A'), B: deSub('B'), centro: 0 };
+      return salida;
+    }
     const base = salida.principal[montaje.cara === 'B' ? 'B' : 'A'];
     const hueco = boardThick / 2 + altoFranja + (modoSuperior === 'separada' ? 16 : 0);
     const ejeSup = placaSuperior.ensamble.ejeB || 0;
@@ -324,7 +366,7 @@ export default function Visor3DProceduralPCB({
     };
     salida.superior = { A: deSuperior('A'), B: deSuperior('B'), centro: base.dir * (hueco + boardThick / 2) };
     return salida;
-  }, [ejeB, montaje, placaSuperior, normScale, to3dX, to3dZ, altoFranja, modoSuperior]);
+  }, [ejeB, montaje, placaSuperior, normScale, to3dX, to3dZ, altoFranja, modoSuperior, sitioSubplaca]);
   const capasRef = useRef(capas);
   useEffect(() => { capasRef.current = capas; }, [capas]);
 
@@ -386,7 +428,7 @@ export default function Visor3DProceduralPCB({
     const { camera } = ctx;
     setVistaActual(preset);
 
-    const distBase = distanciaPara(w3d, h3d, camera.aspect);
+    const distBase = distanciaPara(w3d, altoVista, camera.aspect);
     let enB = false;
     let desde = [0, distBase, 0.01];
 
@@ -407,8 +449,9 @@ export default function Visor3DProceduralPCB({
       desde = [0, distBase * 1.05, distBase * 0.35];
     }
 
-    moverCamaraA(posicionPorCara(enB, ladoB, ...desde), new THREE.Vector3(0, 0, 0), enB ? -1 : 1);
-  }, [w3d, h3d, caraPlaca, onCambiarCara, ladoB, moverCamaraA]);
+    const centro = new THREE.Vector3(0, 0, centroVista);
+    moverCamaraA(posicionPorCara(enB, ladoB, ...desde).add(centro), centro, enB ? -1 : 1);
+  }, [w3d, altoVista, centroVista, caraPlaca, onCambiarCara, ladoB, moverCamaraA]);
 
   // Inicialización de escena WebGL
   useEffect(() => {
@@ -422,9 +465,10 @@ export default function Visor3DProceduralPCB({
     scene.background = new THREE.Color(0x090a0c);
 
     const camera = new THREE.PerspectiveCamera(CAMPO_VISION, width / height, 0.5, 1200);
-    const distInit = distanciaPara(w3d, h3d, camera.aspect);
+    const distInit = distanciaPara(w3d, altoVista, camera.aspect);
     const enB = caraPlacaRef.current === 'B';
     camera.position.copy(posicionPorCara(enB, ladoB, distInit * 0.38, distInit * 0.75, distInit * 0.55));
+    camera.position.z += centroVista;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -439,7 +483,8 @@ export default function Visor3DProceduralPCB({
     controls.maxDistance = 380;
     permitirGiroCompleto(camera, controls);
     ponerArriba(camera, controls, enB ? -1 : 1);
-    const claveCamara = `${w3d.toFixed(2)}x${h3d.toFixed(2)}`;
+    controls.target.set(0, 0, centroVista);
+    const claveCamara = `${w3d.toFixed(2)}x${altoVista.toFixed(2)}`;
     if (camaraRef.current?.clave === claveCamara) {
       camera.position.copy(camaraRef.current.posicion);
       controls.target.copy(camaraRef.current.objetivo);
@@ -645,7 +690,7 @@ export default function Visor3DProceduralPCB({
       // Dentro de este bucle, grosor, escala y posición son los de la cara donde está la pieza
       const { dir, grosor: boardThick, escala: normScale, x: to3dX, z: to3dZ } = capa;
       const esCompSeleccionado = comp.id === selectedCompId;
-      const tocaRedActiva = esNetActivaValida && (comp.pads || []).some(p => normalizarNetName(p.netName) === netNormActiva);
+      const tocaRedActiva = esNetActivaValida && ((comp.pads || []).some(p => normalizarNetName(p.netName) === netNormActiva) || tieneLineaPendiente(comp, netNormActiva));
       const estaActivo = esCompSeleccionado || tocaRedActiva;
 
       (comp.pads || []).forEach(pad => {
@@ -1162,7 +1207,7 @@ export default function Visor3DProceduralPCB({
     componentes, outlineActivo, colorPlacaBitmap, imgCaraA, imgCaraB,
     tieneFoto, mostrarTexturaFoto, mostrarNombres3D, modoVistaIC3D,
     selectedCompId, selectedPadId, esNetActivaValida, netNormActiva,
-    w3d, h3d, normScale, to3dX, to3dZ, ladoB,
+    w3d, h3d, altoVista, centroVista, normScale, to3dX, to3dZ, ladoB,
     capas, ensamble, placaSuperior, verSuperior, altoFranja
   ]);
 
@@ -1205,7 +1250,7 @@ export default function Visor3DProceduralPCB({
         <div
           style={{
             position: 'absolute',
-            top: '14px',
+            top: montaje ? '52px' : '14px', // deja sitio a los botones de la otra placa
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 35,
@@ -1329,7 +1374,7 @@ export default function Visor3DProceduralPCB({
         </div>
       )}
 
-      {/* Placa montada encima: montada, separada u oculta */}
+      {/* Placa montada encima: montada, separada u oculta. La subplaca solo se ve o se oculta */}
       {montaje && (
         <div
           role="group"
@@ -1340,14 +1385,14 @@ export default function Visor3DProceduralPCB({
           }}
         >
           <span style={{ fontSize: '11px', color: '#8b92a5', padding: '0 6px', fontWeight: 600 }}>{placaSuperior.nombre}</span>
-          {[['montada', 'Montada'], ['separada', 'Separada'], ['oculta', 'Oculta']].map(([id, label]) => {
-            const activo = modoSuperior === id;
+          {(esSubplaca ? [['oculta', 'Oculta'], ['montada', 'Visible']] : [['montada', 'Montada'], ['separada', 'Separada'], ['oculta', 'Oculta']]).map(([id, label]) => {
+            const activo = esSubplaca ? verSubplaca === (id === 'montada') : modoSuperior === id;
             return (
               <button
                 key={id}
                 type="button"
                 aria-pressed={activo}
-                onClick={() => setModoSuperior(id)}
+                onClick={() => (esSubplaca ? setVerSubplaca(id === 'montada') : setModoSuperior(id))}
                 style={{
                   padding: '3px 8px', borderRadius: '4px', border: activo ? '1px solid #2b4c7e' : '1px solid transparent',
                   backgroundColor: activo ? '#162032' : 'transparent', color: activo ? '#93c5fd' : '#8b92a5', fontSize: '11px', fontWeight: 600, cursor: 'pointer'

@@ -1,11 +1,12 @@
 // components/boardview/ModalLineasEsquema.jsx
 // Lee un esquema PDF, muestra a cuántos pads les puede poner su línea y la asigna si el usuario acepta.
 // El PDF no sale del navegador.
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, FileText, FolderOpen, X } from 'lucide-react';
 import { Barra, Boton, EstilosBase, T } from '../ui/piezas';
 import { leerRedesDeEsquema } from '../../utils/esquemaRedesLector';
-import { cruzarEsquema } from '../../utils/esquemaAPlaca';
+import { aplicarEsquema, cruzarEsquema } from '../../utils/esquemaAPlaca';
+import { redesGuardadas } from '../../utils/lineasPieza';
 
 const numero = (n) => n.toLocaleString('es');
 
@@ -23,7 +24,7 @@ function Fila({ valor, texto, ejemplos = [], color = T.valor }) {
   );
 }
 
-export default function ModalLineasEsquema({ componentes, documento, onDocumento, onAsignar, onCerrar }) {
+export default function ModalLineasEsquema({ componentes, documento, categoriaDe, onDocumento, onAsignar, onConfirmar, onCerrar }) {
   const [archivo, setArchivo] = useState(documento);
   const [estado, setEstado] = useState({ fase: 'inicio' }); // inicio | leyendo | listo | error
   const raizRef = useRef(null);
@@ -55,15 +56,15 @@ export default function ModalLineasEsquema({ componentes, documento, onDocumento
       });
       if (!vivoRef.current) return;
       if (redes.size === 0) {
-        setEstado({ fase: 'error', texto: 'No se encontraron conexiones de esta placa en el PDF. Por ahora se leen los esquemas hechos con OrCAD, como los de Xiaomi, y con texto que se pueda seleccionar.' });
+        setEstado({ fase: 'error', texto: 'No se encontraron conexiones de esta placa en el PDF. Se leen los hechos con OrCAD (Xiaomi, Motorola), los de Samsung y los de iPhone, si su texto se puede seleccionar.' });
         return;
       }
-      setEstado({ fase: 'listo', redes, ...cruzarEsquema(componentes, redes) });
+      setEstado({ fase: 'listo', redes, ...aplicarEsquema(componentes, redes, categoriaDe) });
       if (pdf !== documento) onDocumento(pdf); // ya se sabe que es el esquema de esta placa
     } catch (err) {
       if (vivoRef.current) setEstado({ fase: 'error', texto: err.message || 'No se pudo leer el esquema.' });
     }
-  }, [componentes, documento, onDocumento]);
+  }, [componentes, documento, categoriaDe, onDocumento]);
 
   const elegir = (e) => {
     const pdf = e.target.files?.[0];
@@ -73,7 +74,11 @@ export default function ModalLineasEsquema({ componentes, documento, onDocumento
     leer(pdf);
   };
 
-  const { fase, asignaciones = [], pendientes = [], resumen, redes } = estado;
+  const { fase, asignaciones = [], pendientes = [], resumen } = estado;
+  // Pendientes de una lectura anterior
+  const guardadas = useMemo(() => redesGuardadas(componentes), [componentes]);
+  const porConfirmar = useMemo(() => (guardadas.size > 0 ? cruzarEsquema(componentes, guardadas).pendientes.length : 0), [componentes, guardadas]);
+  const hayAlgo = fase === 'listo' && asignaciones.length + pendientes.length + resumen.bolas + resumen.conLista.length > 0;
   const leyendo = fase === 'leyendo';
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 4700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', backgroundColor: 'rgba(0,0,0,0.6)' }}>
@@ -105,10 +110,18 @@ export default function ModalLineasEsquema({ componentes, documento, onDocumento
           <div role="status">
             {leyendo && <span style={{ color: T.suave }}>{estado.total ? `Leyendo página ${estado.pagina} de ${estado.total}...` : 'Abriendo el PDF...'}</span>}
             {fase === 'error' && <span style={{ color: T.aviso }}>{estado.texto}</span>}
+            {fase === 'inicio' && porConfirmar > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                <span style={{ flex: 1 }}>Quedan {numero(porConfirmar)} piezas de una lectura anterior con pads por confirmar.</span>
+                <Boton onClick={() => onConfirmar(guardadas)}>Confirmarlas</Boton>
+              </div>
+            )}
             {fase === 'inicio' && archivo && <span style={{ color: T.suave }}>Los pads que ya tienen línea no se tocan.</span>}
             {fase === 'listo' && (
               <>
                 <Fila valor={asignaciones.length} color={T.ok} texto="pads recibirán su línea" />
+                {resumen.bolas > 0 && <Fila valor={resumen.bolas} color={T.ok} texto={`bolas con su línea en ${numero(resumen.chips)} chips que el plano trae sin pads; su posición es aproximada`} />}
+                {resumen.conLista.length > 0 && <Fila valor={resumen.conLista.length} texto="piezas sin pads en el plano: verás la lista de sus líneas" ejemplos={resumen.conLista} />}
                 <Fila valor={resumen.dudosas.length + resumen.parciales} texto="piezas con pads por confirmar con el multímetro: el plano no permite saber qué pad es cada pin" ejemplos={resumen.dudosas} />
                 <Fila valor={resumen.distintas.length} texto="piezas que no coinciden entre el plano y el esquema" ejemplos={resumen.distintas} />
                 <Fila valor={resumen.sinEsquema.length} texto="piezas que no se encontraron en el esquema" ejemplos={resumen.sinEsquema} />
@@ -122,8 +135,8 @@ export default function ModalLineasEsquema({ componentes, documento, onDocumento
           <Boton onClick={onCerrar}>Cancelar</Boton>
           {fase === 'listo'
             ? (
-              <Boton icono={Check} tono="primario" disabled={asignaciones.length + pendientes.length === 0} onClick={() => onAsignar(asignaciones, pendientes.length > 0 ? redes : null)}>
-                {asignaciones.length > 0 || pendientes.length === 0 ? `Asignar ${numero(asignaciones.length)} pads` : `Confirmar ${numero(pendientes.length)} piezas`}
+              <Boton icono={Check} tono="primario" disabled={!hayAlgo} onClick={() => onAsignar(estado)}>
+                {asignaciones.length + resumen.bolas > 0 || pendientes.length === 0 ? `Asignar ${numero(asignaciones.length + resumen.bolas)} pads` : `Confirmar ${numero(pendientes.length)} piezas`}
               </Boton>
             )
             : <Boton tono="primario" disabled={!archivo || leyendo} onClick={() => leer(archivo)}>Leer esquema</Boton>}

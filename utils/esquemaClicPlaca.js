@@ -2,6 +2,7 @@
 // Del esquema a la placa: qué pieza o qué línea de la placa nombra un texto del PDF.
 
 import { esRedPropagable, normalizarNetName } from './boardviewNetUtils';
+import { lineasPendientes } from './lineasPieza';
 
 const DESIGNADOR = /^[A-Z]{1,4}\d{2,}$/;
 // Los chips grandes van en partes: U901A, U901B... o U7000-1, U7000-2...
@@ -9,19 +10,21 @@ const sinParte = (clave) => clave.replace(/^([A-Z]+\d{2,})(?:[A-Z]|-\d{1,2})$/, 
 
 export const pareceDesignador = (texto) => DESIGNADOR.test(sinParte(normalizarNetName(texto)));
 
-/** `destinoDe(texto)` devuelve { tipo: 'pieza', nombre, comp }, { tipo: 'linea', nombre, pads: [{ comp, pad }] } o null. */
+/** `destinoDe(texto)` devuelve { tipo: 'pieza', nombre, comp }, { tipo: 'linea', nombre, pads: [{ comp, pad }] } o null. `pad` es null si falta confirmarlo. */
 export function crearDestinos(componentes) {
   const piezas = new Map();
   const lineas = new Map();
   componentes.forEach((comp) => {
     const nombre = normalizarNetName(comp.nombre);
     if (nombre && !piezas.has(nombre)) piezas.set(nombre, comp);
-    (comp.pads || []).forEach((pad) => {
-      const red = normalizarNetName(pad.netName);
+    const sumar = (nombreRed, pad) => {
+      const red = normalizarNetName(nombreRed);
       if (!esRedPropagable(red)) return;
       if (!lineas.has(red)) lineas.set(red, []);
       lineas.get(red).push({ comp, pad });
-    });
+    };
+    (comp.pads || []).forEach((pad) => sumar(pad.netName, pad));
+    new Set(lineasPendientes(comp).map((p) => p.red)).forEach((red) => sumar(red, null));
   });
   return function destinoDe(texto) {
     const clave = normalizarNetName(texto);

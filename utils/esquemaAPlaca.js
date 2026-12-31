@@ -5,6 +5,7 @@
 
 import { padConLinea } from './asignarLinea';
 import { normalizarNetName } from './boardviewNetUtils';
+import { anotarLineas, ponerBolas, sinLinea as sinNombre } from './lineasPieza';
 
 const FILAS_BGA = 'ABCDEFGHJKLMNPRTUVWY'; // sin I, O, Q, S, X, Z
 const indiceFila = (letras) => (letras.length === 1
@@ -13,7 +14,6 @@ const indiceFila = (letras) => (letras.length === 1
 const BOLA = /^([A-Z]{1,2})(\d{1,3})$/;
 
 const esGnd = (pad) => normalizarNetName(pad.netName) === 'GND';
-const sinNombre = (pad) => ['', 'SIN_NET', '---'].includes(normalizarNetName(pad.netName));
 const centro = (p) => [p.x_rel + p.w / 2, p.y_rel + p.h / 2];
 
 // Las ocho formas de girar o voltear una pieza. `espejo` dice si la voltea.
@@ -128,6 +128,8 @@ function* numeracionesCorridas(pads, total) {
 /** Numeraciones posibles que respetan los GND. Cada una dice, por pad, el índice de su pin. */
 function numeracionesValidas(comp, pines) {
   const n = comp.pads.length;
+  // Un plano que no marca GND no sirve para descartar: los dos sentidos quedan por confirmar
+  if ((comp.padsSupuestos || pines.some((p) => p.libre)) && n <= 2 && !comp.pads.some(esGnd)) return n === 1 ? [{ pinDePad: [0] }] : [{ pinDePad: [0, 1] }, { pinDePad: [1, 0] }];
   const encaja = (pinDePad) => comp.pads.every((p, i) => esGnd(p) === (pines[pinDePad[i]].red === 'GND'));
   if (n === 1) return encaja([0]) ? [{ pinDePad: [0] }] : [];
   if (n === 2) return [[0, 1], [1, 0]].filter(encaja).map((pinDePad) => ({ pinDePad }));
@@ -138,6 +140,8 @@ function numeracionesValidas(comp, pines) {
     return r;
   };
   let candidatas = [];
+  const conSuNombre = comp.pads.map((p) => pines.findIndex((q) => q.num === String(p.id))); // bolas que ya se llaman A1, A2...
+  if (pines.every((p) => BOLA.test(p.num)) && conSuNombre.every((i) => i >= 0) && encaja(conSuNombre)) return [{ pinDePad: conSuNombre }];
   if (pines.every((p) => BOLA.test(p.num)) && new Set(pines.map((p) => p.num)).size === n) {
     candidatas = [...numeracionesBga(comp.pads, pines)].map(({ espejo, orden }) => ({ espejo, pinDePad: invertir(orden, pines.map((_, i) => i)) }));
   } else {
@@ -158,16 +162,24 @@ function segunLineasPuestas(comp, pines, validas) {
   return quedan.length > 0 ? quedan : validas;
 }
 
+/** Condensadores de cuatro patas (iPhone) dibujados con dos pads: cuentan sus dos líneas. */
+function enDosExtremos(comp, pines) {
+  if (!pines || !comp.padsSupuestos || comp.pads.length !== 2 || pines.length < 3) return pines;
+  const porLinea = [...new Map(pines.map((p) => [p.red, p])).values()];
+  return porLinea.length === 2 && porLinea.every((p) => p.red) ? porLinea : pines;
+}
+
 /**
  * Cruza la placa con el esquema: { asignaciones: [{ comp, pad, red }], pendientes: [{ comp, opciones }], resumen }.
  * Cada opción de una pieza pendiente es una lista con la línea de cada pad, en su orden.
  * Nunca propone cambios en pads que ya tienen línea.
  */
 export function cruzarEsquema(componentes, redes) {
-  const resumen = { completas: 0, parciales: 0, dudosas: [], distintas: [], sinEsquema: [] };
+  const resumen = { completas: 0, parciales: 0, dudosas: [], distintas: [], sinEsquema: [], sinPads: [] };
   const casos = componentes.map((comp) => {
-    const pines = redes.get(comp.nombre);
+    const pines = enDosExtremos(comp, redes.get(comp.nombre));
     if (!pines) { resumen.sinEsquema.push(comp.nombre); return null; }
+    if (comp.pads.length === 0) { resumen.sinPads.push(comp.nombre); return null; }
     // Si ya se nombraron pads a mano no cambian, y el resto se cruza igual
     if (pines.length !== comp.pads.length) { resumen.distintas.push(comp.nombre); return null; }
     const validas = segunLineasPuestas(comp, pines, numeracionesValidas(comp, pines));
@@ -181,7 +193,7 @@ export function cruzarEsquema(componentes, redes) {
   casos.forEach(({ comp, pines, validas }) => {
     if (!/^U\d/.test(comp.nombre) || comp.pads.length < 8 || !BOLA.test(pines[0].num)) return;
     const sentidos = new Set(validas.map((v) => v.espejo));
-    if (sentidos.size !== 1) return;
+    if (sentidos.size !== 1 || validas[0].espejo === undefined) return;
     const v = votos.get(comp.cara) || [0, 0];
     v[validas[0].espejo ? 1 : 0] += 1;
     votos.set(comp.cara, v);
@@ -192,14 +204,14 @@ export function cruzarEsquema(componentes, redes) {
   casos.forEach(({ comp, pines, validas }) => {
     const [normal, volteado] = votos.get(comp.cara) || [0, 0];
     const claro = Math.max(normal, volteado) >= 2 && Math.min(normal, volteado) <= Math.max(normal, volteado) * 0.1;
-    const utiles = /^U\d/.test(comp.nombre) && comp.pads.length > 2 && claro ? validas.filter((v) => v.espejo === volteado > normal) : validas;
+    const utiles = /^U\d/.test(comp.nombre) && comp.pads.length > 2 && claro && validas[0].espejo !== undefined ? validas.filter((v) => v.espejo === volteado > normal) : validas;
     if (utiles.length === 0) { resumen.distintas.push(comp.nombre); return; }
     let dudosos = 0;
     comp.pads.forEach((pad, i) => {
       const posibles = new Set(utiles.map((v) => pines[v.pinDePad[i]].red));
       if (posibles.size > 1) { dudosos += 1; return; }
       const [red] = posibles;
-      if (red && red !== 'GND' && sinNombre(pad)) asignaciones.push({ comp, pad, red });
+      if (red && sinNombre(pad)) asignaciones.push({ comp, pad, red });
     });
     if (dudosos > 0) {
       const distintas = new Map(utiles.map((v) => v.pinDePad.map((k) => pines[k].red)).map((o) => [o.join('|'), o]));
@@ -224,14 +236,29 @@ export function aplicarAsignaciones(componentes, asignaciones, categoriaDe) {
   return componentes.map((comp) => {
     const nuevas = porPieza.get(comp.id);
     if (!nuevas) return comp;
-    return {
-      ...comp,
-      pads: comp.pads.map((pad) => {
-        const red = nuevas.get(pad.id);
-        if (!red || !sinNombre(pad)) return pad;
-        if (!categorias.has(red)) categorias.set(red, categoriaDe(red));
-        return padConLinea(pad, red, categorias.get(red));
-      })
-    };
+    const { lineas, ...resto } = comp;
+    const pads = comp.pads.map((pad) => {
+      const red = nuevas.get(pad.id);
+      if (!red || !sinNombre(pad)) return pad;
+      if (!categorias.has(red)) categorias.set(red, categoriaDe(red));
+      return padConLinea(pad, red, categorias.get(red));
+    });
+    return { ...resto, pads, ...(lineas && pads.some(sinNombre) ? { lineas } : {}) };
   });
+}
+
+/**
+ * Todo lo que un esquema aporta a una placa: bolas de los chips sin pads, líneas seguras en su pad y, en las
+ * piezas dudosas, la lista de sus líneas. `resumen.conLista`: piezas sin pads que solo llevan esa lista.
+ */
+export function aplicarEsquema(componentes, redes, categoriaDe) {
+  const conBolas = ponerBolas(componentes, redes, categoriaDe);
+  const { asignaciones, pendientes, resumen } = cruzarEsquema(conBolas.componentes, redes);
+  const { chips, bolas } = conBolas;
+  return {
+    componentes: anotarLineas(aplicarAsignaciones(conBolas.componentes, asignaciones, categoriaDe), redes),
+    asignaciones,
+    pendientes,
+    resumen: { ...resumen, chips, bolas, conLista: resumen.sinPads }
+  };
 }

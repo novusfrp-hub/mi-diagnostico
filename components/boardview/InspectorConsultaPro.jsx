@@ -13,6 +13,8 @@ import {
   obtenerValoresPinFpc
 } from '../../utils/boardviewNetUtils';
 import { detectarFamiliaSemanticaNet } from '../../utils/lineColorTheme';
+import { lineasPendientes, puntosDeLinea } from '../../utils/lineasPieza';
+import LineasDePieza from './LineasDePieza';
 
 const ESCALAS_COMPACTAS = [
   { id: 'diodo', label: 'Diodo', unidad: 'V' },
@@ -80,6 +82,7 @@ export default function InspectorConsultaPro({
   onSeleccionarPad = null,
   onVerTodaLaLinea = null,
   onVerEnEsquema = null,
+  onElegirLinea = null, // línea de una pieza sin pad confirmado
   onLimpiarSeleccion = null
 }) {
   const [tab, setTab] = useState('seleccion'); // 'seleccion' | 'diagnostico'
@@ -115,39 +118,39 @@ export default function InspectorConsultaPro({
   const netNorm = esRedValida ? normalizarNetName(activeNetName) : '';
 
   const familiaInfo = useMemo(() => {
+    if (activeNetName && activeNetName !== padActivo?.netName) return detectarFamiliaSemanticaNet(activeNetName, null, themeColores);
     if (!padActivo) return null;
     return detectarFamiliaSemanticaNet(padActivo.netName || padActivo.tipo, padActivo, themeColores);
-  }, [padActivo, themeColores]);
+  }, [padActivo, activeNetName, themeColores]);
+  const porConfirmar = useMemo(() => lineasPendientes(compActivo).length > 0, [compActivo]);
+  const irAPunto = (comp, pad) => {
+    const red = pad ? null : lineasPendientes(comp).find((p) => normalizarNetName(p.red) === netNorm)?.red;
+    onSeleccionarPad?.(comp, pad, red);
+  };
+  const esPuntoActual = (comp, pad) => compActivo?.id === comp.id && (pad ? padActivo?.id === pad.id && activeNetName === padActivo.netName : activeNetName !== padActivo?.netName);
 
-  // Todos los pads de la línea activa
+  // Todos los puntos de la línea activa; `pad` es null si falta confirmar a qué pad llega
   const padsDeLaLinea = useMemo(() => {
     if (!esRedValida) return [];
-    const lista = [];
-    const reunir = (piezas, placa) => piezas.forEach((c) => {
-      if (!c || !Array.isArray(c.pads)) return;
-      c.pads.forEach((p) => {
-        if (normalizarNetName(p.netName) === netNorm) {
-          lista.push({ comp: c, pad: p, placa });
-        }
-      });
-    });
-    reunir(componentes, '');
-    if (otraPlaca) reunir(otraPlaca.componentes, otraPlaca.nombre);
-    return lista;
+    const reunir = (piezas, placa) => puntosDeLinea(piezas, netNorm).map((punto) => ({ ...punto, placa }));
+    return [...reunir(componentes, ''), ...(otraPlaca ? reunir(otraPlaca.componentes, otraPlaca.nombre) : [])];
   }, [componentes, otraPlaca, esRedValida, netNorm]);
 
   // Ranking "DÓNDE MEDIR" (prioriza TestPoints y pasivos accesibles)
+  const caraActiva = compActivo?.cara || 'A';
   const puntosDondeMedir = useMemo(() => {
     if (padsDeLaLinea.length === 0) return [];
+    const lejos = ({ comp, placa }) => (placa ? 2 : (comp.cara || 'A') !== caraActiva ? 1 : 0);
     return padsDeLaLinea
       .map((item) => {
         const prio = prioridadAccesibilidad(item.comp.tipo);
-        return { ...item, ...prio };
+        return { ...item, ...prio, ...(item.pad ? {} : { desc: 'Falta confirmar el lado' }) };
       })
       .filter((item) => item.rank < 9)
-      .sort((a, b) => a.rank - b.rank || a.comp.nombre.localeCompare(b.comp.nombre))
+      // A igual comodidad, primero lo que no obliga a dar la vuelta a la placa y los pads ya confirmados
+      .sort((a, b) => a.rank - b.rank || lejos(a) - lejos(b) || !a.pad - !b.pad || a.comp.nombre.localeCompare(b.comp.nombre))
       .slice(0, 6);
-  }, [padsDeLaLinea]);
+  }, [padsDeLaLinea, caraActiva]);
 
   // Circuitos integrados y conectores en la línea (+ cruce con bandeja FPC)
   const icsYConectores = useMemo(() => {
@@ -157,12 +160,12 @@ export default function InspectorConsultaPro({
 
     padsDeLaLinea.forEach(({ comp, pad, placa }) => {
       if (comp.tipo === 'IC' || comp.tipo === 'Pin_FPC' || comp.tipo === 'Conector' || comp.tipo === 'Transistor') {
-        const key = `${comp.id}_${pad.id}`;
+        const key = `${comp.id}_${pad?.id}`;
         if (!vistos.has(key)) {
           vistos.add(key);
           resultado.push({
             key,
-            titulo: `${comp.nombre}.${pad.id}`,
+            titulo: pad ? `${comp.nombre}.${pad.id}` : comp.nombre,
             subtitulo: `${comp.tipo} · ${placa || `Cara ${comp.cara || 'A'}`}`,
             comp,
             pad
@@ -432,7 +435,7 @@ export default function InspectorConsultaPro({
               </>
             )}
           </div>
-        ) : !compActivo || !padActivo ? (
+        ) : !compActivo || (!padActivo && !porConfirmar) ? (
           /* Estado vacío */
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
@@ -445,8 +448,8 @@ export default function InspectorConsultaPro({
                 ) : 'Selecciona un punto'}
               </h3>
               <p style={{ margin: 0, fontSize: '0.76rem', color: '#8b92a5', lineHeight: 1.45 }}>
-                {compActivo && compActivo.pads.length === 0 ? (
-                  <>{compActivo.tipo} · Cara {compActivo.cara || 'A'}. Esta pieza todavía no tiene pads.</>
+                {compActivo ? (
+                  <>{compActivo.tipo} · Cara {compActivo.cara || 'A'}. {compActivo.pads.length === 0 ? 'Esta pieza todavía no tiene pads.' : `Tiene ${compActivo.pads.length} pads: pulsa uno para ver su línea.`}</>
                 ) : (
                   <>Explora la placa o utiliza el buscador (<span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", color: '#cbd5e1' }}>Ctrl+K</span>).</>
                 )}
@@ -508,7 +511,7 @@ export default function InspectorConsultaPro({
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px', flexWrap: 'wrap' }}>
                 <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '1.15rem', fontWeight: 700, color: '#f3f4f6' }}>
-                  {compActivo.nombre}.{padActivo.id}
+                  {compActivo.nombre}{padActivo && !porConfirmar ? `.${padActivo.id}` : ''}
                 </span>
                 {familiaInfo && (
                   <span
@@ -527,13 +530,16 @@ export default function InspectorConsultaPro({
                 )}
               </div>
               <div style={{ fontSize: '0.72rem', color: '#8b92a5', marginTop: '3px' }}>
-                Cara {compActivo.cara || 'A'} · Pin {padActivo.id}
+                Cara {compActivo.cara || 'A'}{padActivo && !porConfirmar ? ` · Pin ${padActivo.id}` : ''}{compActivo.bolasEsquema ? ' · posición aproximada' : ''}
               </div>
             </div>
 
             {botonEsquema}
 
+            <LineasDePieza comp={compActivo} activa={activeNetName} onElegir={onElegirLinea} />
+
             {/* Tarjeta VALOR DEL PAD (4 escalas) */}
+            {padActivo && (
             <div
               style={{
                 backgroundColor: '#131822',
@@ -614,6 +620,7 @@ export default function InspectorConsultaPro({
                 </div>
               )}
             </div>
+            )}
 
             {/* LÍNEA */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', borderTop: '1px solid #1f242d', paddingTop: '12px' }}>
@@ -669,7 +676,7 @@ export default function InspectorConsultaPro({
                 </div>
               </div>
               <div style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.86rem', fontWeight: 700, color: '#f3f4f6', wordBreak: 'break-all' }}>
-                {padActivo.netName || 'NC'}
+                {activeNetName || (porConfirmar ? 'Elige una en la lista' : padActivo?.netName || 'NC')}
               </div>
             </div>
 
@@ -697,13 +704,13 @@ export default function InspectorConsultaPro({
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                     {puntosDondeMedir.map(({ comp, pad, desc, placa }) => {
-                      const val = extraerValorPad(pad, activeScale, 'sano');
-                      const esActual = compActivo.id === comp.id && padActivo.id === pad.id;
+                      const val = pad ? extraerValorPad(pad, activeScale, 'sano') : '---';
+                      const esActual = esPuntoActual(comp, pad);
                       return (
                         <button
-                          key={`dm_${comp.id}_${pad.id}`}
+                          key={`dm_${comp.id}_${pad?.id}`}
                           type="button"
-                          onClick={() => onSeleccionarPad && onSeleccionarPad(comp, pad)}
+                          onClick={() => irAPunto(comp, pad)}
                           style={{
                             textAlign: 'left',
                             padding: '7px 10px',
@@ -720,7 +727,7 @@ export default function InspectorConsultaPro({
                         >
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0 }}>
                             <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.76rem', fontWeight: 600, color: esActual ? '#fca5a5' : '#f3f4f6' }}>
-                              {comp.nombre}.{pad.id}
+                              {comp.nombre}{pad ? `.${pad.id}` : ''}
                             </span>
                             <span style={{ fontSize: '0.67rem', color: '#8b92a5' }}>
                               {desc}{placa ? ` · ${placa}` : (comp.cara && comp.cara !== (compActivo.cara || 'A')) ? ` · Cara ${comp.cara}` : ''}
@@ -770,7 +777,7 @@ export default function InspectorConsultaPro({
                           key={item.key}
                           type="button"
                           disabled={!item.comp}
-                          onClick={() => item.comp && item.pad && onSeleccionarPad && onSeleccionarPad(item.comp, item.pad)}
+                          onClick={() => irAPunto(item.comp, item.pad)}
                           style={{
                             textAlign: 'left',
                             padding: '6px 9px',
@@ -816,19 +823,19 @@ export default function InspectorConsultaPro({
                   }}
                 >
                   <span style={{ fontSize: '0.66rem', fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase' }}>
-                    Todos los pads de la línea ({padsDeLaLinea.length})
+                    Todos los puntos de la línea ({padsDeLaLinea.length})
                   </span>
                   {acordeonTodosAbierto ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                 </button>
                 {acordeonTodosAbierto && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px', maxHeight: '220px', overflowY: 'auto' }}>
                     {padsDeLaLinea.map(({ comp, pad, placa }) => {
-                      const esActual = compActivo.id === comp.id && padActivo.id === pad.id;
+                      const esActual = esPuntoActual(comp, pad);
                       return (
                         <button
-                          key={`all_${comp.id}_${pad.id}`}
+                          key={`all_${comp.id}_${pad?.id}`}
                           type="button"
-                          onClick={() => onSeleccionarPad && onSeleccionarPad(comp, pad)}
+                          onClick={() => irAPunto(comp, pad)}
                           style={{
                             textAlign: 'left',
                             padding: '5px 8px',
@@ -843,7 +850,7 @@ export default function InspectorConsultaPro({
                             justifyContent: 'space-between'
                           }}
                         >
-                          <span>{comp.nombre}.{pad.id}</span>
+                          <span>{comp.nombre}{pad ? `.${pad.id}` : ' · por confirmar'}</span>
                           <span style={{ color: '#6b7280', fontSize: '0.66rem' }}>{placa || `Cara ${comp.cara || 'A'}`}</span>
                         </button>
                       );

@@ -1,9 +1,12 @@
 // utils/esquemaRedes.js
-// Lee un esquema hecho con OrCAD (el que usa Xiaomi) y dice a qué línea va cada pin de cada pieza.
+// Lee un esquema hecho con OrCAD (el que usa Xiaomi) o de Samsung (esquemaRedesSamsung.js) y dice a qué línea va cada pin de cada pieza.
 // No depende del lector de PDF ni del navegador. Cada página llega como:
 //   textos: [{ texto, x, y, ux, uy, w, h, color }]  (x, y) es el origen y (ux, uy) la dirección de lectura
 //   trazos: [{ color, grosor, pts: [[x, y], ...], curvo }]
 // con el eje Y hacia arriba, como en el propio PDF.
+
+import { leerPaginaNegra } from './esquemaRedesNegro';
+import { leerPaginaSamsung } from './esquemaRedesSamsung';
 
 const CABLE = new Set(['#800040', '#804000']);
 const PIN = '#ff0000';
@@ -96,6 +99,7 @@ const segmentosDe = (trazo) => trazo.pts.slice(1).map((p, i) => [trazo.pts[i], p
 export function leerPagina({ textos, trazos }, piezas) {
   const cables = [];
   const rojos = [];
+  const flechas = new Set();
   const circulos = [];
   const simbolos = [];
   const uniones = [];
@@ -104,7 +108,11 @@ export function leerPagina({ textos, trazos }, piezas) {
     else if (t.color === UNION && t.curvo) uniones.push(caja(t.pts));
     else if (t.color === PIN) {
       if (t.curvo) circulos.push(caja(t.pts));
-      else rojos.push(...segmentosDe(t));
+      else {
+        const segs = segmentosDe(t);
+        if (t.pts.length === 4 && segs.length === 3) segs.forEach((s) => flechas.add(s)); // triángulo: el sentido del pin
+        rojos.push(...segs);
+      }
     } else if (t.color === SIMBOLO && t.grosor < 1) simbolos.push({ b: caja(t.pts), segs: segmentosDe(t) });
   });
   if (cables.length === 0) return [];
@@ -136,9 +144,22 @@ export function leerPagina({ textos, trazos }, piezas) {
   rojos.forEach((s) => {
     const a = tocaSimbolo(s[0]);
     const b = tocaSimbolo(s[1]);
+    if (flechas.has(s) && (a >= 0 || b >= 0)) return;
     if ((a >= 0) !== (b >= 0)) pines.push({ s, sim: a >= 0 ? a : b, dentro: a >= 0 ? s[0] : s[1], fuera: a >= 0 ? s[1] : s[0] });
     else restoRojo.push(s);
   });
+  const cajasDeGrupo = () => {
+    const cajas = new Map();
+    simbolos.forEach((s, i) => { const r = g.raiz(i); cajas.set(r, cajas.has(r) ? abarcar(cajas.get(r), s.b) : s.b); });
+    return cajas;
+  };
+  // En algunos diodos las patillas no llegan a tocar el cuerpo: quedan dos trozos con pin y otro sin ninguno en medio
+  const trozos = cajasDeGrupo();
+  const trozoDe = pines.map((p) => trozos.get(g.raiz(p.sim)));
+  const conPin = new Set(trozoDe);
+  const sinPin = [...trozos.values()].filter((b) => !conPin.has(b));
+  const seRozan = (a, b) => a !== b && a.x1 < b.x2 + 0.4 && b.x1 < a.x2 + 0.4 && a.y1 < b.y2 + 0.4 && b.y1 < a.y2 + 0.4;
+  const mismoCuerpo = (a, b) => seRozan(a, b) || sinPin.some((c) => seRozan(a, c) && seRozan(c, b));
   // Un condensador son dos placas sueltas: se unen los símbolos cuyos pines quedan enfrentados y alineados
   pines.forEach((p, i) => {
     const largo = mide(p.s);
@@ -149,11 +170,10 @@ export function leerPagina({ textos, trazos }, piezas) {
       const largoQ = mide(q.s);
       const opuesto = dir[0] * (q.dentro[0] - q.fuera[0]) / largoQ + dir[1] * (q.dentro[1] - q.fuera[1]) / largoQ < -0.95;
       const avance = v[0] * dir[0] + v[1] * dir[1];
-      if (opuesto && avance > 0 && avance < largo * 3.2 && Math.abs(v[0] * dir[1] - v[1] * dir[0]) < 0.3) g.unir(p.sim, q.sim);
+      if (opuesto && avance > 0 && (avance < largo * 3.2 || (avance < largo * 5 && mismoCuerpo(trozoDe[i], trozoDe[j]))) && Math.abs(v[0] * dir[1] - v[1] * dir[0]) < 0.3) g.unir(p.sim, q.sim);
     }
   });
-  const cajaSimbolo = new Map();
-  simbolos.forEach((s, i) => { const r = g.raiz(i); cajaSimbolo.set(r, cajaSimbolo.has(r) ? abarcar(cajaSimbolo.get(r), s.b) : s.b); });
+  const cajaSimbolo = cajasDeGrupo();
 
   // --- Marcas: tierra (barras paralelas), alimentación (círculo) y salidas de hoja (galones inclinados) ---
   const recta = (s) => Math.abs(s[0][0] - s[1][0]) < 0.05 || Math.abs(s[0][1] - s[1][1]) < 0.05;
@@ -291,11 +311,19 @@ export function leerPagina({ textos, trazos }, piezas) {
 }
 
 /**
- * Junta las páginas: Map pieza -> [{ num, red }]. Una unión sin nombre toma el de uno de sus pines (N_R1902_2),
+ * Junta las páginas: Map pieza -> [{ num, red, libre? }]. `libre`: no se sabe a qué extremo de la pieza corresponde. Una unión sin nombre toma el de uno de sus pines (N_R1902_2),
  * para que se vea qué queda conectado. `red` vacía = pin que el esquema deja sin conectar a nada.
  */
 export function leerRedes(paginas, piezas) {
-  const leidas = paginas.map((p) => leerPagina(p, piezas));
+  // Cada marca dibuja a su manera. Un lector ajeno solo acierta alguna pieza por casualidad: gana el que más lee
+  const cuantas = (hojas) => new Set(hojas.flat().map((q) => q.ref)).size;
+  let leidas = paginas.map((p) => leerPagina(p, piezas));
+  if (cuantas(leidas) < piezas.size * 0.5) {
+    leidas = [leerPaginaSamsung, leerPaginaNegra].reduce((mejor, leer) => {
+      const otra = paginas.map((p) => leer(p, piezas));
+      return cuantas(otra) > Math.max(cuantas(mejor), piezas.size * 0.2) ? otra : mejor;
+    }, leidas);
+  }
   const veces = new Map();
   leidas.flat().forEach((q) => q.nombres.forEach(({ red }) => veces.set(red, (veces.get(red) || 0) + 1)));
   const salida = new Map();
@@ -305,14 +333,15 @@ export function leerRedes(paginas, piezas) {
     const provisional = (q) => {
       const juntos = unidos.get(q.grupo);
       const cabeza = [...juntos].sort((a, b) => /^U/.test(b.ref) - /^U/.test(a.ref) || a.ref.localeCompare(b.ref) || a.num.localeCompare(b.num))[0];
-      return juntos.length > 1 && cabeza.num ? `N_${cabeza.ref}_${cabeza.num}` : '';
+      const num = cabeza.num || cabeza.lado;
+      return juntos.length > 1 && num ? `N_${cabeza.ref}_${num}` : '';
     };
     pines.forEach((q) => {
       const red = q.nombres.some((n) => n.red === 'GND')
         ? 'GND'
         : [...q.nombres].sort((a, b) => a.peso - b.peso || veces.get(b.red) - veces.get(a.red))[0]?.red || provisional(q);
       if (!salida.has(q.ref)) salida.set(q.ref, []);
-      salida.get(q.ref).push({ num: q.num, red });
+      salida.get(q.ref).push({ num: q.num, red, ...(q.libre ? { libre: true } : {}) });
     });
   });
   return salida;

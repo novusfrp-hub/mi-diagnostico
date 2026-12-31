@@ -7,6 +7,7 @@
 //   agujeros:  [{ x, y, d }] agujeros de la placa, vistos desde la Cara A como el contorno
 //   franja:    { nombre, cara, puntos } separador entre placas, en coordenadas de su cara
 //   montadaEn: { sector, cara, k, dx, dy } esta placa va encima de esa cara: x' = x * k + dx
+//              { sector, cara, k, junto: true } es una subplaca: va aparte, unida por un flex, y k iguala las escalas
 
 import { marcoDe } from './planoPdfGeometria';
 
@@ -147,17 +148,44 @@ export function intercambiarCaras({ componentes, contorno, rutasRedes, ensamble 
   };
 }
 
-/** Si sus caras se intercambian, la placa que va montada encima sigue sobre el mismo lado. */
-export const conMontajeVolteado = (ensamble) => ({
-  ...ensamble,
-  montadaEn: { ...ensamble.montadaEn, cara: ensamble.montadaEn.cara === 'B' ? 'A' : 'B' }
-});
+/**
+ * Lo que le pasa a la placa unida cuando la principal intercambia sus caras. La montada encima sigue sobre el
+ * mismo lado; la subplaca se voltea con ella, porque sus Caras A miran hacia el mismo sitio.
+ */
+export function acompanarVolteo(placa) {
+  const { montadaEn } = placa.ensamble;
+  if (montadaEn.junto) return { ...placa, ...intercambiarCaras(placa) };
+  return { ...placa, ensamble: { ...placa.ensamble, montadaEn: { ...montadaEn, cara: montadaEn.cara === 'B' ? 'A' : 'B' } } };
+}
+
+/**
+ * Una subplaca es más pequeña, o es la otra mitad de un equipo de dos placas (iPhone X): completa, con sus dos caras.
+ * Si no es muy pequeña y repite nombres de la principal, es otra versión de la misma.
+ */
+function reconocerSubplaca(parte, base) {
+  const tamano = parte.placa.componentes.length / base.placa.componentes.length;
+  if (parte.sobre || (tamano > 0.6 && parte.paginas.length < 2)) return;
+  const nombres = new Set(base.placa.componentes.map((c) => c.nombre));
+  if (tamano > 0.25 && parte.placa.componentes.filter((c) => nombres.has(c.nombre)).length > parte.placa.componentes.length * 0.1) return;
+  // Los dos planos suelen estar a la misma escala; si no lo parece, se dibuja algo más estrecha que la principal
+  const relacion = cajaDe(parte.placa.outline).w / cajaDe(base.placa.outline).w;
+  const real = base.placa.escala / parte.placa.escala;
+  const k = real * relacion > 0.3 && real * relacion < 1.3 ? real : 0.85 / relacion;
+  parte.sobre = base.id;
+  parte.placa = { ...parte.placa, ensamble: { ...parte.placa.ensamble, montadaEn: { cara: 'A', k: Math.round(k * 1e5) / 1e5, junto: true } } };
+}
+
+const hojas = (paginas) => {
+  const distintas = [...new Set(paginas)].sort((a, b) => a - b);
+  return `${distintas.length > 1 ? 'págs.' : 'pág.'} ${distintas.join(' y ')}`;
+};
+const clave = ({ pagina, mitad }) => `${pagina}${mitad ? 'ab'[mitad - 1] : ''}`; // dos caras en la misma página
 
 /** Un plano suelto como placa de una sola cara. */
 export function partesPorPagina(planos) {
-  return planos.map(({ pagina, placa }) => ({
-    id: `p${pagina}`,
-    titulo: `Pág. ${pagina}`,
+  return planos.map(({ pagina, mitad, placa }) => ({
+    id: `p${clave({ pagina, mitad })}`,
+    titulo: `Pág. ${pagina}${mitad ? ` (${mitad} de 2)` : ''}`,
     paginas: [pagina],
     placa: {
       ...placa,
@@ -220,8 +248,8 @@ export function juntarPlanos(planos) {
     const voltear = franja?.cara === 'B';
     const { componentes, contorno, rutasRedes, ensamble } = voltear ? intercambiarCaras(unida) : unida;
     partes.push({
-      id: `p${plano.pagina}-${otra.pagina}`,
-      titulo: `Págs. ${plano.pagina} y ${otra.pagina}`,
+      id: `p${clave(plano)}-${clave(otra)}`,
+      titulo: hojas([plano.pagina, otra.pagina]).replace('p', 'P'),
       paginas: voltear ? [otra.pagina, plano.pagina] : [plano.pagina, otra.pagina],
       placa: {
         ...plano.placa,
@@ -248,12 +276,19 @@ export function juntarPlanos(planos) {
     if (!candidata) return;
     const { k, dx, dy } = ajuste(cajaDe(candidata.placa.outline), cajaDe(franja.puntos));
     candidata.sobre = base.id;
-    candidata.titulo = `Superior · pág. ${candidata.paginas[0]}`;
     candidata.placa = {
       ...candidata.placa,
       ensamble: { ...candidata.placa.ensamble, montadaEn: { cara: franja.cara, k: Math.round(k * 1e5) / 1e5, dx: redondo(dx), dy: redondo(dy) } }
     };
-    base.titulo = `Principal · ${base.paginas.length > 1 ? `págs. ${[...base.paginas].sort((a, b) => a - b).join(' y ')}` : `pág. ${base.paginas[0]}`}`;
+  });
+
+  // La principal es la que tiene más piezas, esté donde esté en el PDF
+  partes.sort((a, b) => Boolean(a.sobre) - Boolean(b.sobre) || b.placa.componentes.length - a.placa.componentes.length);
+  const [base] = partes;
+  if (base) partes.slice(1).forEach((p) => reconocerSubplaca(p, base));
+  partes.forEach((p) => {
+    if (p.sobre) p.titulo = `${p.placa.ensamble.montadaEn.junto ? 'Subplaca' : 'Superior'} · ${hojas(p.paginas)}`;
+    else if (partes.some((q) => q.sobre === p.id)) p.titulo = `Principal · ${hojas(p.paginas)}`;
   });
   return partes;
 }

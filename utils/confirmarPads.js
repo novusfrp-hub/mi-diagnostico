@@ -41,6 +41,7 @@ export function crearReferencias(componentes) {
  * Medidas útiles para una pieza pendiente, de la mejor a la peor:
  * [{ red, pads: [índices entre los que hay que elegir], pitan, referencia: { comp, pad } | null }]
  * `pitan`: a cuántos de esos pads llega la línea; en un conector de batería son varios.
+ * `tierra`: la línea es GND y la punta se apoya en el blindaje.
  * Sin ningún punto conocido devuelve una sola, con referencia null.
  */
 export function preguntasDe({ comp, opciones }, referencias) {
@@ -67,6 +68,9 @@ export function preguntasDe({ comp, opciones }, referencias) {
     .sort((a, b) => a.otraCara - b.otraCara || a.distancia - b.distancia)
     .slice(0, 2)
     .map((p, intento) => ({ ...p, intento })));
+  // GND no necesita un punto conocido: la punta va al blindaje. Es lo más cómodo cuando el plano no la marca.
+  const tierra = opciones[0].map((_, i) => i).filter((i) => new Set(opciones.map((o) => o[i])).size > 1 && opciones.some((o) => o[i] === 'GND'));
+  if (tierra.length > 0) preguntas.unshift({ red: 'GND', pads: tierra, pitan: pitan('GND', tierra), referencia: null, tierra: true, otraCara: false, intento: -1, distancia: 0 });
   if (preguntas.length > 0) {
     return preguntas
       .sort((a, b) => a.otraCara - b.otraCara || a.intento - b.intento || a.pads.length - b.pads.length || a.distancia - b.distancia)
@@ -85,7 +89,7 @@ export function resolverPad({ comp, opciones }, indice, red) {
     const posibles = new Set(quedan.map((o) => o[i]));
     if (posibles.size > 1) { completa = false; return; }
     const [unica] = posibles;
-    if (unica && unica !== 'GND' && SIN_LINEA.includes(normalizarNetName(pad.netName))) asignaciones.push({ comp, pad, red: unica });
+    if (unica && SIN_LINEA.includes(normalizarNetName(pad.netName))) asignaciones.push({ comp, pad, red: unica });
   });
   return { asignaciones, completa };
 }
@@ -101,7 +105,7 @@ export function siguientePendiente(lista, desde) {
       + (pregunta?.pads.length || 0) * 100 // antes las sencillas
       + (desde && cara(desde) !== cara(p.comp) ? 1e5 : 0)
       + (pregunta?.otraCara ? 1e6 : 0)
-      + (pregunta?.referencia ? 0 : 1e7)
+      + (pregunta?.referencia || pregunta?.tierra ? 0 : 1e7)
       + (p.tapada ? 1e8 : 0);
     if (c < costo) { costo = c; mejor = p; }
   });

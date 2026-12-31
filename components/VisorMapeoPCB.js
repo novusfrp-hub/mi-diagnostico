@@ -84,8 +84,9 @@ import BoardviewRatsnest, {
 } from './BoardviewRatsnest';
 import { exportarVideoAnimacionBoardview } from '../utils/boardviewVideoExporter';
 import { parseBoardviewFile, generarPlacaDemoCad } from '../utils/boardviewCadParser';
-import { buscarPlanosPdf } from '../utils/planoPdfLector';
-import { conMontajeVolteado, intercambiarCaras, juntarPlanos, partesPorPagina, reflejar } from '../utils/ensamblePlacas';
+import ModalCargarPlanos from './boardview/ModalCargarPlanos';
+import { armarPartes, voltearParte } from '../utils/cargarPlanos';
+import { acompanarVolteo, intercambiarCaras, reflejar } from '../utils/ensamblePlacas';
 import FranjaSeparadora from './boardview/FranjaSeparadora';
 import CarasVecinas, { SaltosEntreCaras, TituloCara } from './boardview/CarasVecinas';
 import useCarasJuntas from './boardview/useCarasJuntas';
@@ -94,11 +95,15 @@ import ControlesFotoGuia from './boardview/ControlesFotoGuia';
 import ModalFotoGuia from './boardview/ModalFotoGuia';
 import ModalLineasEsquema from './boardview/ModalLineasEsquema';
 import PanelConfirmarPads from './boardview/PanelConfirmarPads';
+import LineasDePieza from './boardview/LineasDePieza';
+import MarcosPorConfirmar from './boardview/MarcosPorConfirmar';
+import ResultadosBusqueda from './boardview/ResultadosBusqueda';
 import MarcasMedicion from './boardview/MarcasMedicion';
 import AgujerosPlaca from './boardview/AgujerosPlaca';
 import { pasoEntreCaras } from '../utils/disposicionCaras';
 import EtiquetaPieza from './boardview/EtiquetaPieza';
-import { aplicarAsignaciones } from '../utils/esquemaAPlaca';
+import { aplicarAsignaciones, cruzarEsquema } from '../utils/esquemaAPlaca';
+import { buscarLineas, lineaUnica, lineasPendientes, puntosDeLinea, sinLinea, zonaDe } from '../utils/lineasPieza';
 import { crearDestinos } from '../utils/esquemaClicPlaca';
 import { guardarEsquemaLocal, leerEsquemaLocal, borrarEsquemaLocal } from '../utils/esquemaPdfLocal';
 import {
@@ -338,6 +343,8 @@ export const obtenerCategoriaInfo = (tipoONet, pad = null, tema = null) => {
 const anchoDePlaca = ({ contorno, componentes }) => Math.ceil([...contorno.map(p => p.x), ...componentes.map(c => c.x + c.w)].reduce((a, b) => Math.max(a, b), 0)) + 40;
 const TODAS_LAS_PLACAS = '__todas__'; // opción del selector, no es un sector
 const SECTOR_SUPERIOR = 'Placa superior'; // sector donde se guarda la placa que va montada sobre la principal
+const SECTOR_SUBPLACA = 'Subplaca'; // y la que va aparte, unida por un flex (la del conector de carga)
+const nombreDeUnida = (ensamble) => (ensamble?.montadaEn?.junto ? SECTOR_SUBPLACA : SECTOR_SUPERIOR);
 const IMAGEN_PREDETERMINADA = '/pcb_motherboard_bg.png';
 
 // Componentes de ejemplo
@@ -956,12 +963,13 @@ export default function VisorMapeoPCB({
   const [modoDimension, setModoDimension] = useState('2d'); // '2d' | '3d'
   const [cadOutline, setCadOutline] = useState([]);
   const cadFileInputRef = useRef(null);
-  const planosPdfRef = useRef(null); // planos del último PDF abierto, solo en memoria
-  const [leyendoPdf, setLeyendoPdf] = useState(false);
+  const planosPdfRef = useRef(null); // planos y líneas del último PDF abierto, solo en memoria
+  const [pdfsPorCargar, setPdfsPorCargar] = useState(null); // archivos elegidos para crear la placa
   const [modalLineasEsquema, setModalLineasEsquema] = useState(false);
   // Pads que el esquema deja en duda: { clave de la placa, redes leídas } y lo que toca medir (por id)
   const [porConfirmar, setPorConfirmar] = useState(null);
   const [medidaGuiada, setMedidaGuiada] = useState(null);
+  const [lineaElegida, setLineaElegida] = useState(null); // { compId, padId, red } de una pieza sin pad confirmado
 
   // Demo, CAD o PDF abierto encima de la placa del modelo: { nombre, respaldo, pdf: { pagina, total, planos } | null, documento }.
   // Mientras no sea null, nada de lo que se ve se guarda en el modelo ni en sus borradores.
@@ -1080,7 +1088,7 @@ export default function VisorMapeoPCB({
     if (placaExterna) {
       const { partes, activa } = placaExterna.pdf || {};
       const parte = partes?.find(p => p.sobre === activa);
-      return parte ? { nombre: SECTOR_SUPERIOR, parteId: parte.id, componentes: parte.placa.componentes, contorno: parte.placa.outline, ensamble: parte.placa.ensamble } : null;
+      return parte ? { nombre: nombreDeUnida(parte.placa.ensamble), parteId: parte.id, componentes: parte.placa.componentes, contorno: parte.placa.outline, ensamble: parte.placa.ensamble } : null;
     }
     const par = Object.entries(sectores).find(([nombre, sec]) => nombre !== sectorPlaca && sec?.ensamble?.montadaEn?.sector === sectorPlaca);
     if (!par || !Array.isArray(par[1].componentes)) return null;
@@ -1096,49 +1104,66 @@ export default function VisorMapeoPCB({
   };
 
   /**
-   * Pasa la vista temporal al modelo. Devuelve null si se cancela; si no, lo que quedó en el sector actual
-   * y los sectores que se añadieron (las placas montadas van en el suyo).
+   * Prepara el paso de unas placas al modelo. Pide permiso si se va a perder algo; devuelve null si se cancela.
+   * { principal: lo que va al sector actual, extra: sectores que se añaden (cada placa unida va en el suyo), base }
    */
-  const adoptarPlacaExterna = () => {
-    const visible = { componentes, rutasRedes, secuencias, outline: contornoPlaca, ensamble };
-    if (!placaExterna) return { principal: visible, extra: {} };
-    const partes = partesActuales();
-    const activa = partes.find(p => p.id === placaExterna.pdf?.activa);
+  const pasarAlModelo = ({ nombre, partes, idActiva, visible, cantidad, documento }) => {
+    const activa = partes.find(p => p.id === idActiva);
     const base = activa ? (partes.find(p => p.id === activa.sobre) || activa) : null;
-    const montada = base ? partes.find(p => p.sobre === base.id) : null;
     const principal = base ? base.placa : visible;
 
-    // La placa montada va en su propio sector, salvo que ese ya sea el sector actual
-    const nombreMontada = montada ? (sectorPlaca === SECTOR_SUPERIOR ? `${SECTOR_SUPERIOR} 2` : SECTOR_SUPERIOR) : null;
-    const pisadas = nombreMontada ? (sectores[nombreMontada]?.componentes?.length || 0) : 0;
-    const cantidad = placaExterna.respaldo.componentes.length;
-    const acepta = window.confirm(
-      `Vas a reemplazar el sector "${sectorPlaca}" (${cantidad} componentes) por "${placaExterna.nombre}" (${principal.componentes.length} componentes).`
-      + (montada ? `\n\nLa placa superior (${montada.placa.componentes.length} componentes) irá en el sector "${nombreMontada}"${pisadas > 0 ? `, que ahora tiene ${pisadas} y también se reemplazará` : ''}.` : '')
+    // Cada placa unida va en su propio sector, sin usar el actual ni repetir nombre
+    const usados = new Set([sectorPlaca]);
+    const unidas = (base ? partes.filter(p => p.sobre === base.id) : []).map(({ placa }) => {
+      const comun = nombreDeUnida(placa.ensamble);
+      let sector = comun;
+      for (let n = 2; usados.has(sector); n++) sector = `${comun} ${n}`;
+      usados.add(sector);
+      return { sector, placa, pisadas: sectores[sector]?.componentes?.length || 0 };
+    });
+    const pisadas = unidas.reduce((n, u) => n + u.pisadas, 0);
+    const acepta = (cantidad === 0 && pisadas === 0) || window.confirm(
+      `Vas a reemplazar el sector "${sectorPlaca}" (${cantidad} componentes) por "${nombre}" (${principal.componentes.length} componentes).`
+      + unidas.map(u => `\n\nOtra placa (${u.placa.componentes.length} componentes) irá en el sector "${u.sector}"${u.pisadas > 0 ? `, que ahora tiene ${u.pisadas} y también se reemplazará` : ''}.`).join('')
       + '\n\nSe perderán los componentes, mediciones, pistas y secuencias de lo reemplazado.\n\n¿Reemplazar?'
     );
     if (!acepta) return null;
 
-    const extra = montada ? {
-      [nombreMontada]: {
-        nombre: nombreMontada,
-        imagenCaraA: '',
-        imagenCaraB: '',
-        imagenEsquema: '',
-        componentes: montada.placa.componentes,
-        rutasRedes: montada.placa.rutasRedes || {},
-        secuencias: montada.placa.secuencias || [],
-        contornoPlaca: montada.placa.outline,
-        colorPlacaBitmap,
-        ensamble: { ...montada.placa.ensamble, montadaEn: { ...montada.placa.ensamble.montadaEn, sector: sectorPlaca } }
-      }
-    } : {};
-    if (placaExterna.documento) recordarEsquemaModelo(placaExterna.documento);
-    if (montada) setSectores(prev => ({ ...prev, ...extra }));
-    if (base && base !== activa) cargarPlacaEnVista(base.placa);
+    const extra = Object.fromEntries(unidas.map(({ sector, placa }) => [sector, {
+      nombre: sector,
+      imagenCaraA: '',
+      imagenCaraB: '',
+      imagenEsquema: '',
+      componentes: placa.componentes,
+      rutasRedes: placa.rutasRedes || {},
+      secuencias: placa.secuencias || [],
+      contornoPlaca: placa.outline,
+      colorPlacaBitmap,
+      ensamble: { ...placa.ensamble, montadaEn: { ...placa.ensamble.montadaEn, sector: sectorPlaca } }
+    }]));
+    if (documento) recordarEsquemaModelo(documento);
+    if (unidas.length > 0) setSectores(prev => ({ ...prev, ...extra }));
+    return { principal, extra, base };
+  };
+
+  // La vista temporal, con lo que se haya editado en ella, pasa al modelo
+  const adoptarPlacaExterna = () => {
+    const visible = { componentes, rutasRedes, secuencias, outline: contornoPlaca, ensamble };
+    if (!placaExterna) return { principal: visible, extra: {} };
+    const idActiva = placaExterna.pdf?.activa;
+    const paso = pasarAlModelo({
+      nombre: placaExterna.nombre,
+      partes: partesActuales(),
+      idActiva,
+      visible,
+      cantidad: placaExterna.respaldo.componentes.length,
+      documento: placaExterna.documento
+    });
+    if (!paso) return null;
+    if (paso.base && paso.base.id !== idActiva) cargarPlacaEnVista(paso.base.placa);
     setPlacaExterna(null);
     setCadOutline([]); // el contorno ya está en contornoPlaca, que sí se guarda y cambia con el sector
-    return { principal, extra };
+    return paso;
   };
 
   // La Cara A es la que mira al técnico. Si quedó al revés, se corrige aquí; pulsar otra vez lo deshace.
@@ -1157,15 +1182,18 @@ export default function VisorMapeoPCB({
         editada: true,
         pdf: prev.pdf && {
           ...prev.pdf,
-          partes: prev.pdf.partes.map(p => (p.sobre === prev.pdf.activa ? { ...p, placa: { ...p.placa, ensamble: conMontajeVolteado(p.placa.ensamble) } } : p))
+          partes: prev.pdf.partes.map(p => (p.sobre === prev.pdf.activa ? voltearParte(p) : p))
         }
       }));
     } else {
       setImgPlacaCaraAUrl(imgPlacaCaraBUrl || IMAGEN_PREDETERMINADA);
       setImgPlacaCaraBUrl(imgPlacaCaraAUrl === IMAGEN_PREDETERMINADA ? '' : imgPlacaCaraAUrl);
-      setSectores(prev => Object.fromEntries(Object.entries(prev).map(([nombre, sec]) => (
-        [nombre, nombre !== sectorPlaca && sec?.ensamble?.montadaEn?.sector === sectorPlaca ? { ...sec, ensamble: conMontajeVolteado(sec.ensamble) } : sec]
-      ))));
+      setSectores(prev => Object.fromEntries(Object.entries(prev).map(([nombre, sec]) => {
+        if (nombre === sectorPlaca || sec?.ensamble?.montadaEn?.sector !== sectorPlaca) return [nombre, sec];
+        const { contorno, ...resto } = acompanarVolteo({ ...sec, contorno: sec.contornoPlaca });
+        const fotos = sec.ensamble.montadaEn.junto ? { imagenCaraA: sec.imagenCaraB || '', imagenCaraB: sec.imagenCaraA || '' } : {};
+        return [nombre, { ...resto, contornoPlaca: contorno, ...fotos }];
+      })));
     }
     // Los pasos anteriores de Ctrl+Z tienen las caras de antes
     setHistorialComps([]);
@@ -1185,15 +1213,17 @@ export default function VisorMapeoPCB({
   };
 
   const cargarArchivoCadLocal = async (e) => {
-    const file = e.target.files?.[0];
+    const elegidos = [...(e.target.files || [])];
+    const file = elegidos[0];
     if (!file) return;
     if (!aceptaDescartarTemporal('Abrir otro archivo')) {
       e.target.value = '';
       return;
     }
-    if (/\.pdf$/i.test(file.name)) {
+    const pdfs = elegidos.filter(f => /\.pdf$/i.test(f.name));
+    if (pdfs.length > 0) {
       e.target.value = '';
-      abrirPdfComoPlaca(file);
+      setPdfsPorCargar(pdfs);
       return;
     }
     try {
@@ -1203,7 +1233,7 @@ export default function VisorMapeoPCB({
       abrirPlacaExterna(file.name, parsed);
       setAvisoHudInline({
         tipo: 'exito',
-        texto: `${file.name}: ${parsed.stats.pads.toLocaleString()} pads · ${parsed.stats.nets.toLocaleString()} líneas cargadas localmente.`
+        texto: `${file.name}: ${parsed.stats.pads.toLocaleString()} pads · ${parsed.stats.nets.toLocaleString()} líneas cargadas localmente.${parsed.sinContorno ? ' El archivo no trae el borde completo: se puso un rectángulo.' : ''}`
       });
     } catch (err) {
       setAvisoHudInline({ tipo: 'error', texto: err.message || 'No se pudo leer el archivo Boardview.' });
@@ -1212,43 +1242,55 @@ export default function VisorMapeoPCB({
     }
   };
 
-  const mostrarPlanoPdf = (nombre, unir = true) => {
-    const { archivo, total, planos } = planosPdfRef.current;
-    const juntas = juntarPlanos(planos);
+  // Vista temporal de un plano ya leído. `listas` evita armar otra vez las partes que se acaban de revisar.
+  const mostrarPlanoPdf = (nombre, unir = true, listas = null) => {
+    const { documento, total, planos, redes } = planosPdfRef.current;
+    const juntas = listas || armarPartes(planos, { redes, categoriaDe: deducirCategoriaDeNet }).partes;
     const hayUnion = juntas.some(p => p.sobre || p.paginas.length > 1);
-    const partes = unir ? juntas : partesPorPagina(planos);
+    const partes = unir ? juntas : armarPartes(planos, { redes, unir: false, categoriaDe: deducirCategoriaDeNet }).partes;
     const { placa, id, paginas } = partes[0];
-    abrirPlacaExterna(nombre, placa, { total, partes, activa: id, unidas: hayUnion ? unir : null }, archivo);
+    abrirPlacaExterna(nombre, placa, { total, partes, activa: id, unidas: hayUnion ? unir : null }, documento);
     const sinForma = planos.reduce((n, p) => n + p.placa.sinForma.length, 0);
-    const union = paginas.length > 1 ? `Cara A: página ${paginas[0]}${placa.ensamble.franja ? ' (la de la franja)' : ''}. Cara B: página ${paginas[1]}. ` : '';
+    const union = paginas.length > 1 ? `Cara A: página ${paginas[0]}${placa.ensamble.franja?.cara === 'A' ? ' (la de la franja)' : ''}. Cara B: página ${paginas[1]}. ` : '';
     const encima = partes.find(p => p.sobre === id);
     setAvisoHudInline({
       tipo: 'exito',
-      texto: `${union}${encima ? `La página ${encima.paginas[0]} va montada encima. ` : ''}${placa.componentes.length} piezas colocadas.${sinForma > 0 ? ` Sin forma reconocible: ${sinForma}.` : ''}${placa.sinContorno
-        ? ' Pads reales del plano, sin nombres de línea salvo GND y los puntos rotulados. El plano no trae el borde de la placa: se puso un rectángulo; calca el real con "Contorno PCB" y su "Foto guía".'
-        : ' El plano no trae redes ni pines de los chips.'}`
+      texto: `${union}${encima ? (encima.placa.ensamble.montadaEn.junto ? `Subplaca: ${encima.placa.componentes.length} piezas. ` : `La página ${encima.paginas[0]} va montada encima. `) : ''}${placa.componentes.length} piezas colocadas.${sinForma > 0 ? ` Sin forma reconocible: ${sinForma}.` : ''} Para conservarla, pulsa "Usar en este modelo".`
     });
   };
 
-  // La búsqueda tarda unos segundos: al terminar, el respaldo debe incluir lo editado mientras tanto
-  const mostrarPlanoPdfRef = useRef(mostrarPlanoPdf);
-  useEffect(() => { mostrarPlanoPdfRef.current = mostrarPlanoPdf; });
+  const recordarPlanosLeidos = ({ plano, redes, documento }) => {
+    planosPdfRef.current = { documento, total: plano.total, planos: plano.planos, redes };
+  };
+  const verPlanos = (carga) => {
+    recordarPlanosLeidos(carga);
+    setPdfsPorCargar(null);
+    mostrarPlanoPdf(carga.nombre, true, carga.partes);
+  };
 
-  // Busca en el PDF las páginas que son planos y abre la primera. Todo ocurre en el navegador: no se sube nada.
-  const abrirPdfComoPlaca = async (file) => {
-    if (leyendoPdf) return;
-    setLeyendoPdf(true);
-    try {
-      const encontrados = await buscarPlanosPdf(await file.arrayBuffer(), (pagina, total) => {
-        setAvisoHudInline({ tipo: 'exito', texto: `Buscando planos: página ${pagina} de ${total}...` });
-      });
-      planosPdfRef.current = { ...encontrados, archivo: file };
-      mostrarPlanoPdfRef.current(file.name);
-    } catch (err) {
-      setAvisoHudInline({ tipo: 'error', texto: err.message || 'No se pudo leer el PDF.' });
-    } finally {
-      setLeyendoPdf(false);
-    }
+  // Un solo paso: la placa revisada en la ventana queda en el modelo, con sus líneas
+  const usarPlanos = ({ nombre, partes, redes, documento }) => {
+    const paso = pasarAlModelo({
+      nombre,
+      partes,
+      idActiva: partes[0].id,
+      cantidad: (placaExterna?.respaldo.componentes || componentes).length,
+      documento
+    });
+    if (!paso) return;
+    setPdfsPorCargar(null);
+    limpiarGrupo();
+    setPlacaExterna(null);
+    setSoloPlaca(false);
+    cargarPlacaEnVista(paso.principal);
+    setCadOutline([]);
+    const pendientes = redes ? cruzarEsquema(paso.principal.componentes, redes).pendientes.length : 0;
+    setMedidaGuiada(null);
+    setPorConfirmar(pendientes > 0 ? { clave: sectorPlaca, redes } : null);
+    setAvisoHudInline({
+      tipo: 'exito',
+      texto: `Placa creada: ${paso.principal.componentes.length} piezas${Object.entries(paso.extra).map(([sector, sec]) => ` y ${sec.componentes.length} en el sector "${sector}"`).join('')}. Guárdala con Ctrl + S.`
+    });
   };
 
   // Cambiar de parte no pierde lo editado: cada una conserva sus cambios mientras dure la vista temporal
@@ -1697,7 +1739,7 @@ export default function VisorMapeoPCB({
       ensamble,
       comps: (componentes || []).map(c => ({
         id: c.id, nombre: c.nombre, tipo: c.tipo, subtipo: c.subtipo || null, cara: c.cara || 'A', x: c.x, y: c.y, w: c.w, h: c.h,
-        esquinaGuia: c.esquinaGuia || null, bgaConfig: c.bgaConfig || null,
+        esquinaGuia: c.esquinaGuia || null, bgaConfig: c.bgaConfig || null, lineas: c.lineas || null,
         pads: (c.pads || []).map(p => ({
           id: p.id, netName: p.netName, tipo: p.tipo, categoria: p.categoria, forma: p.forma, rol: p.rol || null,
           x_rel: p.x_rel, y_rel: p.y_rel, w: p.w, h: p.h, fpcRef: p.fpcRef || null,
@@ -1911,6 +1953,26 @@ export default function VisorMapeoPCB({
 
   // Zoom al cursor
   useEffect(() => {
+    // Mientras gira la rueda se mueve solo el dibujo; al parar se confirma, y entonces se recalculan las piezas una vez
+    let confirmar = null;
+    const pintarVista = (pos, z) => {
+      const antes = posicionRef.current;
+      const paso = z / zoomRef.current;
+      zoomRef.current = z;
+      posicionRef.current = pos;
+      const grupo = grupoPlacaRef.current;
+      grupo?.setAttribute('transform', grupo.getAttribute('transform').replace(/^translate\([^)]*\) scale\([^)]*\)/, `translate(${pos.x}, ${pos.y}) scale(${z})`));
+      if (pildoraRedRef.current) {
+        const { style } = pildoraRedRef.current;
+        style.left = `${pos.x + (parseFloat(style.left) - antes.x) * paso}px`;
+        style.top = `${Math.max(10, pos.y + (parseFloat(style.top) + 34 - antes.y) * paso - 34)}px`;
+      }
+      clearTimeout(confirmar);
+      confirmar = setTimeout(() => {
+        setZoom(zoomRef.current);
+        setPosicion(posicionRef.current);
+      }, 120);
+    };
     const handleWheel = (e) => {
       if (!e.target.closest('#svg-boardview')) return;
       e.preventDefault();
@@ -1933,8 +1995,7 @@ export default function VisorMapeoPCB({
       const pX = (mouseX - posicionRef.current.x) / oldZoom;
       const pY = (mouseY - posicionRef.current.y) / oldZoom;
 
-      setZoom(newZoom);
-      setPosicion({ x: mouseX - pX * newZoom, y: mouseY - pY * newZoom });
+      pintarVista({ x: mouseX - pX * newZoom, y: mouseY - pY * newZoom }, newZoom);
     };
 
     const container = svgContainerRef.current;
@@ -1942,6 +2003,7 @@ export default function VisorMapeoPCB({
       container.addEventListener('wheel', handleWheel, { passive: false });
     }
     return () => {
+      clearTimeout(confirmar);
       if (container) container.removeEventListener('wheel', handleWheel);
     };
   }, [esModoVista, modoDimension, layoutConsulta]);
@@ -2406,11 +2468,13 @@ export default function VisorMapeoPCB({
     const rect = svg.getBoundingClientRect();
     const cw = rect.width || 800;
     const ch = rect.height || 600;
-    const targetZoom = Math.max(1.8, zoomRef.current);
+    // Una pieza grande (procesador, PMIC) se acerca solo hasta que cabe entera
+    const cabe = Math.min((cw * 0.7) / Math.max(1, comp.w), (ch * 0.7) / Math.max(1, comp.h));
+    const targetZoom = Math.min(cabe, Math.max(1.8, zoomRef.current));
     setZoom(targetZoom);
     const centroX = comp.x + comp.w / 2;
     // Al pasar a otra placa, el espejo gira sobre el ancho de esa
-    const ancho = conjunto?.caras.find(c => c.componentes.includes(comp))?.ancho || placaSize.w;
+    const ancho = (otraPlaca?.componentes.includes(comp) && otraPlaca.ancho) || placaSize.w;
     setPosicion({
       x: cw / 2 - (espejoActivo ? ancho - centroX : centroX) * targetZoom,
       y: ch / 2 - (comp.y + comp.h / 2) * targetZoom
@@ -2666,18 +2730,22 @@ export default function VisorMapeoPCB({
     edicionMapaRealizadaRef.current = true;
     setComponentes(prev => aplicarAsignaciones(prev, asignaciones, deducirCategoriaDeNet));
   };
-  // Líneas leídas del esquema: todas en un solo paso de Ctrl + Z
-  const asignarLineasDeEsquema = (asignaciones, redesPorConfirmar) => {
+  const confirmarPendientes = (redes) => {
     setModalLineasEsquema(false);
-    if (redesPorConfirmar) {
-      limpiarGrupo();
-      setTool('select');
-      setPorConfirmar({ clave: claveActiva, redes: redesPorConfirmar });
-    }
-    if (asignaciones.length === 0) return;
-    aplicarLineasLeidas(asignaciones);
-    const lineas = new Set(asignaciones.map(a => a.red)).size;
-    setAvisoHudInline({ tipo: 'exito', texto: `${asignaciones.length} pads con línea (${lineas} líneas distintas). Si no te convence, Ctrl + Z lo deshace todo.` });
+    limpiarGrupo();
+    setTool('select');
+    setPorConfirmar({ clave: claveActiva, redes });
+  };
+  // Líneas leídas del esquema: todas en un solo paso de Ctrl + Z
+  const asignarLineasDeEsquema = ({ componentes: conLineas, asignaciones, pendientes, resumen, redes }) => {
+    setModalLineasEsquema(false);
+    guardarSnapshotHistorial();
+    edicionMapaRealizadaRef.current = true;
+    setComponentes(conLineas);
+    if (pendientes.length > 0) confirmarPendientes(redes);
+    const partes = [`${asignaciones.length} pads con línea`];
+    if (resumen.bolas > 0) partes.push(`${resumen.bolas} bolas en ${resumen.chips} ${resumen.chips === 1 ? 'chip' : 'chips'}`);
+    setAvisoHudInline({ tipo: 'exito', texto: `${partes.join(' y ')}. Si no te convence, Ctrl + Z lo deshace todo.` });
   };
 
   const grupoSoloLinea = tienePadsSueltos(componentesVisibles, seleccionMultiple);
@@ -2914,8 +2982,8 @@ export default function VisorMapeoPCB({
     }
   };
 
-  const transformarPlaca = (pos) => (
-    `translate(${pos.x}, ${pos.y}) scale(${zoom})${espejoActivo ? ` translate(${placaSize.w}, 0) scale(-1, 1)` : ''}`
+  const transformarPlaca = (pos, z = zoom) => (
+    `translate(${pos.x}, ${pos.y}) scale(${z})${espejoActivo ? ` translate(${placaSize.w}, 0) scale(-1, 1)` : ''}`
   );
   const terminarPan = () => {
     setIsPanning(false);
@@ -2962,7 +3030,7 @@ export default function VisorMapeoPCB({
       const antes = posicionRef.current;
       const pos = { x: e.clientX - panStart.x, y: e.clientY - panStart.y };
       posicionRef.current = pos;
-      grupoPlacaRef.current?.setAttribute('transform', transformarPlaca(pos));
+      grupoPlacaRef.current?.setAttribute('transform', transformarPlaca(pos, zoomRef.current));
       if (pildoraRedRef.current) {
         const { style } = pildoraRedRef.current;
         style.left = `${parseFloat(style.left) + pos.x - antes.x}px`;
@@ -3645,14 +3713,22 @@ export default function VisorMapeoPCB({
     }
   }, [puedeEditarMapa, compActivo, modalGeneradorIcAbierto, icPreviewConfig]);
 
-  const activeNetName = (padActivo && padActivo.netName && padActivo.netName !== 'NC' && padActivo.netName !== 'SIN_NET') ? padActivo.netName : null;
+  // Una pieza sin pad confirmado también puede tener línea activa: la elegida en su lista o la única que tiene
+  const lineaSinPad = useMemo(() => {
+    const pendientes = lineasPendientes(compActivo);
+    if (pendientes.length === 0) return null;
+    if (lineaElegida?.compId === compActivo.id && lineaElegida.padId === padActivo?.id && pendientes.some(p => p.red === lineaElegida.red)) return lineaElegida.red;
+    return !puedeEditarMapa && (!padActivo || sinLinea(padActivo)) ? lineaUnica(compActivo) : null;
+  }, [compActivo, padActivo, lineaElegida, puedeEditarMapa]);
+  const elegirLineaDePieza = (red) => setLineaElegida({ compId: compActivo.id, padId: padActivo?.id, red });
+  const activeNetName = lineaSinPad || ((padActivo && padActivo.netName && padActivo.netName !== 'NC' && padActivo.netName !== 'SIN_NET') ? padActivo.netName : null);
 
   // --- Todas las caras juntas en 2D: A y B lado a lado y, debajo, la placa montada ---
   const claveActiva = placaExterna ? (placaExterna.pdf?.activa || 'temporal') : sectorPlaca;
   const familiaPlacas = useMemo(() => {
     const sinRelleno = (url) => (url && url !== IMAGEN_PREDETERMINADA ? url : '');
     const actual = {
-      clave: claveActiva, nombre: placaExterna ? SECTOR_SUPERIOR : sectorPlaca, componentes, contorno: contornoPlaca, ensamble,
+      clave: claveActiva, nombre: placaExterna ? nombreDeUnida(ensamble) : sectorPlaca, componentes, contorno: contornoPlaca, ensamble,
       fotoA: placaExterna ? '' : sinRelleno(imgPlacaCaraAUrl), fotoB: placaExterna ? '' : sinRelleno(imgPlacaCaraBUrl), ancho: placaSize.w
     };
     if (placaSuperior) {
@@ -3682,12 +3758,15 @@ export default function VisorMapeoPCB({
     return { base: { ...base, ancho: anchoDePlaca(base) }, superior: actual };
   }, [claveActiva, placaExterna, sectorPlaca, sectores, componentes, contornoPlaca, ensamble, imgPlacaCaraAUrl, imgPlacaCaraBUrl, placaSize.w, placaSuperior]);
 
+  // La subplaca es otra placa: tiene su propia vista y nunca se dibuja junto a la principal
+  const placasSeparadas = Boolean(familiaPlacas.superior?.ensamble?.montadaEn?.junto);
+
   // Elegir una placa en el selector deja solo la suya (con sus dos caras); "Todas las placas" las junta
   const placasVistas = useMemo(() => {
-    if (!soloPlaca || !familiaPlacas.superior) return familiaPlacas;
+    if (!familiaPlacas.superior || (!soloPlaca && !placasSeparadas)) return familiaPlacas;
     const esBase = familiaPlacas.base.clave === claveActiva;
     return { base: esBase ? familiaPlacas.base : familiaPlacas.superior, superior: null };
-  }, [soloPlaca, familiaPlacas, claveActiva]);
+  }, [soloPlaca, placasSeparadas, familiaPlacas, claveActiva]);
 
   // Foto de la placa real para calcar el borde: solo se ve mientras se dibuja el contorno, y con su cara sola
   const fotoGuia = useFotoGuia(`${claveActiva}|${caraPlaca}`);
@@ -3708,13 +3787,15 @@ export default function VisorMapeoPCB({
     conjuntoRef.current = conjunto ? { ...conjunto, espejo: espejoActivo ? placaSize.w : null, pie: esModoVista ? 28 : 0 } : null;
   }, [conjunto, espejoActivo, placaSize.w, esModoVista]);
 
-  // La otra placa del conjunto (la montada o la que la sostiene): sus puntos también son parte de la línea
+  // La otra placa del equipo (la montada, la subplaca o su principal): sus puntos también son parte de la línea.
+  // La subplaca cuenta aunque no esté a la vista: al ir a uno de sus puntos se abre su vista.
   const otraPlaca = useMemo(() => {
-    if (!conjunto || !placasVistas.superior) return null;
-    const esBase = placasVistas.base.clave === claveActiva;
-    const { clave, componentes: piezas } = esBase ? placasVistas.superior : placasVistas.base;
-    return { clave, nombre: esBase ? 'Placa superior' : 'Placa principal', componentes: piezas, esBase: !esBase };
-  }, [conjunto, placasVistas, claveActiva]);
+    const { base, superior } = placasSeparadas ? familiaPlacas : placasVistas;
+    if (!superior || (!conjunto && !placasSeparadas)) return null;
+    const esBase = base.clave === claveActiva;
+    const { clave, componentes: piezas, ancho } = esBase ? superior : base;
+    return { clave, nombre: esBase ? nombreDeUnida(superior.ensamble) : 'Placa principal', componentes: piezas, ancho, esBase: !esBase, aparte: placasSeparadas };
+  }, [conjunto, placasSeparadas, familiaPlacas, placasVistas, claveActiva]);
 
   // Pads que comparten la misma red eléctrica propagable en la placa
   const padsMismaRed = useMemo(() => {
@@ -3727,56 +3808,53 @@ export default function VisorMapeoPCB({
   const padsLineaActivaLista = useMemo(() => {
     if (!activeNetName || !esRedPropagable(activeNetName)) return [];
     const netNorm = normalizarNetName(activeNetName);
-    const lista = [];
     // Siempre en el mismo orden (principal y después superior), aunque se cambie de placa al recorrerla
     const piezas = !otraPlaca ? componentes : (otraPlaca.esBase ? [...otraPlaca.componentes, ...componentes] : [...componentes, ...otraPlaca.componentes]);
-    piezas.forEach(c => {
-      (c.pads || []).forEach(p => {
-        if (normalizarNetName(p.netName) === netNorm) {
-          lista.push({ comp: c, pad: p });
-        }
-      });
-    });
-    return lista;
+    return puntosDeLinea(piezas, netNorm);
   }, [componentes, otraPlaca, activeNetName]);
 
   const idxPadEnLinea = useMemo(() => {
-    if (!selectedCompId || !selectedPadId) return -1;
+    if (!selectedCompId) return -1;
     return padsLineaActivaLista.findIndex(
-      item => item.comp.id === selectedCompId && item.pad.id === selectedPadId
+      item => item.comp.id === selectedCompId && (item.pad ? item.pad.id === selectedPadId && !lineaSinPad : Boolean(lineaSinPad))
     );
-  }, [padsLineaActivaLista, selectedCompId, selectedPadId]);
+  }, [padsLineaActivaLista, selectedCompId, selectedPadId, lineaSinPad]);
 
   const irAPlacaRef = useRef(null); // cambia de placa dentro del conjunto; se asigna más abajo
-  const seleccionarPadYNavegar = useCallback((comp, pad) => {
-    if (!comp || !pad) return;
+  // `pad` null: la pieza lleva la línea `red` pero no se sabe en qué pad
+  const seleccionarPadYNavegar = useCallback((comp, pad, red = null) => {
+    if (!comp || (!pad && !red)) return;
     if (otraPlaca?.componentes.includes(comp)) {
       irAPlacaRef.current(otraPlaca.clave, comp.cara || 'A');
     } else if (comp.cara && comp.cara !== caraPlaca) {
       setCaraPlaca(comp.cara);
     }
     setSelectedCompId(comp.id);
-    setSelectedPadId(pad.id);
+    const padElegido = pad || comp.pads.find(sinLinea);
+    setSelectedPadId(padElegido?.id ?? null);
+    setLineaElegida(pad ? null : { compId: comp.id, padId: padElegido?.id, red });
     if (!esModoVista) setSidebarAbierto(true);
+    const zona = zonaDe({ comp, pad });
     const svg = svgRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
     const cw = rect.width || 800;
     const ch = rect.height || 600;
     const targetZoom = Math.max(1.8, zoomRef.current);
-    const ancho = conjunto?.caras.find(c => c.componentes.includes(comp))?.ancho || placaSize.w;
-    const centroX = comp.x + pad.x_rel + pad.w / 2;
+    const ancho = (otraPlaca?.componentes.includes(comp) && otraPlaca.ancho) || placaSize.w;
+    const centroX = comp.x + zona.x_rel + zona.w / 2;
     const padCx = espejoActivo ? ancho - centroX : centroX;
-    const padCy = comp.y + pad.y_rel + pad.h / 2;
+    const padCy = comp.y + zona.y_rel + zona.h / 2;
     setZoom(targetZoom);
     setPosicion({
       x: cw / 2 - padCx * targetZoom,
       y: ch / 2 - padCy * targetZoom
     });
-  }, [caraPlaca, esModoVista, otraPlaca, conjunto, espejoActivo, placaSize.w]);
+  }, [caraPlaca, esModoVista, otraPlaca, espejoActivo, placaSize.w]);
 
   const verTodaLaLinea = useCallback((listaPads) => {
-    const items = (listaPads && listaPads.length > 0) ? listaPads : padsLineaActivaLista;
+    const lista = (listaPads && listaPads.length > 0) ? listaPads : padsLineaActivaLista;
+    const items = otraPlaca?.aparte ? lista.filter(it => !otraPlaca.componentes.includes(it.comp)) : lista; // solo lo que está a la vista
     if (!items || items.length === 0) return;
     const enCaraActual = items.filter(it => (it.comp.cara || 'A') === caraPlaca);
     const todas = conjuntoRef.current; // con todas las caras a la vista, la línea se encuadra entera
@@ -3785,7 +3863,9 @@ export default function VisorMapeoPCB({
       setCaraPlaca(targetItems[0].comp.cara);
     }
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    targetItems.forEach(({ comp, pad }) => {
+    targetItems.forEach((item) => {
+      const { comp } = item;
+      const pad = zonaDe(item);
       const suCara = todas?.caras.find(c => c.componentes.includes(comp));
       const paso = suCara ? pasoEntreCaras(suCara, todas.activa) : { k: 1, dx: 0, dy: 0 };
       const px = (comp.x + pad.x_rel) * paso.k + paso.dx;
@@ -3811,7 +3891,7 @@ export default function VisorMapeoPCB({
       x: cw / 2 - midX * nextZoom,
       y: ch / 2 - midY * nextZoom
     });
-  }, [padsLineaActivaLista, caraPlaca, espejoActivo, placaSize.w]);
+  }, [padsLineaActivaLista, otraPlaca, caraPlaca, espejoActivo, placaSize.w]);
 
   // "Pads por confirmar": deja a la vista la pieza y, si está en su misma cara, el punto donde se apoya la punta
   const confirmandoPads = Boolean(porConfirmar) && puedeEditarMapa && porConfirmar.clave === claveActiva;
@@ -3861,10 +3941,10 @@ export default function VisorMapeoPCB({
   const [enfoque3D, setEnfoque3D] = useState(null);
   const marcarEnPlacaRef = useRef(null);
   useEffect(() => {
-    marcarEnPlacaRef.current = ({ tipo, comp, pads }, pad) => {
+    marcarEnPlacaRef.current = ({ tipo, nombre, comp, pads }, pad) => {
       if (modoDimension === '3d') setEnfoque3D({ piezas: tipo === 'pieza' ? [comp.id] : [pad, ...pads].map(p => p.comp.id) });
       if (tipo === 'pieza') { centrarEnComponente(comp); return; }
-      seleccionarPadYNavegar(pad.comp, pad.pad);
+      seleccionarPadYNavegar(pad.comp, pad.pad, nombre);
       if (!otraPlaca?.componentes.includes(pad.comp)) verTodaLaLinea(pads);
     };
   });
@@ -3886,8 +3966,8 @@ export default function VisorMapeoPCB({
     const baseIdx = idxPadEnLinea >= 0 ? idxPadEnLinea : 0;
     const nextIdx = (baseIdx + delta + total) % total;
     const target = padsLineaActivaLista[nextIdx];
-    if (target) seleccionarPadYNavegar(target.comp, target.pad);
-  }, [padsLineaActivaLista, idxPadEnLinea, seleccionarPadYNavegar]);
+    if (target) seleccionarPadYNavegar(target.comp, target.pad, target.pad ? null : lineasPendientes(target.comp).find(p => normalizarNetName(p.red) === normalizarNetName(activeNetName))?.red);
+  }, [padsLineaActivaLista, idxPadEnLinea, seleccionarPadYNavegar, activeNetName]);
 
   useEffect(() => { padsLineaActivaRef.current = padsLineaActivaLista; }, [padsLineaActivaLista]);
   useEffect(() => { navegarPadLineaRef.current = navegarPadLinea; }, [navegarPadLinea]);
@@ -4015,7 +4095,7 @@ export default function VisorMapeoPCB({
     || modoMedicionGuiada || reproduccionActiva || isMatrixDragging);
 
   // Selector de sector: con varias placas en 2D, también decide si se ven todas o solo una
-  const puedeVerTodas = Boolean(familiaPlacas.superior) && carasJuntas && modoDimension === '2d' && capaActiva === 'placa';
+  const puedeVerTodas = Boolean(familiaPlacas.superior) && !placasSeparadas && carasJuntas && modoDimension === '2d' && capaActiva === 'placa';
   const viendoTodas = puedeVerTodas && !soloPlaca;
   const elegirSector = (valor) => {
     if (valor === TODAS_LAS_PLACAS) { setSoloPlaca(false); return; }
@@ -4595,9 +4675,24 @@ export default function VisorMapeoPCB({
       c.pads.some(p =>
         (p.netName || '').toLowerCase().includes(q) ||
         `${c.nombre}.${p.id}`.toLowerCase().includes(q)
-      )
+      ) ||
+      lineasPendientes(c).some(p => p.red.toLowerCase().includes(q))
     ).sort((a, b) => orden(a) - orden(b)).slice(0, 10);
   }, [componentes, otraPlaca, busqueda]);
+  const lugarDePieza = (c) => (otraPlaca?.componentes.includes(c) ? otraPlaca.nombre : `Cara ${c.cara || 'A'}`);
+  const lineasBusqueda = useMemo(
+    () => (busqueda.trim() ? buscarLineas([...componentes, ...(otraPlaca?.componentes || [])], busqueda) : []),
+    [componentes, otraPlaca, busqueda]
+  );
+  const verLineaBuscada = (red) => {
+    const puntos = puntosDeLinea([...componentes, ...(otraPlaca?.componentes || [])], red);
+    const deEstaCara = (p) => componentes.includes(p.comp) && (p.comp.cara || 'A') === caraPlaca;
+    const punto = puntos.find(p => p.pad && deEstaCara(p)) || puntos.find(deEstaCara) || puntos[0];
+    setMostrarResultadosBusqueda(false);
+    setBusqueda('');
+    // Mismo camino que al elegir una línea en el esquema: también enfoca en 3D
+    marcarEnPlacaRef.current({ tipo: 'linea', nombre: lineasPendientes(punto.comp).find(p => normalizarNetName(p.red) === red)?.red || red, pads: puntos }, punto);
+  };
 
   const renderTextosInteligentes = (comp) => {
     if (comp.tipo === 'IC' || comp.tipo === 'Conector') return null; // su encapsulado ya lleva el nombre
@@ -5586,8 +5681,10 @@ export default function VisorMapeoPCB({
                   onChange={(e) => { setBusqueda(e.target.value); setMostrarResultadosBusqueda(true); }}
                   onFocus={() => setMostrarResultadosBusqueda(true)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && resultadosBusqueda.length > 0) {
-                      centrarEnComponente(resultadosBusqueda[0]);
+                    if (e.key === 'Enter' && resultadosBusqueda.length + lineasBusqueda.length > 0) {
+                      const q = busqueda.trim().toLowerCase();
+                      if (lineasBusqueda.length > 0 && !resultadosBusqueda[0]?.nombre.toLowerCase().startsWith(q)) verLineaBuscada(lineasBusqueda[0].red);
+                      else centrarEnComponente(resultadosBusqueda[0]);
                     } else if (e.key === 'Escape') {
                       setMostrarResultadosBusqueda(false);
                       searchInputRef.current?.blur();
@@ -5627,30 +5724,15 @@ export default function VisorMapeoPCB({
                 )}
               </div>
 
-              {mostrarResultadosBusqueda && resultadosBusqueda.length > 0 && (
-                <div style={{
-                  ...styles.searchResultsDropdown,
-                  width: '100%',
-                  backgroundColor: '#111317',
-                  border: '1px solid #1f242d',
-                  boxShadow: '0 8px 24px rgba(0,0,0,0.6)'
-                }}>
-                  {resultadosBusqueda.map(c => (
-                    <div
-                      key={c.id}
-                      onClick={() => centrarEnComponente(c)}
-                      style={{ ...styles.searchResultItem, borderBottom: '1px solid #1a1e26' }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong style={{ color: '#f3f4f6', fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.76rem' }}>{c.nombre}</strong>
-                        <span style={{ fontSize: '0.66rem', color: '#8b92a5' }}>{c.tipo} · {otraPlaca?.componentes.includes(c) ? otraPlaca.nombre : `Cara ${c.cara || 'A'}`}</span>
-                      </div>
-                      <div style={{ fontSize: '0.66rem', color: '#6b7280', fontFamily: "Consolas, 'JetBrains Mono', monospace", overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {c.pads.map(p => p.netName).join(' · ')}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              {mostrarResultadosBusqueda && (
+                <ResultadosBusqueda
+                  lineas={lineasBusqueda}
+                  piezas={resultadosBusqueda}
+                  lugarDe={lugarDePieza}
+                  onLinea={verLineaBuscada}
+                  onPieza={centrarEnComponente}
+                  estilo={{ ...styles.searchResultsDropdown, width: '100%', maxHeight: '320px' }}
+                />
               )}
             </div>
 
@@ -6760,24 +6842,15 @@ export default function VisorMapeoPCB({
                 )}
               </div>
 
-              {mostrarResultadosBusqueda && resultadosBusqueda.length > 0 && (
-                <div style={styles.searchResultsDropdown}>
-                  {resultadosBusqueda.map(c => (
-                    <div
-                      key={c.id}
-                      onClick={() => centrarEnComponente(c)}
-                      style={styles.searchResultItem}
-                    >
-                      <div>
-                        <strong style={{ color: '#38bdf8' }}>{c.nombre}</strong>
-                        <span style={{ fontSize: '0.7rem', color: '#9ca3af', marginLeft: '6px' }}>({c.tipo})</span>
-                      </div>
-                      <div style={{ fontSize: '0.65rem', color: '#6b7280' }}>
-                        {c.pads.map(p => p.netName).join(' · ')}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              {mostrarResultadosBusqueda && (
+                <ResultadosBusqueda
+                  lineas={lineasBusqueda}
+                  piezas={resultadosBusqueda}
+                  lugarDe={lugarDePieza}
+                  onLinea={verLineaBuscada}
+                  onPieza={centrarEnComponente}
+                  estilo={{ ...styles.searchResultsDropdown, width: '280px', maxHeight: '320px' }}
+                />
               )}
             </div>
           </div>
@@ -6850,7 +6923,6 @@ export default function VisorMapeoPCB({
           onVolver={volverAMiPlaca}
           onAdoptar={adoptarPlacaExterna}
           pdf={placaExterna.pdf}
-          ocupado={leyendoPdf}
           onCambiarPlano={elegirPartePdf}
           puedeVerTodas={puedeVerTodas}
           viendoTodas={viendoTodas}
@@ -6887,11 +6959,10 @@ export default function VisorMapeoPCB({
                 <button
                   type="button"
                   onClick={() => cadFileInputRef.current?.click()}
-                  disabled={leyendoPdf}
                   style={styles.imgBtn}
-                  title="Crear la placa desde un plano PDF o un archivo Boardview (.bvr, .brd ASCII, .cad, .asc, .json) de tu PC. No se sube."
+                  title="Crear la placa desde el plano y el esquema en PDF (elige los dos a la vez) o desde un archivo Boardview (.bvr, .brd ASCII, .cad, .asc, .json). No se suben."
                 >
-                  <Upload size={12} /> {leyendoPdf ? 'Leyendo...' : 'PDF/CAD'}
+                  <Upload size={12} /> PDF/CAD
                 </button>
                 <button
                   type="button"
@@ -6904,6 +6975,7 @@ export default function VisorMapeoPCB({
                 <input
                   ref={cadFileInputRef}
                   type="file"
+                  multiple
                   accept=".pdf,.bvr,.brd,.cad,.asc,.json"
                   style={{ display: 'none' }}
                   onChange={cargarArchivoCadLocal}
@@ -7080,7 +7152,7 @@ export default function VisorMapeoPCB({
             {/* Filtros de Capas Vectoriales */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               {hayVariasCaras && (
-                <label style={styles.checkboxLabel} title="Ver la Cara A, la Cara B y la placa superior a la vez">
+                <label style={styles.checkboxLabel} title="Ver a la vez la Cara A, la Cara B y la otra placa del equipo">
                   <input type="checkbox" checked={carasJuntas} onChange={alternarCarasJuntas} />
                   Todas las caras
                 </label>
@@ -9405,6 +9477,8 @@ export default function VisorMapeoPCB({
                   );
                 })}
 
+                {esRedPropagable(activeNetName) && <MarcosPorConfirmar componentes={componentesVisibles} red={normalizarNetName(activeNetName)} />}
+
                 {conjunto && activeNetName && modoHilos !== 'off' && (
                   <SaltosEntreCaras caras={conjunto.caras} activa={conjunto.activa} red={activeNetName} color={obtenerColorRed(activeNetName, padActivo).color} />
                 )}
@@ -9877,7 +9951,7 @@ export default function VisorMapeoPCB({
                   )}
 
                   {[
-                    ...(hayVariasCaras ? [{ id: 'caras', label: 'Caras', title: 'Ver todas las caras a la vez: Cara A, Cara B y placa superior', active: carasJuntas, toggle: alternarCarasJuntas }] : []),
+                    ...(hayVariasCaras ? [{ id: 'caras', label: 'Caras', title: 'Ver todas las caras a la vez: Cara A, Cara B y la otra placa del equipo', active: carasJuntas, toggle: alternarCarasJuntas }] : []),
                     { id: 'grid', label: 'Cuadrícula', active: mostrarGridConsulta, toggle: () => setMostrarGridConsulta(prev => !prev) },
                     { id: 'buses', label: 'Buses', active: mostrarBusesColores, toggle: () => setMostrarBusesColores(prev => !prev) },
                     { id: 'bordes', label: 'Bordes', active: showHitbox, toggle: () => setShowHitbox(prev => !prev) },
@@ -9990,6 +10064,7 @@ export default function VisorMapeoPCB({
             onSeleccionarPad={seleccionarPadYNavegar}
             onVerEnEsquema={documentoEsquema && layoutConsulta === 'placa' ? () => setLayoutConsulta('placa_esquema') : null}
             onVerTodaLaLinea={verTodaLaLinea}
+            onElegirLinea={elegirLineaDePieza}
             onLimpiarSeleccion={() => { setSelectedCompId(null); setSelectedPadId(null); }}
           />
         )}
@@ -10093,6 +10168,7 @@ export default function VisorMapeoPCB({
 
               {compActivo ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <LineasDePieza comp={compActivo} activa={activeNetName} onElegir={elegirLineaDePieza} />
 
                   {/* Info General Componente */}
                   <div style={styles.infoCard}>
@@ -10902,7 +10978,7 @@ export default function VisorMapeoPCB({
                     </div>
 
                     {/* Toggles de Sincronización / Propagación de Red */}
-                    {activeNetName && esRedPropagable(activeNetName) && (
+                    {activeNetName && !lineaSinPad && esRedPropagable(activeNetName) && (
                       <div style={{
                         marginTop: '10px',
                         padding: '8px 10px',
@@ -11906,7 +11982,7 @@ export default function VisorMapeoPCB({
                 : `${totalPads.toLocaleString()} pads · ${netsSet.size.toLocaleString()} líneas · ${componentes.length.toLocaleString()} componentes`}
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <span>{imgEsquemaUrl ? 'Esquema disponible' : 'Sin esquema vinculado'}</span>
+              <span>{imgEsquemaUrl || documentoEsquema ? 'Esquema disponible' : 'Sin esquema vinculado'}</span>
               <span ref={statusCoordsRef} style={{ color: '#9ca3af', minWidth: '115px', textAlign: 'right' }}>
                 x 0.0 · y 0.0
               </span>
@@ -11936,12 +12012,26 @@ export default function VisorMapeoPCB({
         />
       )}
 
+      {pdfsPorCargar && puedeEditarMapa && (
+        <ModalCargarPlanos
+          archivosIniciales={pdfsPorCargar}
+          categoriaDe={deducirCategoriaDeNet}
+          sector={sectorPlaca}
+          piezasActuales={(placaExterna?.respaldo.componentes || componentes).length}
+          onUsar={usarPlanos}
+          onVer={verPlanos}
+          onCerrar={() => setPdfsPorCargar(null)}
+        />
+      )}
+
       {modalLineasEsquema && puedeEditarMapa && (
         <ModalLineasEsquema
           componentes={componentes}
           documento={documentoEsquema}
           onDocumento={cambiarDocumentoEsquema}
+          categoriaDe={deducirCategoriaDeNet}
           onAsignar={asignarLineasDeEsquema}
+          onConfirmar={confirmarPendientes}
           onCerrar={() => setModalLineasEsquema(false)}
         />
       )}
@@ -12093,12 +12183,6 @@ const styles = {
     zIndex: 9999,
     maxHeight: '200px',
     overflowY: 'auto'
-  },
-  searchResultItem: {
-    padding: '6px 10px',
-    cursor: 'pointer',
-    borderBottom: '1px solid #1f242d',
-    transition: 'background-color 0.15s'
   },
   canvasContainer: {
     position: 'relative',

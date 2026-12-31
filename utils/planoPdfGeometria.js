@@ -25,6 +25,8 @@ const TIPOS = [
 ];
 // Blindajes, agujeros y separadores entre placas: rodean o cruzan otras piezas y las taparían
 const NO_ES_PIEZA = /^(SC|INP|SHIELD|BOTHHOLE|HOLE|MH)\d/;
+// Lo que seguro es una pieza de la placa, y no un rótulo, un chip de un diagrama o un punto de prueba
+export const ES_PIEZA = /^(R|C|L|U|D|J|Q|F|X|Y|B|TH|TA|ZD|FB|IC|CN|CON|SOC|PAM|ANT|OSC|V|FV|LED|SIM|SW|RT|M|MIC)\d{2,}(_[A-Z])?$/; // R1107_E: el iPhone X añade una letra según el bloque
 const NOMBRE = /^[A-Z][A-Z0-9]*(?:[_-][A-Z0-9]+)*$/;
 
 function caja(pts) {
@@ -42,7 +44,7 @@ const cerca = (a, b, tol = TOLERANCIA) => Math.abs(a[0] - b[0]) <= tol && Math.a
 const cerrada = (pts, tol = TOLERANCIA) => pts.length > 3 && cerca(pts[0], pts[pts.length - 1], tol);
 
 /** Une trazos sueltos del mismo color por sus extremos, en el orden en que se dibujaron. */
-function unirSeguidos(trazos) {
+export function unirSeguidos(trazos) {
   const cadenas = [];
   let actual = null;
   trazos.forEach(({ color, pts }) => {
@@ -98,7 +100,7 @@ function unirPorExtremos(cadenas, tol = TOLERANCIA) {
 }
 
 /** Quita puntos que no aportan forma (Douglas-Peucker). */
-function simplificar(pts, tol) {
+export function simplificar(pts, tol) {
   if (pts.length < 3) return pts;
   const conservar = new Set([0, pts.length - 1]);
   const pila = [[0, pts.length - 1]];
@@ -125,7 +127,7 @@ function simplificar(pts, tol) {
 }
 
 /** El contorno es la línea que abarca casi todo el plano; si hay varias, se prefiere la de color. */
-function buscarContorno(cadenas, zona) {
+export function buscarContorno(cadenas, zona) {
   const porColor = new Map();
   cadenas.forEach((c) => porColor.set(c.color, [...(porColor.get(c.color) || []), { color: c.color, pts: [...c.pts] }]));
   const candidatas = [];
@@ -140,6 +142,74 @@ function buscarContorno(cadenas, zona) {
   candidatas.sort((a, b) => Number(negro(a)) - Number(negro(b)) || b.area - a.area);
   return candidatas[0]?.pts || [];
 }
+
+const ALTO_LETRA = 3; // las tolerancias están pensadas para letras de unos 3 puntos
+
+/**
+ * Algunos planos de Allegro (los de Xiaomi y el del A02s) vienen en hojas de pocos centímetros y con cada lado de una caja trazado de ida
+ * y vuelta, que parece una figura cerrada. Se amplían y se deja cada lado como una línea simple.
+ */
+function normalizarPlano({ trazos, rellenos, textos }, nombres) {
+  const altos = nombres.map((t) => Math.min(t.w, t.h)).sort((a, b) => a - b);
+  const alto = altos[altos.length >> 1] || ALTO_LETRA;
+  const k = alto < ALTO_LETRA / 2 ? ALTO_LETRA / alto : 1;
+  const ampliar = (pts) => (k === 1 ? pts : pts.map(([x, y]) => [x * k, y * k]));
+  // A-B-A, a veces con el último punto repetido
+  const idaYVuelta = (pts) => (pts.length === 3 || (pts.length === 4 && cerca(pts[2], pts[3], 1e-6))) && cerca(pts[0], pts[2], 1e-6);
+  return {
+    k,
+    trazos: trazos.map((t) => ({ ...t, pts: ampliar(idaYVuelta(t.pts) ? t.pts.slice(0, 2) : t.pts) })),
+    rellenos: k === 1 ? rellenos : rellenos.map((r) => ({ ...r, pts: ampliar(r.pts) })),
+    textos: k === 1 ? textos : textos.map((t) => ({ ...t, x: t.x * k, y: t.y * k, w: t.w * k, h: t.h * k }))
+  };
+}
+
+/**
+ * Conectores y antenas dibujados con muchos trazos sueltos y ningún rectángulo que los rodee: ocupan lo que
+ * ocupan sus trazos, reunidos desde el nombre hacia fuera sin entrar en las piezas ya encontradas.
+ */
+function cajasPorTrazos(sueltos, trazos, piezas) {
+  const cajas = trazos.map((t) => caja(t.pts));
+  return sueltos.map((t) => {
+    const largo = Math.max(t.w, t.h);
+    const hueco = Math.min(t.w, t.h) * 0.5;
+    const cerca = cajas.filter((b) => Math.max(b.w, b.h) < largo * 2.5
+      && b.x2 > t.x - largo * 2 && b.x1 < t.x + t.w + largo * 2 && b.y2 > t.y - largo * 2 && b.y1 < t.y + t.h + largo * 2
+      && !piezas.some(({ forma: f }) => b.x1 >= f.x1 - 0.1 && b.x2 <= f.x2 + 0.1 && b.y1 >= f.y1 - 0.1 && b.y2 <= f.y2 + 0.1));
+    const texto = { x1: t.x, y1: t.y, x2: t.x + t.w, y2: t.y + t.h };
+    const total = { ...texto };
+    const faltan = new Set(cerca);
+    for (let crece = true; crece;) {
+      crece = false;
+      faltan.forEach((b) => {
+        if (b.x1 > total.x2 + hueco || b.x2 < total.x1 - hueco || b.y1 > total.y2 + hueco || b.y2 < total.y1 - hueco) return;
+        faltan.delete(b);
+        total.x1 = Math.min(total.x1, b.x1);
+        total.y1 = Math.min(total.y1, b.y1);
+        total.x2 = Math.max(total.x2, b.x2);
+        total.y2 = Math.max(total.y2, b.y2);
+        crece = true;
+      });
+    }
+    // Si se extendió demasiado, juntó trazos de otras cosas: solo se conoce el sitio
+    const b = Math.max(total.x2 - total.x1, total.y2 - total.y1) > largo * 2.5 ? texto : total;
+    return { nombre: t.texto, forma: { ...b, w: b.x2 - b.x1, h: b.y2 - b.y1, lados: 4 } };
+  });
+}
+
+/** "R646R645": dos nombres seguidos que el PDF escribió como un solo texto. */
+function separarPegados(t) {
+  const [, uno, dos] = t.texto.match(/^([A-Z]{1,3}\d{2,5})([A-Z]{1,3}\d{2,5})$/) || [];
+  if (!uno) return [t];
+  const parte = uno.length / t.texto.length;
+  return t.w >= t.h
+    ? [{ ...t, texto: uno, w: t.w * parte }, { ...t, texto: dos, x: t.x + t.w * parte, w: t.w * (1 - parte) }]
+    : [{ ...t, texto: uno, h: t.h * parte }, { ...t, texto: dos, y: t.y + t.h * parte, h: t.h * (1 - parte) }];
+}
+
+/** Un blindaje es una tapa: si cubre otras piezas, dibujarlo las escondería y se llevaría sus clics. */
+const sinBlindajes = (piezas) => piezas.filter(({ nombre, forma: b }) => !/^(SH|SB|S)\d/.test(nombre)
+  || piezas.filter(({ forma: f }) => f !== b && f.x1 >= b.x1 && f.x2 <= b.x2 && f.y1 >= b.y1 && f.y2 <= b.y2).length === 0);
 
 function tipoDe(nombre, circular) {
   return TIPOS.find(([patron]) => patron.test(nombre))?.[1] || (circular ? 'TestPoint' : 'IC');
@@ -259,12 +329,16 @@ function interpretarPlanoTrazado({ trazos, rellenos }) {
   };
 }
 
-export function interpretarPlano({ trazos = [], rellenos = [], textos = [] }) {
-  const nombres = textos.filter((t) => NOMBRE.test(t.texto) && (/\d/.test(t.texto) || /^TP/.test(t.texto)));
-  if (nombres.length < 5 && trazos.length > 200) {
-    const trazado = interpretarPlanoTrazado({ trazos, rellenos });
+export function interpretarPlano(hoja) {
+  const original = { trazos: [], rellenos: [], textos: [], ...hoja };
+  const esNombre = (t) => NOMBRE.test(t.texto) && (/\d/.test(t.texto) || /^TP/.test(t.texto));
+  const hallados = original.textos.filter(esNombre);
+  if (hallados.length < 5 && original.trazos.length > 200) {
+    const trazado = interpretarPlanoTrazado(original);
     if (trazado) return trazado;
   }
+  const { k, trazos, rellenos, textos } = normalizarPlano(original, hallados);
+  const nombres = textos.filter(esNombre).flatMap(separarPegados);
   const seguidas = unirSeguidos(trazos);
 
   // Las letras también son trazos: se descarta lo que sea menor que cualquier caja posible al buscar por nombre
@@ -275,6 +349,18 @@ export function interpretarPlano({ trazos = [], rellenos = [], textos = [] }) {
     .map((c) => ({ ...caja(c.pts), lados: c.pts.length }))
     .filter((b) => b.w > 1 && b.h > 1)
     .sort((a, b) => a.w * a.h - b.w * b.h);
+  const zonaNombres = caja(nombres.map((t) => [t.x, t.y]));
+  const areaTope = zonaNombres.w * zonaNombres.h * 0.4; // más grande solo es el contorno de la placa
+
+  // Un blindaje o un hueco de la placa también rodean el nombre: son enormes o no lo tienen en el centro
+  const esDeOtro = (b, t) => {
+    const veces = (b.w * b.h) / (t.w * t.h);
+    const desvio = Math.max(Math.abs(t.x + t.w / 2 - (b.x1 + b.x2) / 2) / b.w, Math.abs(t.y + t.h / 2 - (b.y1 + b.y2) / 2) / b.h);
+    return k !== 1 && (veces > 200 || (veces > 60 && desvio > 0.2));
+  };
+
+  // Tan grande solo puede ser un chip o un conector
+  const desmedida = (b, t) => /^[A-Z]{1,4}\d+$/.test(t.texto) && (b.w * b.h) / (t.w * t.h) > (/^(TP|R|RS|C)\d/.test(t.texto) ? 200 : 400) && !/^(U|IC|SOC|J|CN|CON|SIM|SH|M)\d/.test(t.texto);
 
   const encontradas = [];
   const sinForma = [];
@@ -286,8 +372,11 @@ export function interpretarPlano({ trazos = [], rellenos = [], textos = [] }) {
     if (NO_ES_PIEZA.test(t.texto)) { omitidas++; return; }
     const cx = t.x + t.w / 2;
     const cy = t.y + t.h / 2;
-    const forma = formas.find((b) => cx > b.x1 && cx < b.x2 && cy > b.y1 && cy < b.y2
-      && b.w >= t.w * 0.75 && b.h >= t.h * 0.75);
+    const cabe = (parte) => (b) => cx > b.x1 && cx < b.x2 && cy > b.y1 && cy < b.y2 && b.w >= t.w * parte && b.h >= t.h * parte && b.w * b.h < areaTope;
+    // En piezas muy pequeñas el nombre se sale de su caja. Una letra suelta no llega a la mitad del nombre
+    const ajustada = formas.find(cabe(0.75));
+    const justa = !ajustada || ajustada.w * ajustada.h > t.w * t.h * 12 ? formas.find((b) => cabe(0.45)(b) && b.w * b.h < t.w * t.h * 4) : null;
+    const forma = justa || (ajustada && !desmedida(ajustada, t) && !(ES_PIEZA.test(t.texto) && esDeOtro(ajustada, t)) ? ajustada : null);
     if (forma) encontradas.push({ nombre: t.texto, forma });
     else sinForma.push(t.texto);
   });
@@ -297,9 +386,28 @@ export function interpretarPlano({ trazos = [], rellenos = [], textos = [] }) {
   encontradas.forEach((e) => usos.set(e.forma, (usos.get(e.forma) || 0) + 1));
   const piezas = encontradas.filter((e) => usos.get(e.forma) === 1);
   encontradas.filter((e) => usos.get(e.forma) > 1).forEach((e) => sinForma.push(e.nombre));
+  if (piezas.length > sinForma.length) { // en una hoja de esquema no hay piezas que ubicar
+    const faltan = new Set(sinForma.filter((n) => ES_PIEZA.test(n)));
+    const sueltos = nombres.filter((t) => faltan.has(t.texto) && faltan.delete(t.texto));
+    piezas.push(...cajasPorTrazos(sueltos, trazos, piezas));
+    sinForma.splice(0, sinForma.length, ...sinForma.filter((n) => !ES_PIEZA.test(n)));
+  }
   if (piezas.length === 0) return { componentes: [], outline: [], width: 0, height: 0, sinForma, omitidas };
 
-  const zona = caja(piezas.flatMap(({ forma: b }) => [[b.x1, b.y1], [b.x2, b.y2]]));
+  const zonaDe = () => caja(piezas.flatMap(({ forma: b }) => [[b.x1, b.y1], [b.x2, b.y2]]));
+  // El título de la hoja puede parecer una pieza ("PCB 820-00863 X891"): queda lejos de todas las demás
+  const altoZona = [...piezas].sort((a, b) => a.forma.y1 - b.forma.y1);
+  [altoZona[0], altoZona[altoZona.length - 1]].forEach((p, i) => {
+    const vecina = altoZona[i === 0 ? 1 : altoZona.length - 2];
+    if (piezas.length < 20) return;
+    const hueco = i === 0 ? vecina.forma.y1 - p.forma.y2 : p.forma.y1 - Math.max(...altoZona.slice(0, -1).map((q) => q.forma.y2));
+    const borde = hueco > zonaDe().h * 0.05 ? buscarContorno(seguidas, zonaDe()) : [];
+    if (borde.length > 3 && borde.every(([, y]) => (i === 0 ? y > p.forma.y2 : y < p.forma.y1))) {
+      piezas.splice(piezas.indexOf(p), 1);
+      sinForma.push(p.nombre);
+    }
+  });
+  const zona = zonaDe();
   const contorno = buscarContorno(seguidas, zona);
   const total = caja([[zona.x1, zona.y1], [zona.x2, zona.y2], ...contorno]);
   const escala = ANCHO_LIENZO / Math.max(1, total.w);
@@ -314,7 +422,7 @@ export function interpretarPlano({ trazos = [], rellenos = [], textos = [] }) {
 
   const franja = buscarFranja(seguidas, nombres, total.w);
   const sello = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`; // distinto en cada página
-  const componentes = piezas.map(({ nombre, forma: b }, idx) => {
+  const componentes = sinBlindajes(piezas).map(({ nombre, forma: b }, idx) => {
     const x = ex(b.x1);
     const y = ey(b.y1);
     const w = Math.max(6, ex(b.x2) - x);
@@ -322,6 +430,7 @@ export function interpretarPlano({ trazos = [], rellenos = [], textos = [] }) {
     const circular = b.lados > 12 && Math.abs(b.w - b.h) < Math.max(b.w, b.h) * 0.05;
     const tipo = tipoDe(nombre, circular);
     const guia = tipo === 'IC' ? esquinaPin1(b, puntos) : null;
+    const pads = padsDe(nombre, tipo, w, h);
     return {
       id: `pdf_${sello}_${idx}`,
       nombre,
@@ -331,7 +440,8 @@ export function interpretarPlano({ trazos = [], rellenos = [], textos = [] }) {
       y,
       w,
       h,
-      pads: padsDe(nombre, tipo, w, h),
+      pads,
+      ...(pads.length === 2 ? { padsSupuestos: 1 } : {}), // el plano no dice cuál es cada extremo ni cuál va a GND
       ...(guia ? { esquinaGuia: guia } : {})
     };
   });
@@ -342,6 +452,7 @@ export function interpretarPlano({ trazos = [], rellenos = [], textos = [] }) {
   return {
     componentes,
     outline: simplificar(contorno, 0.12).map(([x, y]) => ({ x: ex(x), y: ey(y) })),
+    escala: escala * k,
     ...(franja ? { franja: { nombre: franja.nombre, puntos: simplificar(franja.pts, 0.12).map(([x, y]) => ({ x: ex(x), y: ey(y) })) } } : {}),
     width: Math.round(total.w * escala + MARGEN * 2),
     height: Math.round(total.h * escala + MARGEN * 2),
