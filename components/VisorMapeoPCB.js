@@ -1236,7 +1236,7 @@ export default function VisorMapeoPCB({
       abrirPlacaExterna(file.name, parsed);
       setAvisoHudInline({
         tipo: 'exito',
-        texto: `${file.name}: ${parsed.stats.pads.toLocaleString()} pads · ${parsed.stats.nets.toLocaleString()} líneas cargadas localmente.${parsed.sinContorno ? ' El archivo no trae el borde completo: se puso un rectángulo.' : ''}`
+        texto: `${file.name}: ${parsed.stats.pads.toLocaleString()} pads · ${parsed.stats.nets.toLocaleString()} líneas${parsed.stats.lecturas ? ` · ${parsed.stats.lecturas.toLocaleString()} valores de diodo` : ''} cargadas localmente.${parsed.sinContorno ? ' El archivo no trae el borde completo: se puso un rectángulo.' : ''}`
       });
     } catch (err) {
       setAvisoHudInline({ tipo: 'error', texto: err.message || 'No se pudo leer el archivo Boardview.' });
@@ -7024,7 +7024,7 @@ export default function VisorMapeoPCB({
                   type="button"
                   onClick={() => cadFileInputRef.current?.click()}
                   style={styles.imgBtn}
-                  title="Crear la placa desde el plano y el esquema en PDF (elige los dos a la vez) o desde un archivo Boardview (.bvr, .brd ASCII, .cad, .asc, .json). No se suben."
+                  title="Crear la placa desde el plano y el esquema en PDF (elige los dos a la vez) o desde un archivo Boardview (.pcb de XZZ, .bvr, .brd, .cad, .asc, .json). No se suben."
                 >
                   <Upload size={12} /> PDF/CAD
                 </button>
@@ -7040,7 +7040,7 @@ export default function VisorMapeoPCB({
                   ref={cadFileInputRef}
                   type="file"
                   multiple
-                  accept=".pdf,.bvr,.brd,.cad,.asc,.json"
+                  accept=".pdf,.pcb,.bvr,.brd,.cad,.asc,.json"
                   style={{ display: 'none' }}
                   onChange={cargarArchivoCadLocal}
                 />

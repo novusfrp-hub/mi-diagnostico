@@ -5,8 +5,10 @@
 // - .brd (TopTest / Allegro ASCII texto, y Landrex de MacBook en boardviewFormatos.js)
 // - .asc (PADS / Mentor ASCII)
 // - .json (Boardview JSON normalizado)
+// - .pcb de XZZ (boardviewXzz.js)
 
 import { decodificarBrd, esBrdCodificado, esBrdEnClaro, esGencad, leerBrd, leerGencad } from './boardviewFormatos';
+import { esXzz, leerXzz } from './boardviewXzz';
 
 /**
  * Normaliza coordenadas arbitrarias del archivo CAD a un lienzo cómodo (ej. ~1400px de ancho)
@@ -355,10 +357,12 @@ export function parseBoardviewFile(fileName, textContent, arrayBuffer = null) {
   if (esBrdEnClaro(textContent)) return leerBrd(textContent);
   if (esGencad(textContent)) return leerGencad(textContent);
 
+  if (bytes && esXzz(bytes)) return leerXzz(bytes);
+
   if (esArchivoBinarioCifrado(textContent, arrayBuffer)) {
     throw new Error(
-      `El archivo "${fileName}" usa formato binario o cifrado propietario (ej. XinZhiZao .pcb o .fz encriptado). ` +
-      `Carga un archivo abierto en texto (.bvr, .brd ASCII, .cad, .asc o .json).`
+      `El archivo "${fileName}" usa formato binario o cifrado propietario (ej. .fz encriptado). ` +
+      `Carga un archivo abierto en texto (.bvr, .brd ASCII, .cad, .asc o .json) o un .pcb de XZZ.`
     );
   }
 

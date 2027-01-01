@@ -24,10 +24,10 @@ const TIPOS = [
 const tipoDe = (nombre, pines) => (pines === 1 ? 'TestPoint' : (TIPOS.find(([p]) => p.test(nombre))?.[1] || (pines > 2 ? 'IC' : 'Conector')));
 
 /**
- * piezas: [{ nombre, cara, pines: [{ id, red, x, y, w, h, redondo }] }] con (x, y) en el centro y el eje Y hacia arriba.
+ * piezas: [{ nombre, cara, tipo?, pines: [{ id, red, x, y, w, h, redondo, diodo? }] }] con (x, y) en el centro y el eje Y hacia arriba.
  * trazosBorde: [[[x, y], ...], ...] líneas entre las que está el borde de la placa.
  */
-function armarPlaca(piezas, trazosBorde) {
+export function armarPlaca(piezas, trazosBorde) {
   const conPines = piezas.filter((p) => p.pines.length > 0);
   if (conPines.length === 0) throw new Error('El archivo se abrió, pero no trae piezas con pines.');
 
@@ -61,7 +61,7 @@ function armarPlaca(piezas, trazosBorde) {
   const sello = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   const lineas = new Set();
   let pads = 0;
-  const componentes = conPines.map(({ nombre, cara, pines }, idx) => {
+  const componentes = conPines.map(({ nombre, cara, tipo, pines }, idx) => {
     const cajas = pines.map((q) => {
       const [cx, cy] = aPuntos([q.x, q.y]);
       const [w, h] = [Math.max(2, q.w * escala), Math.max(2, q.h * escala)];
@@ -75,7 +75,7 @@ function armarPlaca(piezas, trazosBorde) {
     return {
       id: `cad_${sello}_${idx}`,
       nombre,
-      tipo: tipoDe(nombre, pines.length),
+      tipo: tipo || tipoDe(nombre, pines.length),
       cara,
       x,
       y,
@@ -95,7 +95,8 @@ function armarPlaca(piezas, trazosBorde) {
           x_rel: redondo(cajas[i].x - x),
           y_rel: redondo(cajas[i].y - y),
           w: redondo(cajas[i].w),
-          h: redondo(cajas[i].h)
+          h: redondo(cajas[i].h),
+          ...(q.diodo ? { valorSanoDiodo: q.diodo } : {})
         };
       })
     };
