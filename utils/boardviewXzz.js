@@ -71,6 +71,30 @@ function leerLecturas(texto) {
   return { porPin, porRed };
 }
 
+/**
+ * El archivo mide unos pocos pads de cada línea y todos los de una línea dan lo mismo: la lectura pasa a los demás.
+ * Si las de una misma línea no coinciden, no se reparte. Devuelve cuántos pads quedan con valor.
+ */
+const DIFERENCIA_NORMAL = 0.02; // V
+function repartirLecturas(piezas) {
+  const lineas = new Map();
+  const pines = piezas.flatMap((p) => p.pines);
+  pines.forEach((q) => {
+    if (q.diodo && q.red !== 'NC') lineas.set(q.red, [...(lineas.get(q.red) || []), q.diodo]);
+  });
+  let total = 0;
+  pines.forEach((q) => {
+    const vistas = q.diodo || q.red === 'GND' ? null : lineas.get(q.red);
+    if (vistas) {
+      const numeros = vistas.map(Number);
+      const iguales = vistas.every((v) => v === vistas[0]) || Math.max(...numeros) - Math.min(...numeros) <= DIFERENCIA_NORMAL;
+      if (iguales) q.diodo = vistas[0]; // con OL y números mezclados la resta es NaN: no se reparte
+    }
+    if (q.diodo) total++;
+  });
+  return total;
+}
+
 const puntosDeArco = (cx, cy, r, desde, hasta) => {
   let giro = hasta - desde;
   if (Math.abs(giro) < 359.5) giro = ((giro % 360) + 540) % 360 - 180; // el archivo no dice el sentido: el lado corto
@@ -192,12 +216,11 @@ export function leerXzz(original) {
 
   const pliegue = buscarPliegue(borde);
   const vistos = new Map();
-  let lecturas = 0;
   piezas.forEach((pieza, i) => {
     pieza.nombre = pieza.nombre || `X${i + 1}`;
     pieza.pines.forEach((q) => {
       const valor = porPin.get(`${pieza.nombre}\n${q.id}`) || porRed.get(q.red);
-      if (valor && q.red !== 'GND') { q.diodo = valor; lecturas++; }
+      if (valor && q.red !== 'GND') q.diodo = valor;
     });
     const veces = (vistos.get(pieza.nombre) || 0) + 1;
     vistos.set(pieza.nombre, veces);
@@ -205,6 +228,8 @@ export function leerXzz(original) {
     pieza.cara = pliegue && pieza.pines.length > 0 && centro(pieza.pines, pliegue.eje) > pliegue.medio ? 'B' : 'A';
     if (pieza.cara === 'B') pieza.pines.forEach((q) => { q[pliegue.eje] = pliegue.suma - q[pliegue.eje]; });
   });
+
+  const lecturas = repartirLecturas(piezas);
 
   const bordeA = pliegue ? borde.filter((pts) => (pts[0][pliegue.e] + pts[pts.length - 1][pliegue.e]) / 2 <= pliegue.medio) : borde;
   const placa = armarPlaca(piezas, bordeA);

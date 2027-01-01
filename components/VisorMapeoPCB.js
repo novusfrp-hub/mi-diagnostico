@@ -974,7 +974,13 @@ export default function VisorMapeoPCB({
   const [inspectorConEsquema, setInspectorConEsquema] = useState(false); // en Placa + esquema se reparten la pantalla a la mitad
   const [mostrarBusesColores, setMostrarBusesColores] = useState(true);
   const [mostrarGridConsulta, setMostrarGridConsulta] = useState(false);
-  const [mostrarValoresPads, setMostrarValoresPads] = useState(false);
+  const [valoresPadsElegido, setMostrarValoresPads] = useState(null); // null: el técnico no lo ha tocado
+  // Una placa que ya trae lecturas sanas las enseña sin tener que buscar el botón
+  const traeValoresSanos = useMemo(() => {
+    let n = 0;
+    return componentes.some(c => c.pads?.some(p => parseFloat(p.valorSanoDiodo) > 0 && ++n >= 20));
+  }, [componentes]);
+  const mostrarValoresPads = valoresPadsElegido ?? traeValoresSanos;
   const [espejoHorizontal, setEspejoHorizontal] = useState(false);
   const [layoutConsulta, setLayoutConsulta] = useState('placa'); // 'placa' | 'placa_esquema' | 'esquema'
   const inspectorConsultaAbierto = layoutConsulta === 'placa' ? inspectorSolo : inspectorConEsquema;
@@ -1233,10 +1239,20 @@ export default function VisorMapeoPCB({
       const buffer = await file.arrayBuffer();
       const text = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
       const parsed = parseBoardviewFile(file.name, text, buffer);
-      abrirPlacaExterna(file.name, parsed);
+      // Modelo sin placa: pasa directa y se guarda. Si ya hay una, se abre como vista temporal para no pisarla.
+      const directa = puedeEditarMapa && !placaExterna && nadaQuePerder({});
+      if (directa) {
+        limpiarGrupo();
+        setSoloPlaca(false);
+        cargarPlacaEnVista(parsed);
+        setCadOutline([]);
+        guardarEnseguida();
+      } else {
+        abrirPlacaExterna(file.name, parsed);
+      }
       setAvisoHudInline({
         tipo: 'exito',
-        texto: `${file.name}: ${parsed.stats.pads.toLocaleString()} pads · ${parsed.stats.nets.toLocaleString()} líneas${parsed.stats.lecturas ? ` · ${parsed.stats.lecturas.toLocaleString()} valores de diodo` : ''} cargadas localmente.${parsed.sinContorno ? ' El archivo no trae el borde completo: se puso un rectángulo.' : ''}`
+        texto: `${file.name}: ${parsed.stats.pads.toLocaleString()} pads · ${parsed.stats.nets.toLocaleString()} líneas${parsed.stats.lecturas ? ` · ${parsed.stats.lecturas.toLocaleString()} valores de diodo` : ''} cargadas localmente.${parsed.sinContorno ? ' El archivo no trae el borde completo: se puso un rectángulo.' : ''}${directa ? ' Guardando...' : ''}`
       });
     } catch (err) {
       setAvisoHudInline({ tipo: 'error', texto: err.message || 'No se pudo leer el archivo Boardview.' });
@@ -1275,7 +1291,7 @@ export default function VisorMapeoPCB({
   const nadaQuePerder = (extra) => Boolean(onGuardar)
     && (placaExterna?.respaldo.componentes || componentes).length === 0
     && Object.keys(extra).every(s => !sectores[s]?.componentes?.length);
-  const guardarEnseguida = () => setTimeout(() => guardarManualRef.current?.(), 80);
+  const guardarEnseguida = () => setGuardarPendiente(true);
   const adoptarYGuardar = () => {
     const paso = adoptarPlacaExterna();
     if (paso && nadaQuePerder(paso.extra)) guardarEnseguida();
@@ -1425,6 +1441,7 @@ export default function VisorMapeoPCB({
   const moverConTecladoRef = useRef(null);
   const cancelarArrastreRef = useRef(null);
   const guardarManualRef = useRef(null);
+  const [guardarPendiente, setGuardarPendiente] = useState(false);
   const pinFpcActivoParaVincularRef = useRef(pinFpcActivoParaVincular);
   useEffect(() => { pinFpcActivoParaVincularRef.current = pinFpcActivoParaVincular; }, [pinFpcActivoParaVincular]);
   const modoMedicionGuiadaRef = useRef(modoMedicionGuiada);
@@ -5417,6 +5434,13 @@ export default function VisorMapeoPCB({
     guardarManualRef.current = ejecutarGuardadoManualBoardview;
     copiarMedicionesRef.current = copiarMedicionesASanoVacio;
   });
+
+  // Guardado automático: espera a que la placa nueva ya esté en pantalla y a que termine otro guardado en curso
+  useEffect(() => {
+    if (!guardarPendiente || guardando) return;
+    setGuardarPendiente(false);
+    guardarManualRef.current?.();
+  }, [guardarPendiente, guardando]);
 
   // --- Funciones de Gestión y Navegación de Sectores y Caras ---
 
@@ -10041,7 +10065,7 @@ export default function VisorMapeoPCB({
                     { id: 'buses', label: 'Buses', active: mostrarBusesColores, toggle: () => setMostrarBusesColores(prev => !prev) },
                     { id: 'bordes', label: 'Bordes', active: showHitbox, toggle: () => setShowHitbox(prev => !prev) },
                     { id: 'nombres', label: 'Nombres', active: showComponentNames, toggle: () => setShowComponentNames(prev => !prev) },
-                    { id: 'valores', label: 'Valores', active: mostrarValoresPads, toggle: () => setMostrarValoresPads(prev => !prev) }
+                    { id: 'valores', label: 'Valores', active: mostrarValoresPads, toggle: () => setMostrarValoresPads(!mostrarValoresPads) }
                   ].map((item) => (
                     <button
                       key={item.id}
