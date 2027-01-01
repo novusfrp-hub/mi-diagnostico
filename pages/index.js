@@ -21,7 +21,7 @@ import useAutoSave from '../hooks/useAutoSave';
 import usePlacaSinGuardar, { soloPlaca } from '../hooks/usePlacaSinGuardar';
 import { lecturaEnUnidadBase, normalizarUnidad } from '../utils/estadoMedicion';
 import { decodificarPerillaUT61EPlus, procesarTramaUT61EPlus, enviarComandoDMM } from '../lib/ut61eProtocol';
-import { sanitizarYMigrarModeloAStorage, deduplicarImagenesModelo, rehidratarImagenesModelo } from '../lib/storageHelper';
+import { sanitizarYMigrarModeloAStorage, armarRespaldoLocal, rehidratarImagenesModelo } from '../lib/storageHelper';
 import { useMCMeter } from '../hooks/useMCMeter';
 import MCMeterMiniHUD from '../components/MCMeterMiniHUD';
 import MCMeterOsciloscopio from '../components/MCMeterOsciloscopio';
@@ -1408,7 +1408,7 @@ export default function AppDiagnostico() {
     if (!modeloActivo) return;
     setGuardandoDocktest(true);
     try {
-      const modeloSanitizado = sanitizarObjetoParaFirestore(deduplicarImagenesModelo(modeloActivo));
+      const modeloSanitizado = sanitizarObjetoParaFirestore(await sanitizarYMigrarModeloAStorage(modeloActivo));
       await setDoc(doc(db, "hardware_db", modeloActivo.id), modeloSanitizado);
       alert("¡Mediciones de carga del MC-Meter Pro guardadas en Firestore!");
       setCambiosPendientesDocktest(false);
@@ -1434,7 +1434,7 @@ export default function AppDiagnostico() {
     setModeloActivo(modeloActualizado);
 
     try {
-      const modeloSanitizado = sanitizarObjetoParaFirestore(deduplicarImagenesModelo(modeloActualizado));
+      const modeloSanitizado = sanitizarObjetoParaFirestore(await sanitizarYMigrarModeloAStorage(modeloActualizado));
       await setDoc(doc(db, "hardware_db", modeloActivo.id), modeloSanitizado);
       await cargarLibreriaDB();
     } catch (err) {
@@ -1455,7 +1455,7 @@ export default function AppDiagnostico() {
     setModeloActivo(modeloActualizado);
 
     try {
-      const modeloSanitizado = sanitizarObjetoParaFirestore(deduplicarImagenesModelo(modeloActualizado));
+      const modeloSanitizado = sanitizarObjetoParaFirestore(await sanitizarYMigrarModeloAStorage(modeloActualizado));
       await setDoc(doc(db, "hardware_db", modeloActivo.id), modeloSanitizado);
       await cargarLibreriaDB();
     } catch (err) {
@@ -1765,7 +1765,12 @@ export default function AppDiagnostico() {
             modConBateria.boardviewSector = parsed.sector;
           }
           if (!modConBateria.boardviewSectores && parsed.sectores) {
-            modConBateria.boardviewSectores = parsed.sectores;
+            modConBateria.boardviewSectores = rehidratarImagenesModelo({
+              boardviewImagenPlacaCaraA: parsed.imagenPlacaCaraA,
+              boardviewImagenPlacaCaraB: parsed.imagenPlacaCaraB,
+              boardviewImagenEsquema: parsed.imagenEsquema,
+              boardviewSectores: parsed.sectores
+            }).boardviewSectores;
           }
         }
       } catch (e) {
@@ -2381,7 +2386,7 @@ export default function AppDiagnostico() {
     if (!modeloActivo) return;
     setGuardandoDocktest(true);
     try {
-      const modeloSanitizado = sanitizarObjetoParaFirestore(deduplicarImagenesModelo(modeloActivo));
+      const modeloSanitizado = sanitizarObjetoParaFirestore(await sanitizarYMigrarModeloAStorage(modeloActivo));
       await setDoc(doc(db, "hardware_db", modeloActivo.id), modeloSanitizado);
       const modeloRehidratado = { ...rehidratarImagenesModelo(modeloSanitizado), id: modeloActivo.id };
       setModelosLibreria(prev => prev.map(m => (m.id === modeloActivo.id ? modeloRehidratado : m)));
@@ -2623,16 +2628,7 @@ export default function AppDiagnostico() {
 
     // Respaldo inmediato en localStorage para evitar pérdida de datos
     try {
-      localStorage.setItem('boardview_local_' + modeloActivo.id, JSON.stringify({
-        sectores: nuevosSectores,
-        componentes: nuevosComp,
-        imagenPlacaCaraA: nuevaPlacaCaraA,
-        imagenPlacaCaraB: nuevaPlacaCaraB,
-        imagenPlaca: nuevaPlacaCaraA,
-        imagenEsquema: nuevoEsquema,
-        sector: nuevoSector,
-        _timestamp: Date.now()
-      }));
+      localStorage.setItem('boardview_local_' + modeloActivo.id, JSON.stringify(armarRespaldoLocal(modeloActualizado)));
     } catch (e) {
       console.warn('Error al guardar respaldo local boardview:', e);
     }

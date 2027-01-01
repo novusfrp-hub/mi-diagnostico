@@ -102,7 +102,7 @@ const CaraVecina = memo(function CaraVecina({ cara, k, dx, dy, bloqueada, dibuja
     >
       <rect x={cara.caja.x} y={cara.caja.y} width={cara.caja.w} height={cara.caja.h} fill="transparent" />
       <g style={{ pointerEvents: 'none' }}>
-        {verImagen && <image href={cara.foto.url} x="0" y="0" width={cara.foto.w} height={cara.foto.h} />}
+        {verImagen && <image href={cara.foto.url} x="0" y="0" width={cara.foto.w} height={cara.foto.h} preserveAspectRatio="none" />}
         {!verImagen && (cara.contorno.length > 2 ? (
           <polygon points={cara.contorno.map((p) => `${p.x},${p.y}`).join(' ')} fill={colorPlaca} stroke="#a38452" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
         ) : (

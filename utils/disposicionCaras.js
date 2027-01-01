@@ -25,7 +25,7 @@ export function carasDePlaca(placa, tamanos, montada = false) {
     const componentes = placa.componentes.filter((c) => (c.cara || 'A') === cara);
     if (componentes.length === 0 && !url) return null;
     const contorno = cara === 'B' && eje ? reflejar(placa.contorno, eje) : placa.contorno;
-    const foto = url && tamanos[url] ? { url, ...tamanos[url] } : null;
+    const foto = url && tamanos[url] ? { url, ...(placa.ensamble?.medidaFoto?.[cara] || tamanos[url]) } : null;
     const caja = cajaCara({ foto, contorno, componentes });
     if (!caja || !(caja.w > 0) || !(caja.h > 0)) return null;
     return {

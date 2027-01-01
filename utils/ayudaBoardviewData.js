@@ -184,6 +184,22 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     ]
   },
   {
+    id: 'foto-de-la-placa',
+    titulo: 'Poner o cambiar la foto de la placa',
+    categoria: 'edicion',
+    modos: ['Estudio'],
+    atajos: [],
+    tags: ['foto', 'imagen', 'subir', 'cambiar', 'reemplazar', 'nitidez', 'resolucion', 'borrosa', 'comprimir', 'peso', 'kb', 'limite', 'piezas corridas', 'sector', 'cara a', 'cara b', 'url'],
+    resumen: 'La foto se guarda lo más nítida posible y, al cambiarla, las piezas no se mueven.',
+    pasos: [
+      'Elige el sector y la cara, abre "Capas / Fotos" y pulsa "Subir Foto". Toma la foto de frente, con buena luz y cerca: cuanto más llene la placa la imagen, mejor se ven los pads.',
+      'La foto se reduce sola en tu equipo: hasta 2560 px por lado y 380 KB.',
+      'Si ya hay piezas o contorno, la foto nueva se ajusta a la medida que tenía la placa y las piezas siguen en su sitio. Comprueba que coinciden y pulsa "Conservar", o "Volver a la foto anterior".',
+      'Coinciden solas si es la misma foto con más calidad. Si está tomada desde otro ángulo o distancia, habrá que mover las piezas. Si tiene otra forma, el aviso lo dice.',
+      'Un modelo admite cerca de 1 MB en total. Si se pasa, al guardar se reduce la nitidez de las fotos más pesadas, también las de los sectores, sin cambiar su medida.'
+    ]
+  },
+  {
     id: 'ajustar-conector-fpc',
     titulo: 'Conector FPC: dibujar y ajustar los pines a la foto',
     categoria: 'edicion',

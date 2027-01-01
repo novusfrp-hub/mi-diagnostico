@@ -140,7 +140,9 @@ Lee la identificación de los chips de radio (amplificadores, conmutadores) para
 - Cambiar de cara queda en el historial.
 - "Tipo de línea" y "Net Name" son un solo bloque: "Línea de este pad".
 - Una sola herramienta "Conector FPC" con panel de ajuste sobre la foto (`ModalAjusteConector.jsx`, `utils/fpcConnectorPresets.js`). Los peines guardados siguen abriendo y se pueden ajustar.
-- Sin corregir de la revisión siguiente: la foto y las barras.
+- Foto: hasta 2560 px y 380 KB. Al pasar el límite del modelo, el espacio se reparte entre todas las fotos (`ajustarFotosAlLimite`, `lib/storageHelper.js`): 2 generales + 3 sectores, 1.428 KB, quedan en 920 KB.
+- Cambiar la foto ya no mueve las piezas: la placa conserva su medida (`ensamble.medidaFoto`, `utils/medidaFoto.js`) y un aviso deja volver a la anterior.
+- Sin corregir de la revisión siguiente: las barras.
 
 ## Revisión del 31/12/2026: foto, FPC, Detalles de selección y barras
 

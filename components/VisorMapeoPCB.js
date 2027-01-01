@@ -16,6 +16,8 @@ import ModalGeneradorIC from './boardview/ModalGeneradorIC';
 import VisorDocumentoSplit from './boardview/VisorDocumentoSplit';
 import ModalAyudaDocs from './boardview/ModalAyudaDocs';
 import BannerPlacaExterna from './boardview/BannerPlacaExterna';
+import AvisoFotoCambiada from './boardview/AvisoFotoCambiada';
+import { ajustarMedida, conMedidaFoto } from '../utils/medidaFoto';
 import { recalcularPosicionPadsIC } from '../utils/icMatrixGenerator';
 import { FPC_CONNECTOR_PRESETS, construirConectorDesdePreset, esConectorAjustable } from '../utils/fpcConnectorPresets';
 import { girarPieza, invertirDosPads } from '../utils/girarPieza';
@@ -417,22 +419,6 @@ const COMPONENTES_DEFECTO = [
   }
 ];
 
-// Compresión y optimización automática garantizada mediante Canvas y WebP
-// Garantiza archivos ligeros (< 350KB) preservando resolución nítida para microelectrónica
-const comprimirImagen = async (file, maxDim = 1920) => {
-  try {
-    const res = await optimizarYComprimirImagen(file, maxDim);
-    return res.dataUrl;
-  } catch (e) {
-    console.warn('Fallback al leer imagen:', e);
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.readAsDataURL(file);
-    });
-  }
-};
-
 export const SECTORES_PRESET = [
   'Placa Completa',
   'Backlight / Pantalla LCD',
@@ -678,6 +664,7 @@ export default function VisorMapeoPCB({
   const [placaSize, setPlacaSize] = useState({ w: 1024, h: 1024 });
   const [esquemaSize, setEsquemaSize] = useState({ w: 1024, h: 1024 });
   const [comprimiendoImagen, setComprimiendoImagen] = useState(false);
+  const [fotoCambiada, setFotoCambiada] = useState(null); // la foto anterior, mientras se comprueba la nueva
   const [eliminandoImagen, setEliminandoImagen] = useState(false);
   const [modalUrlConfig, setModalUrlConfig] = useState({ abierto: false, tipo: 'placa', urlInput: '' });
 
@@ -1227,6 +1214,7 @@ export default function VisorMapeoPCB({
     setHistorialComps([]);
     setFuturoComps([]);
     setReproduccionActiva(null);
+    setFotoCambiada(null);
     setSelectedCompId(null);
     setSelectedPadId(null);
     setCaraPlaca('A');
@@ -1960,6 +1948,8 @@ export default function VisorMapeoPCB({
     placaImportadaRef.current = { temporal: Boolean(placaExterna), puntos: placaSinFoto ? contornoPlaca : [], componentes };
   });
 
+  const { w: medidaW = 0, h: medidaH = 0 } = (activeImgPlacaUrl !== IMAGEN_PREDETERMINADA && ensamble?.medidaFoto?.[caraPlaca]) || {};
+
   // Cargar dimensiones de imagen Placa (según Cara A o Cara B activa)
   useEffect(() => {
     const importada = placaImportadaRef.current;
@@ -1977,11 +1967,12 @@ export default function VisorMapeoPCB({
       return () => cancelAnimationFrame(raf);
     }
     let cancelado = false;
+    const medidaGuardada = { w: medidaW, h: medidaH };
     const img = new Image();
     img.onload = () => {
       if (cancelado) return;
-      const w = img.naturalWidth || img.width || 1024;
-      const h = img.naturalHeight || img.height || 1024;
+      const w = medidaGuardada.w || img.naturalWidth || 1024;
+      const h = medidaGuardada.h || img.naturalHeight || 1024;
       placaSizeRef.current = { w, h };
       setPlacaSize({ w, h });
       if (capaActiva === 'placa' && Date.now() > conservarEncuadreRef.current) {
@@ -1998,7 +1989,7 @@ export default function VisorMapeoPCB({
     };
     img.src = activeImgPlacaUrl;
     return () => { cancelado = true; };
-  }, [activeImgPlacaUrl, placaSinFoto, sectorPlaca, fitToView, capaActiva]);
+  }, [activeImgPlacaUrl, placaSinFoto, sectorPlaca, fitToView, capaActiva, medidaW, medidaH]);
 
   // Cargar dimensiones de imagen Esquemático
   useEffect(() => {
@@ -2125,6 +2116,53 @@ export default function VisorMapeoPCB({
     setPosicion({ x: mouseX - pX * newZoom, y: mouseY - pY * newZoom });
   };
 
+  const ponerUrlFoto = (cara, url) => (cara === 'A' ? setImgPlacaCaraAUrl(url || IMAGEN_PREDETERMINADA) : setImgPlacaCaraBUrl(url || ''));
+  // Foto propia de la cara activa, sin la de muestra
+  const fotoPropia = () => {
+    const url = caraPlaca === 'A' ? imgPlacaCaraAUrl : imgPlacaCaraBUrl;
+    return url && url !== IMAGEN_PREDETERMINADA ? url : '';
+  };
+  // Medida que deben respetar las piezas ya dibujadas en esta cara. null si no hay nada que proteger.
+  const medidaQueProteger = () => {
+    const hayPiezas = contornoPlaca.length > 2 || componentes.some(c => (c.cara || 'A') === caraPlaca);
+    if (!hayPiezas) return null;
+    return ensamble?.medidaFoto?.[caraPlaca] || (fotoPropia() ? placaSizeRef.current : null);
+  };
+  const borrarDeStorage = (url) => {
+    if (esUrlFirebaseStorage(url)) eliminarImagenStorage(url).catch(() => { });
+  };
+
+  // Cambia la foto de la cara activa sin mover las piezas: la nueva se dibuja con la medida que tenía la placa
+  const cambiarFotoPlaca = (url, natural) => {
+    const previa = medidaQueProteger();
+    const anterior = fotoPropia();
+    if (fotoCambiada) borrarDeStorage(fotoCambiada.url);
+    if (previa) {
+      const { medida, otraForma } = ajustarMedida(previa, natural);
+      setEnsamble(prev => conMedidaFoto(prev, caraPlaca, medida.w === natural.w && medida.h === natural.h ? null : medida));
+      setFotoCambiada({ modeloId, sector: sectorPlaca, cara: caraPlaca, url: anterior, medida: ensamble?.medidaFoto?.[caraPlaca] || null, otraForma });
+    } else {
+      setEnsamble(prev => (prev?.medidaFoto?.[caraPlaca] ? conMedidaFoto(prev, caraPlaca, null) : prev));
+      setFotoCambiada(null);
+      borrarDeStorage(anterior);
+    }
+    ponerUrlFoto(caraPlaca, url);
+  };
+  // Al quitarla, se recuerda la medida para la próxima foto
+  const quitarFotoPlaca = () => {
+    const medida = medidaQueProteger();
+    if (medida) setEnsamble(prev => conMedidaFoto(prev, caraPlaca, medida));
+    setFotoCambiada(null);
+    ponerUrlFoto(caraPlaca, '');
+  };
+  const volverAFotoAnterior = () => {
+    const { cara, url, medida } = fotoCambiada;
+    borrarDeStorage(cara === 'A' ? imgPlacaCaraAUrl : imgPlacaCaraBUrl);
+    setEnsamble(prev => conMedidaFoto(prev, cara, medida));
+    ponerUrlFoto(cara, url);
+    setFotoCambiada(null);
+  };
+
   // Subida y compresión automática de imágenes optimizadas con Canvas y Firebase Storage
   const manejarArchivoImagenPlaca = async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -2132,7 +2170,7 @@ export default function VisorMapeoPCB({
     try {
       setComprimiendoImagen(true);
       const kbOriginal = Math.round(file.size / 1024);
-      const { blob, dataUrl, width, height, sizeKB } = await optimizarYComprimirImagen(file, 1920, 380 * 1024);
+      const { blob, dataUrl, width, height, sizeKB } = await optimizarYComprimirImagen(file);
 
       const modeloKey = (nombreModelo || 'modelo_general').toLowerCase().replace(/[^a-z0-9_]/g, '_');
       const sectorKey = (sectorPlaca || 'placa_completa').toLowerCase().replace(/[^a-z0-9_]/g, '_');
@@ -2141,11 +2179,6 @@ export default function VisorMapeoPCB({
       let finalUrl = '';
       try {
         finalUrl = await subirImagenStorage(blob, rutaStorage);
-        // Si la imagen previa en esta cara era de Firebase Storage, la eliminamos para no acumular basura
-        const urlAnterior = caraPlaca === 'A' ? imgPlacaCaraAUrl : imgPlacaCaraBUrl;
-        if (esUrlFirebaseStorage(urlAnterior)) {
-          eliminarImagenStorage(urlAnterior).catch(() => { });
-        }
         setEstadoCargaImagen({
           tipo: 'éxito',
           mensaje: ` Foto Cara ${caraPlaca} subida a Storage: ${sizeKB} KB (original ${kbOriginal} KB, ${width}x${height}px).`
@@ -2159,11 +2192,7 @@ export default function VisorMapeoPCB({
         });
       }
 
-      if (caraPlaca === 'A') {
-        setImgPlacaCaraAUrl(finalUrl);
-      } else {
-        setImgPlacaCaraBUrl(finalUrl);
-      }
+      cambiarFotoPlaca(finalUrl, { w: width, h: height });
       setShowPlaca(true);
       setBannerGuiaCerrado(true);
     } catch (err) {
@@ -2185,7 +2214,7 @@ export default function VisorMapeoPCB({
     try {
       setComprimiendoImagen(true);
       const kbOriginal = Math.round(file.size / 1024);
-      const { blob, dataUrl, width, height, sizeKB } = await optimizarYComprimirImagen(file, 1920, 380 * 1024);
+      const { blob, dataUrl, width, height, sizeKB } = await optimizarYComprimirImagen(file);
 
       const modeloKey = (nombreModelo || 'modelo_general').toLowerCase().replace(/[^a-z0-9_]/g, '_');
       const sectorKey = (sectorPlaca || 'placa_completa').toLowerCase().replace(/[^a-z0-9_]/g, '_');
@@ -2246,11 +2275,7 @@ export default function VisorMapeoPCB({
       if (esUrlFirebaseStorage(urlActual)) {
         await eliminarImagenStorage(urlActual);
       }
-      if (caraPlaca === 'A') {
-        setImgPlacaCaraAUrl(IMAGEN_PREDETERMINADA);
-      } else {
-        setImgPlacaCaraBUrl('');
-      }
+      quitarFotoPlaca();
     } catch (err) {
       console.error('Error al eliminar foto de placa:', err);
       alert('Error al eliminar la foto: ' + (err?.message || err));
@@ -2299,14 +2324,12 @@ export default function VisorMapeoPCB({
   const aplicarModalUrl = () => {
     const urlLimpia = modalUrlConfig.urlInput.trim();
     if (modalUrlConfig.tipo === 'placa') {
-      const urlAnterior = caraPlaca === 'A' ? imgPlacaCaraAUrl : imgPlacaCaraBUrl;
-      if (esUrlFirebaseStorage(urlAnterior) && urlAnterior !== urlLimpia) {
-        eliminarImagenStorage(urlAnterior).catch(() => { });
-      }
-      if (caraPlaca === 'A') {
-        setImgPlacaCaraAUrl(urlLimpia || IMAGEN_PREDETERMINADA);
-      } else {
-        setImgPlacaCaraBUrl(urlLimpia);
+      if (!urlLimpia) quitarFotoPlaca();
+      else if (urlLimpia !== fotoPropia()) {
+        const img = new Image();
+        img.onload = () => cambiarFotoPlaca(urlLimpia, { w: img.naturalWidth || 1024, h: img.naturalHeight || 1024 });
+        img.onerror = () => setEstadoCargaImagen({ tipo: 'error', mensaje: 'No se pudo abrir esa dirección. Comprueba que lleva directo a una imagen.' });
+        img.src = urlLimpia;
       }
       setShowPlaca(true);
       setBannerGuiaCerrado(true);
@@ -6785,6 +6808,14 @@ export default function VisorMapeoPCB({
         </div>
       )}
 
+      {puedeEditarMapa && fotoCambiada?.sector === sectorPlaca && fotoCambiada.modeloId === modeloId && !placaExterna && (
+        <AvisoFotoCambiada
+          cara={fotoCambiada.cara}
+          otraForma={fotoCambiada.otraForma}
+          onConservar={() => { borrarDeStorage(fotoCambiada.url); setFotoCambiada(null); }}
+          onVolver={fotoCambiada.url ? volverAFotoAnterior : null}
+        />
+      )}
       {placaExterna && (
         <BannerPlacaExterna
           nombre={placaExterna.nombre}
@@ -6918,10 +6949,7 @@ export default function VisorMapeoPCB({
                             <Link size={12} /> URL
                           </button>
                           <button
-                            onClick={() => {
-                              if (caraPlaca === 'A') setImgPlacaCaraAUrl(IMAGEN_PREDETERMINADA);
-                              else setImgPlacaCaraBUrl('');
-                            }}
+                            onClick={quitarFotoPlaca}
                             style={styles.imgBtn}
                           >
                             <RotateCcw size={12} /> Predet.
@@ -8760,6 +8788,7 @@ export default function VisorMapeoPCB({
                       y="0"
                       width={placaSize.w}
                       height={placaSize.h}
+                      preserveAspectRatio="none"
                       opacity={placaOpacity}
                       style={{ pointerEvents: 'none', userSelect: 'none' }}
                     />

@@ -6,10 +6,12 @@
 //   ejeB:      la Cara B está dibujada vista por detrás. Un punto x de una cara es ejeB - x en la otra.
 //   agujeros:  [{ x, y, d }] agujeros de la placa, vistos desde la Cara A como el contorno
 //   huecos:    [{ puntos }] agujeros con forma (el de la cámara), también vistos desde la Cara A
+//   medidaFoto: { A: { w, h }, B } con qué medida se dibuja una foto que se cambió (ver utils/medidaFoto.js)
 //   franja:    { nombre, cara, puntos } separador entre placas, en coordenadas de su cara
 //   montadaEn: { sector, cara, k, dx, dy } esta placa va encima de esa cara: x' = x * k + dx
 //              { sector, cara, k, junto: true } es una subplaca: va aparte, unida por un flex, y k iguala las escalas
 
+import { voltearMedidas } from './medidaFoto';
 import { marcoDe } from './planoPdfGeometria';
 
 const CELDAS = 90;
@@ -135,6 +137,7 @@ export function intercambiarCaras({ componentes, contorno, rutasRedes, ensamble 
   const nuevo = ensamble && {
     ...ensamble,
     ...(ensamble.franja ? { franja: { ...ensamble.franja, cara: otra(ensamble.franja.cara) } } : {}),
+    ...(ensamble.medidaFoto ? { medidaFoto: voltearMedidas(ensamble.medidaFoto) } : {}),
     ...(ensamble.agujeros && ensamble.ejeB ? { agujeros: reflejar(ensamble.agujeros, ensamble.ejeB) } : {}),
     ...(ensamble.huecos && ensamble.ejeB ? { huecos: ensamble.huecos.map((h) => ({ puntos: reflejar(h.puntos, ensamble.ejeB) })) } : {})
   };
