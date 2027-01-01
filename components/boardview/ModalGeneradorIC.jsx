@@ -36,9 +36,16 @@ export default function ModalGeneradorIC({
   onCancelar
 }) {
   const cfgInicial = comp?.bgaConfig || null;
-  const maxMargenX = Math.max(4, Math.floor((Number(comp?.w) || 100) / 2 - 2));
-  const maxMargenY = Math.max(4, Math.floor((Number(comp?.h) || 100) / 2 - 2));
-  const maxLargoPad = Math.max(6, Math.round(Math.min(Number(comp?.w) || 100, Number(comp?.h) || 100) * 0.35));
+  const ancho = Number(comp?.w) || 100;
+  const alto = Number(comp?.h) || 100;
+  const ladoMenor = Math.min(ancho, alto);
+  const fino = ladoMenor < 60; // chip pequeño, dibujado con zoom: los ajustes van de 0,1 en 0,1
+  const pasoAjuste = fino ? 0.1 : 0.5;
+  const minAjuste = fino ? 0.1 : 1;
+  const ajustar = (v) => Math.max(minAjuste, Math.round(v / pasoAjuste) * pasoAjuste);
+  const maxMargenX = ajustar(ancho * 0.45);
+  const maxMargenY = ajustar(alto * 0.45);
+  const maxLargoPad = ajustar(ladoMenor * 0.35);
 
   const [etiquetado, setEtiquetado] = useState(cfgInicial?.etiquetado || 'bga');
   const [filas, setFilas] = useState(cfgInicial?.filas || 8);
@@ -46,16 +53,16 @@ export default function ModalGeneradorIC({
   const [margenX, setMargenX] = useState(
     cfgInicial?.margenX !== undefined
       ? Math.min(maxMargenX, Number(cfgInicial.margenX))
-      : Math.min(maxMargenX, Math.max(3, Math.round((Number(comp?.w) || 100) * 0.09)))
+      : ajustar(ancho * 0.09)
   );
   const [margenY, setMargenY] = useState(
     cfgInicial?.margenY !== undefined
       ? Math.min(maxMargenY, Number(cfgInicial.margenY))
-      : Math.min(maxMargenY, Math.max(3, Math.round((Number(comp?.h) || 100) * 0.09)))
+      : ajustar(alto * 0.09)
   );
   const [escalaBall, setEscalaBall] = useState(cfgInicial?.escalaBall || 0.62);
   const [largoPad, setLargoPad] = useState(
-    cfgInicial?.largoPad || Math.min(maxLargoPad, Math.max(5, Math.round(Math.min(Number(comp?.w) || 100, Number(comp?.h) || 100) * 0.14)))
+    cfgInicial?.largoPad || ajustar(ladoMenor * 0.14)
   );
   const [esquinaGuia, setEsquinaGuia] = useState(comp?.esquinaGuia || 'TL');
   const [omitidos, setOmitidos] = useState(() => Array.isArray(cfgInicial?.omitidos) ? cfgInicial.omitidos : []);
@@ -389,18 +396,18 @@ export default function ModalGeneradorIC({
           <SliderControl
             label="Margen X"
             valorText={`${margenX.toFixed(1)} px`}
-            min={1}
+            min={minAjuste}
             max={maxMargenX}
-            step={0.5}
+            step={pasoAjuste}
             value={margenX}
             onChange={setMargenX}
           />
           <SliderControl
             label="Margen Y"
             valorText={`${margenY.toFixed(1)} px`}
-            min={1}
+            min={minAjuste}
             max={maxMargenY}
-            step={0.5}
+            step={pasoAjuste}
             value={margenY}
             onChange={setMargenY}
           />
@@ -417,9 +424,9 @@ export default function ModalGeneradorIC({
             <SliderControl
               label="Largo Pin"
               valorText={`${largoPad.toFixed(1)} px`}
-              min={3}
+              min={minAjuste}
               max={maxLargoPad}
-              step={0.5}
+              step={pasoAjuste}
               value={largoPad}
               onChange={setLargoPad}
             />

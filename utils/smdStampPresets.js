@@ -3,6 +3,7 @@
 // (Capacitor, Resistencia, Bobina, Diodo). 100% cliente, retrocompatible con Firestore.
 
 import { siguienteDesignador } from './boardviewDesignadores';
+import { redondear2 } from './medidasDibujo';
 
 export const SMD_STAMP_PRESETS = {
   '01005': { label: '01005', w: 14, h: 8, padFrac: 0.34 },
@@ -25,8 +26,8 @@ export function esTipoSelloSmd(tipo) {
  */
 export function extraerDimensionesDesdeComponente(comp) {
   if (!comp || !Array.isArray(comp.pads) || comp.pads.length !== 2) return null;
-  const rawW = Math.max(8, Number(comp.w) || 20);
-  const rawH = Math.max(6, Number(comp.h) || 12);
+  const rawW = Number(comp.w) || 20;
+  const rawH = Number(comp.h) || 12;
   const horizontalOrig = rawW >= rawH;
   const largo = Math.max(rawW, rawH);
   const ancho = Math.min(rawW, rawH);
@@ -37,8 +38,8 @@ export function extraerDimensionesDesdeComponente(comp) {
   const padFrac = Math.min(0.45, Math.max(0.22, avgPadLong / largo));
 
   return {
-    w: Math.round(largo),
-    h: Math.round(ancho),
+    w: redondear2(largo),
+    h: redondear2(ancho),
     padFrac: Number(padFrac.toFixed(2)),
     rotadoInicial: !horizontalOrig
   };
@@ -58,9 +59,9 @@ export function calcularGeometriaSello({
     : (SMD_STAMP_PRESETS[preset] || SMD_STAMP_PRESETS['0402']);
 
   const factor = Math.max(0.3, Math.min(6.0, Number(escala) || 1));
-  const largo = Math.max(10, Math.round(base.w * factor));
-  const ancho = Math.max(6, Math.round(base.h * factor));
-  const padLong = Math.max(4, Math.round(largo * (base.padFrac || 0.33)));
+  const largo = redondear2(base.w * factor);
+  const ancho = redondear2(base.h * factor);
+  const padLong = redondear2(largo * (base.padFrac || 0.33));
 
   if (!rotado90) {
     return {
@@ -68,7 +69,7 @@ export function calcularGeometriaSello({
       h: ancho,
       horizontal: true,
       pad1: { x_rel: 0, y_rel: 0, w: padLong, h: ancho },
-      pad2: { x_rel: largo - padLong, y_rel: 0, w: padLong, h: ancho }
+      pad2: { x_rel: redondear2(largo - padLong), y_rel: 0, w: padLong, h: ancho }
     };
   }
   return {
@@ -76,7 +77,7 @@ export function calcularGeometriaSello({
     h: largo,
     horizontal: false,
     pad1: { x_rel: 0, y_rel: 0, w: ancho, h: padLong },
-    pad2: { x_rel: 0, y_rel: largo - padLong, w: ancho, h: padLong }
+    pad2: { x_rel: 0, y_rel: redondear2(largo - padLong), w: ancho, h: padLong }
   };
 }
 
@@ -96,8 +97,8 @@ export function construirComponenteSelloSMD({
   tipoAbreviaturas = { Capacitor: 'C', Resistencia: 'R', Diodo: 'D', Bobina: 'L' }
 }) {
   const geom = calcularGeometriaSello({ preset, escala, dimsCustom, rotado90 });
-  const x = Math.round(xCentro - geom.w / 2);
-  const y = Math.round(yCentro - geom.h / 2);
+  const x = redondear2(xCentro - geom.w / 2);
+  const y = redondear2(yCentro - geom.h / 2);
 
   const nombreSugerido = siguienteDesignador(componentesExistentes, tipoAbreviaturas[tipo] || 'C');
   const isGndDefault = tipo === 'Capacitor';

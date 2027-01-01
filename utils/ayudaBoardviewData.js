@@ -16,6 +16,22 @@ export const CATEGORIAS_AYUDA = [
 
 export const ARTICULOS_AYUDA_BOARDVIEW = [
   {
+    id: 'dibujar-con-zoom',
+    titulo: 'Dibujar con Zoom y Test Points Redondos',
+    categoria: 'edicion',
+    modos: ['Estudio'],
+    atajos: ['Shift', 'Ctrl', 'Esc'],
+    tags: ['test point', 'testpoint', 'circulo', 'redondo', 'uniforme', 'ovalado', 'zoom', 'tamaño', 'pequeño', 'se ve distinto', 'pin', 'fpc', 'transistor', 'resistencia', 'capacitor', 'shift'],
+    resumen: 'Las piezas conservan el tamaño con que las dibujas, aunque sean muy pequeñas y uses mucho zoom. El test point sale siempre redondo.',
+    pasos: [
+      'En Modo Estudio, acerca la vista con la rueda hasta ver bien la pieza y pulsa "+ Dibujar SMD".',
+      'Test point: arrastra de una esquina a la otra y sale un círculo. Mantén Shift mientras arrastras si el punto real es ovalado.',
+      'Al cambiar el tamaño de un test point desde su esquina también queda redondo; con Shift, ovalado. En las demás piezas, Ctrl mantiene la proporción.',
+      'Un clic sin arrastrar crea la pieza con un tamaño habitual, más pequeño cuanto más cerca estés.',
+      'En las piezas de 2 pasos, mantén Shift al colocar el segundo pad para alinearlo recto.'
+    ]
+  },
+  {
     id: 'sello-smd-1clic',
     titulo: 'Sello SMD en 1 Clic (01005 a 1206)',
     categoria: 'edicion',

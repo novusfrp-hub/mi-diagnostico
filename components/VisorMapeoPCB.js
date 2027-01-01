@@ -104,6 +104,7 @@ import LineasDePieza from './boardview/LineasDePieza';
 import MarcosPorConfirmar from './boardview/MarcosPorConfirmar';
 import ResultadosBusqueda from './boardview/ResultadosBusqueda';
 import MarcasMedicion from './boardview/MarcasMedicion';
+import { medidaAlSoltar, radioPad, recuadroDibujo, redondear2 } from '../utils/medidasDibujo';
 import AgujerosPlaca from './boardview/AgujerosPlaca';
 import { pasoEntreCaras } from '../utils/disposicionCaras';
 import EtiquetaPieza from './boardview/EtiquetaPieza';
@@ -2881,8 +2882,10 @@ export default function VisorMapeoPCB({
       setDragCompId(gesto.compId);
     }
     const coords = getCanvasCoords(e);
-    gesto.dx = Math.round(coords.x - gesto.inicio.x);
-    gesto.dy = Math.round(coords.y - gesto.inicio.y);
+    // Con la vista ampliada, un punto entero de la foto es un salto visible
+    const paso = zoomRef.current >= 2 ? 10 : 1;
+    gesto.dx = Math.round((coords.x - gesto.inicio.x) * paso) / paso;
+    gesto.dy = Math.round((coords.y - gesto.inicio.y) * paso) / paso;
     if (gesto.grupo && e.shiftKey) { // Shift: recto en horizontal o vertical
       if (Math.abs(gesto.dx) >= Math.abs(gesto.dy)) gesto.dy = 0;
       else gesto.dx = 0;
@@ -3080,7 +3083,7 @@ export default function VisorMapeoPCB({
     }
     if (selloGhostGroupRef.current) {
       if (tool === 'drawSMD' && modoSelloSmd && esTipoSelloSmd(tipoDrawing) && !isPanning) {
-        selloGhostGroupRef.current.setAttribute('transform', `translate(${Math.round(coords.x)}, ${Math.round(coords.y)})`);
+        selloGhostGroupRef.current.setAttribute('transform', `translate(${redondear2(coords.x)}, ${redondear2(coords.y)})`);
         selloGhostGroupRef.current.style.display = '';
       } else {
         selloGhostGroupRef.current.style.display = 'none';
@@ -3116,14 +3119,20 @@ export default function VisorMapeoPCB({
       const deltaX = currentCoords.x - resizeStartCoords.x;
       const deltaY = currentCoords.y - resizeStartCoords.y;
 
-      let newW = Math.max(12, Math.round(resizeInitialComp.w + deltaX));
-      let newH = Math.max(12, Math.round(resizeInitialComp.h + deltaY));
+      const minW = Math.min(12, resizeInitialComp.w, 8 / zoomRef.current);
+      const minH = Math.min(12, resizeInitialComp.h, 8 / zoomRef.current);
+      let newW = redondear2(Math.max(minW, resizeInitialComp.w + deltaX));
+      let newH = redondear2(Math.max(minH, resizeInitialComp.h + deltaY));
+      if (resizeInitialComp.tipo === 'TestPoint' && !e.shiftKey) { // redondo, igual que al dibujarlo
+        newW = Math.max(newW, newH);
+        newH = newW;
+      }
 
       // Si el usuario mantiene Ctrl: escala proporcional 1:1 (uniforme)
       if (e.ctrlKey) {
         const ratio = Math.max(newW / resizeInitialComp.w, newH / resizeInitialComp.h);
-        newW = Math.max(12, Math.round(resizeInitialComp.w * ratio));
-        newH = Math.max(12, Math.round(resizeInitialComp.h * ratio));
+        newW = redondear2(resizeInitialComp.w * ratio);
+        newH = redondear2(resizeInitialComp.h * ratio);
       }
 
       const compRedimensionado = componentes.find(c => c.id === resizeCompId);
@@ -3153,10 +3162,10 @@ export default function VisorMapeoPCB({
 
       const nuevosPads = resizeInitialComp.pads.map(p => ({
         ...p,
-        x_rel: Math.round(p.x_rel * factorX),
-        y_rel: Math.round(p.y_rel * factorY),
-        w: Math.max(4, Math.round(p.w * factorX)),
-        h: Math.max(4, Math.round(p.h * factorY))
+        x_rel: redondear2(p.x_rel * factorX),
+        y_rel: redondear2(p.y_rel * factorY),
+        w: redondear2(p.w * factorX),
+        h: redondear2(p.h * factorY)
       }));
 
       setComponentes(prev => prev.map(c => {
@@ -3172,11 +3181,8 @@ export default function VisorMapeoPCB({
     }
 
     if (tool === 'drawSMD' && drawingStep === 1) {
-      const w = Math.abs(coords.x - startPoint.x);
-      const h = Math.abs(coords.y - startPoint.y);
-      const x = Math.min(startPoint.x, coords.x);
-      const y = Math.min(startPoint.y, coords.y);
-      setPad1Temp({ x, y, w, h });
+      // El test point sale redondo; con Shift se deja ovalado
+      setPad1Temp(recuadroDibujo(startPoint, coords, tipoDrawing === 'TestPoint' && !e.shiftKey));
       return;
     }
 
@@ -3203,8 +3209,8 @@ export default function VisorMapeoPCB({
         }
       }
 
-      const x = targetCenterX - pad1Temp.w / 2;
-      const y = targetCenterY - pad1Temp.h / 2;
+      const x = redondear2(targetCenterX - pad1Temp.w / 2);
+      const y = redondear2(targetCenterY - pad1Temp.h / 2);
       setPad2Temp({ x, y, w: pad1Temp.w, h: pad1Temp.h, lockedAxis });
       return;
     }
@@ -3285,33 +3291,7 @@ export default function VisorMapeoPCB({
     }
 
     if (tool === 'drawSMD' && drawingStep === 1 && pad1Temp) {
-      let finalW = pad1Temp.w;
-      let finalH = pad1Temp.h;
-
-      // Si fue un clic simple sin arrastre suficiente, dar tamaño ergonómico por defecto
-      if (finalW < 6 || finalH < 6) {
-        if (tipoDrawing === 'TestPoint') {
-          finalW = 16;
-          finalH = 16;
-        } else if (tipoDrawing === 'Pin_FPC') {
-          finalW = 12;
-          finalH = 24;
-        } else if (tipoDrawing === 'Peine_FPC') {
-          finalW = 180;
-          finalH = 44;
-        } else if (tipoDrawing === 'IC') {
-          finalW = 110;
-          finalH = 110;
-        } else if (tipoDrawing === 'Conector') {
-          finalW = 120;
-          finalH = 40;
-        } else {
-          finalW = 20;
-          finalH = 30;
-        }
-      }
-
-      const padFinal = { ...pad1Temp, w: finalW, h: finalH };
+      const padFinal = medidaAlSoltar(pad1Temp, tipoDrawing, zoomRef.current);
 
       // Generador rápido de Peine FPC (1 o 2 filas auto-numeradas)
       if (tipoDrawing === 'Peine_FPC') {
@@ -3372,17 +3352,18 @@ export default function VisorMapeoPCB({
 
     if (esHorizontal) {
       const pasoX = rectTemp.w / pinesPorFila;
-      const padW = Math.max(4, Math.round(pasoX * 0.62));
-      const padH = filas === 2 ? Math.max(6, Math.round(rectTemp.h * 0.34)) : Math.max(6, Math.round(rectTemp.h * 0.72));
-      const offsetX = Math.max(1, (pasoX - padW) / 2);
+      const padW = redondear2(pasoX * 0.62);
+      const padH = redondear2(rectTemp.h * (filas === 2 ? 0.34 : 0.72));
+      const offsetX = (pasoX - padW) / 2;
+      const margen = Math.min(2, rectTemp.h * 0.05);
 
       for (let i = 0; i < totalPines; i++) {
         const fila = filas === 2 ? (i < pinesPorFila ? 0 : 1) : 0;
         const col = fila === 0 ? i : (i - pinesPorFila);
-        const xRel = Math.round(col * pasoX + offsetX);
+        const xRel = redondear2(col * pasoX + offsetX);
         const yRel = filas === 2
-          ? (fila === 0 ? 2 : Math.round(rectTemp.h - padH - 2))
-          : Math.round((rectTemp.h - padH) / 2);
+          ? redondear2(fila === 0 ? margen : rectTemp.h - padH - margen)
+          : redondear2((rectTemp.h - padH) / 2);
 
         pads.push({
           id: String(i + 1),
@@ -3405,17 +3386,18 @@ export default function VisorMapeoPCB({
       }
     } else {
       const pasoY = rectTemp.h / pinesPorFila;
-      const padH = Math.max(4, Math.round(pasoY * 0.62));
-      const padW = filas === 2 ? Math.max(6, Math.round(rectTemp.w * 0.34)) : Math.max(6, Math.round(rectTemp.w * 0.72));
-      const offsetY = Math.max(1, (pasoY - padH) / 2);
+      const padH = redondear2(pasoY * 0.62);
+      const padW = redondear2(rectTemp.w * (filas === 2 ? 0.34 : 0.72));
+      const offsetY = (pasoY - padH) / 2;
+      const margen = Math.min(2, rectTemp.w * 0.05);
 
       for (let i = 0; i < totalPines; i++) {
         const fila = filas === 2 ? (i < pinesPorFila ? 0 : 1) : 0;
         const row = fila === 0 ? i : (i - pinesPorFila);
-        const yRel = Math.round(row * pasoY + offsetY);
+        const yRel = redondear2(row * pasoY + offsetY);
         const xRel = filas === 2
-          ? (fila === 0 ? 2 : Math.round(rectTemp.w - padW - 2))
-          : Math.round((rectTemp.w - padW) / 2);
+          ? redondear2(fila === 0 ? margen : rectTemp.w - padW - margen)
+          : redondear2((rectTemp.w - padW) / 2);
 
         pads.push({
           id: String(i + 1),
@@ -3443,10 +3425,10 @@ export default function VisorMapeoPCB({
       nombre: nombreSugerido,
       tipo: 'Pin_FPC',
       cara: caraPlaca,
-      x: Math.round(rectTemp.x),
-      y: Math.round(rectTemp.y),
-      w: Math.round(rectTemp.w),
-      h: Math.round(rectTemp.h),
+      x: rectTemp.x,
+      y: rectTemp.y,
+      w: rectTemp.w,
+      h: rectTemp.h,
       pads
     };
 
@@ -3469,7 +3451,9 @@ export default function VisorMapeoPCB({
     if (!boxTemp) return;
     const prefix = tipo === 'IC' ? 'U' : 'J';
     const nombreSugerido = siguienteDesignador(componentesModelo(), prefix);
-    const pinSize = Math.max(6, Math.min(12, Math.round(Math.min(boxTemp.w, boxTemp.h) * 0.16)));
+    const ladoMenor = Math.min(boxTemp.w, boxTemp.h);
+    const pinSize = redondear2(Math.min(12, ladoMenor * 0.16));
+    const margenPin = redondear2(Math.min(4, ladoMenor * 0.08));
 
     const nuevoComp = tipo === 'Conector'
       ? construirConectorDesdePreset({
@@ -3484,18 +3468,18 @@ export default function VisorMapeoPCB({
           nombre: nombreSugerido,
           tipo,
           cara: caraPlaca,
-          x: Math.round(boxTemp.x),
-          y: Math.round(boxTemp.y),
-          w: Math.round(boxTemp.w),
-          h: Math.round(boxTemp.h),
+          x: boxTemp.x,
+          y: boxTemp.y,
+          w: boxTemp.w,
+          h: boxTemp.h,
           ...(tipo === 'IC' ? { esquinaGuia: 'TL' } : {}),
           pads: [
             {
               id: '1',
               netName: `${nombreSugerido}_P1`,
               tipo: 'DATA',
-              x_rel: 4,
-              y_rel: 4,
+              x_rel: margenPin,
+              y_rel: margenPin,
               w: pinSize,
               h: pinSize,
               valorSanoDiodo: '---',
@@ -3612,8 +3596,8 @@ export default function VisorMapeoPCB({
         netName: pad1Net,
         tipo: 'DATA',
         forma: 'rect',
-        x_rel: pad1Temp.x - minX,
-        y_rel: pad1Temp.y - minY,
+        x_rel: redondear2(pad1Temp.x - minX),
+        y_rel: redondear2(pad1Temp.y - minY),
         w: pad1Temp.w,
         h: pad1Temp.h,
         valorSanoDiodo: '---',
@@ -3630,8 +3614,8 @@ export default function VisorMapeoPCB({
         netName: pad2Net,
         tipo: isGndDefault ? 'GND' : 'DATA',
         forma: 'rect',
-        x_rel: pad2Temp.x - minX,
-        y_rel: pad2Temp.y - minY,
+        x_rel: redondear2(pad2Temp.x - minX),
+        y_rel: redondear2(pad2Temp.y - minY),
         w: pad2Temp.w,
         h: pad2Temp.h,
         valorSanoDiodo: isGndDefault ? '0.000' : '---',
@@ -3647,10 +3631,10 @@ export default function VisorMapeoPCB({
 
     // Soporte para Transistores (Encapsulado SOT-23 / 3 pines como 2E)
     if (tipoDrawing === 'Transistor') {
-      const midRelX = Math.round(((pad1Temp.x - minX) + (pad2Temp.x - minX)) / 2);
       const isHorizontal = Math.abs(pad1Temp.x - pad2Temp.x) > Math.abs(pad1Temp.y - pad2Temp.y);
-      const p3XRel = isHorizontal ? midRelX : (pad1Temp.x - minX + (pad1Temp.w + 12));
-      const p3YRel = isHorizontal ? (pad1Temp.y - minY + (pad1Temp.h + 12)) : midRelX;
+      const separacion = Math.min(12, (isHorizontal ? pad1Temp.h : pad1Temp.w) * 0.8);
+      const p3XRel = redondear2(isHorizontal ? ((pad1Temp.x + pad2Temp.x) / 2 - minX) : (pad1Temp.x - minX + pad1Temp.w + separacion));
+      const p3YRel = redondear2(isHorizontal ? (pad1Temp.y - minY + pad1Temp.h + separacion) : ((pad1Temp.y + pad2Temp.y) / 2 - minY));
 
       padsIniciales.push({
         id: '3',
@@ -3675,8 +3659,8 @@ export default function VisorMapeoPCB({
       maxY = Math.max(maxY, minY + p3YRel + pad1Temp.h);
     }
 
-    const compW = maxX - minX;
-    const compH = maxY - minY;
+    const compW = redondear2(maxX - minX);
+    const compH = redondear2(maxY - minY);
 
     const nuevoComp = {
       id: `smd_${Date.now()}`,
@@ -3713,7 +3697,7 @@ export default function VisorMapeoPCB({
       // Primer pad de una pieza sin pads: centrado y proporcional, para no agrandar la pieza
       const lado = Math.max(2, Math.min(20, Math.min(comp.w, comp.h) * 0.25));
       const lugar = ultimoPad
-        ? { x_rel: ultimoPad.x_rel + ultimoPad.w + 8, y_rel: ultimoPad.y_rel, w: ultimoPad.w, h: ultimoPad.h }
+        ? { x_rel: redondear2(ultimoPad.x_rel + ultimoPad.w + Math.min(8, ultimoPad.w)), y_rel: ultimoPad.y_rel, w: ultimoPad.w, h: ultimoPad.h }
         : { x_rel: (comp.w - lado) / 2, y_rel: (comp.h - lado) / 2, w: lado, h: lado };
       const nuevoPad = {
         id: nuevoId,
@@ -4806,8 +4790,9 @@ export default function VisorMapeoPCB({
     const huecoX = b.x_rel - (a.x_rel + a.w);
     const huecoY = b.y_rel - (a.y_rel + a.h);
     let area = { x: comp.x, y: comp.y, w: comp.w, h: comp.h };
-    if (huecoX > 2 && huecoX >= huecoY) area = { ...area, x: comp.x + a.x_rel + a.w, w: huecoX };
-    else if (huecoY > 2) area = { ...area, y: comp.y + a.y_rel + a.h, h: huecoY };
+    const huecoMinimo = Math.min(2, Math.min(comp.w, comp.h) * 0.2);
+    if (huecoX > huecoMinimo && huecoX >= huecoY) area = { ...area, x: comp.x + a.x_rel + a.w, w: huecoX };
+    else if (huecoY > huecoMinimo) area = { ...area, y: comp.y + a.y_rel + a.h, h: huecoY };
 
     return (
       <g opacity={showComponentNames ? 1 : 0} style={{ transition: 'opacity 0.2s' }}>
@@ -8657,7 +8642,7 @@ export default function VisorMapeoPCB({
                     {tipoDrawing === 'Peine_FPC' ? (
                       drawingStep === 0 ? 'Arrastra un rectángulo cubriendo el conector FPC en la foto' : 'Suelta el mouse para generar todos los pines auto-numerados'
                     ) : (tipoDrawing === 'IC' || tipoDrawing === 'Conector' || tipoDrawing === 'Pin_FPC' || tipoDrawing === 'TestPoint') ? (
-                      drawingStep === 0 ? `Haz clic o arrastra sobre el ${tipoDrawing === 'IC' ? 'integrado' : (tipoDrawing === 'Conector' ? 'conector' : 'punto')}${dibujoContinuo ? ' (Ráfaga activa)' : ''}` : 'Suelta el mouse para fijar'
+                      drawingStep === 0 ? `Haz clic o arrastra sobre el ${tipoDrawing === 'IC' ? 'integrado' : (tipoDrawing === 'Conector' ? 'conector' : 'punto')}${tipoDrawing === 'TestPoint' ? ' (Shift: ovalado)' : ''}${dibujoContinuo ? ' (Ráfaga activa)' : ''}` : 'Suelta el mouse para fijar'
                     ) : (
                       <>
                         {drawingStep === 0 && 'Paso 1: Arrastra sobre el 1er Pad'}
@@ -9028,8 +9013,8 @@ export default function VisorMapeoPCB({
                   const vistaICActual = enPreviewGenerador ? 'rayos_x' : modoVistaIC;
 
                   const minDimIC = Math.min(comp.w, comp.h);
-                  const dotRIC = Math.max(1.8, Math.min(4.2, minDimIC * 0.042));
-                  const dotOffIC = Math.max(dotRIC + 1.5, Math.min(7, minDimIC * 0.065));
+                  const dotRIC = Math.max(Math.min(1.8, minDimIC * 0.06), Math.min(4.2, minDimIC * 0.042));
+                  const dotOffIC = Math.max(dotRIC + Math.min(1.5, minDimIC * 0.03), Math.min(7, minDimIC * 0.065));
                   const dotCxIC = (esquinaGuiaIC === 'TR' || esquinaGuiaIC === 'BR') ? (comp.x + comp.w - dotOffIC) : (comp.x + dotOffIC);
                   const dotCyIC = (esquinaGuiaIC === 'BL' || esquinaGuiaIC === 'BR') ? (comp.y + comp.h - dotOffIC) : (comp.y + dotOffIC);
 
@@ -9080,6 +9065,7 @@ export default function VisorMapeoPCB({
                         const tieneMultiPin = (comp.pads?.length || 0) >= 4 || comp.subtipo === 'fpc_bateria_hibrido';
                         const esHibrido = comp.subtipo === 'fpc_bateria_hibrido' || comp.pads?.some(p => p.rol === 'lug');
                         const horizontal = comp.w >= comp.h;
+                        const ladoMenor = Math.min(comp.w, comp.h);
                         return (
                           <g style={{ pointerEvents: tool === 'select' ? 'move' : 'default' }}>
                             <rect
@@ -9119,7 +9105,7 @@ export default function VisorMapeoPCB({
                                 fill={isSelected ? '#fca5a5' : '#e5e7eb'}
                                 style={{
                                   fontFamily: "Consolas, 'JetBrains Mono', monospace",
-                                  fontSize: `${tieneMultiPin ? Math.max(5, Math.min(10, Math.min(comp.w, comp.h) * 0.2)) : Math.max(6, Math.min(14, Math.min(comp.w, comp.h) * 0.24))}px`,
+                                  fontSize: `${tieneMultiPin ? Math.max(Math.min(5, ladoMenor * 0.4), Math.min(10, ladoMenor * 0.2)) : Math.max(Math.min(6, ladoMenor * 0.4), Math.min(14, ladoMenor * 0.24))}px`,
                                   fontWeight: 'bold',
                                   pointerEvents: 'none',
                                   userSelect: 'none'
@@ -9158,7 +9144,7 @@ export default function VisorMapeoPCB({
                               fill={isSelected ? '#fca5a5' : '#cbd5e1'}
                               style={{
                                 fontFamily: "Consolas, 'JetBrains Mono', monospace",
-                                fontSize: `${Math.max(5, Math.min(11, minDimIC * 0.14))}px`,
+                                fontSize: `${Math.max(Math.min(5, minDimIC * 0.25), Math.min(11, minDimIC * 0.14))}px`,
                                 fontWeight: 'bold',
                                 pointerEvents: 'none',
                                 userSelect: 'none'
@@ -9372,8 +9358,8 @@ export default function VisorMapeoPCB({
                               y={padY}
                               width={pad.w}
                               height={pad.h}
-                              rx={(pad.forma === 'circle' || comp.tipo === 'TestPoint') ? Math.min(pad.w, pad.h) / 2 : 2}
-                              ry={(pad.forma === 'circle' || comp.tipo === 'TestPoint') ? Math.min(pad.w, pad.h) / 2 : 2}
+                              rx={radioPad(pad.w, pad.h, esPadCircular)}
+                              ry={radioPad(pad.w, pad.h, esPadCircular)}
                               fill={obtenerColorDePad(pad, comp.id)}
                               stroke={isPadSelected ? '#ffffff' : (isNetMatch ? (esModoVista ? '#ef4444' : '#38bdf8') : (isHoveredFpcMatch ? '#f59e0b' : '#000000'))}
                               strokeWidth={isPadSelected ? '2' : (isNetMatch ? '1.5' : '1')}
@@ -9428,7 +9414,8 @@ export default function VisorMapeoPCB({
                               // Un pin FPC suelto muestra su número en el conector (J?1_P3 → 3)
                               const idStr = String(leerPinFpcSuelto(comp)?.pin ?? etiquetaPad(pad));
                               const factorLen = idStr.length >= 3 ? 0.36 : (idStr.length === 2 ? 0.45 : 0.62);
-                              const fontSizePad = Math.max(2.2, Math.min(8, Math.min(pad.w, pad.h) * factorLen));
+                              const ladoPad = Math.min(pad.w, pad.h);
+                              const fontSizePad = Math.max(Math.min(2.2, ladoPad * 0.6), Math.min(8, ladoPad * factorLen));
                               return (
                                 <text
                                   x={padX + pad.w / 2}
@@ -9499,7 +9486,7 @@ export default function VisorMapeoPCB({
                               fill="#e5e7eb"
                               style={{
                                 fontFamily: "Consolas, 'JetBrains Mono', monospace",
-                                fontSize: `${Math.max(6, Math.min(14, minDimIC * 0.22))}px`,
+                                fontSize: `${Math.max(Math.min(6, minDimIC * 0.3), Math.min(14, minDimIC * 0.22))}px`,
                                 fontWeight: 'bold',
                                 pointerEvents: 'none',
                                 userSelect: 'none'
@@ -9551,11 +9538,11 @@ export default function VisorMapeoPCB({
                       {isSelected && puedeEditarMapa && !confirmandoPads && (
                         <rect
                           className="interactive-handle comp-resize-handle"
-                          x={comp.x + comp.w - 5}
-                          y={comp.y + comp.h - 5}
-                          width="10"
-                          height="10"
-                          rx="2"
+                          x={comp.x + comp.w - 5 / Math.max(1, zoom)}
+                          y={comp.y + comp.h - 5 / Math.max(1, zoom)}
+                          width={10 / Math.max(1, zoom)}
+                          height={10 / Math.max(1, zoom)}
+                          rx={2 / Math.max(1, zoom)}
                           fill="#38bdf8"
                           stroke="#ffffff"
                           strokeWidth="1.5"
@@ -9574,6 +9561,7 @@ export default function VisorMapeoPCB({
                               w: comp.w,
                               h: comp.h,
                               nombre: comp.nombre,
+                              tipo: comp.tipo,
                               esquinaGuia: comp.esquinaGuia,
                               bgaConfig: comp.bgaConfig,
                               pads: comp.pads.map(p => ({ ...p }))
@@ -9721,8 +9709,8 @@ export default function VisorMapeoPCB({
                         y={pad1Temp.y}
                         width={pad1Temp.w}
                         height={pad1Temp.h}
-                        rx={tipoDrawing === 'TestPoint' ? Math.min(pad1Temp.w, pad1Temp.h) / 2 : 2}
-                        ry={tipoDrawing === 'TestPoint' ? Math.min(pad1Temp.w, pad1Temp.h) / 2 : 2}
+                        rx={radioPad(pad1Temp.w, pad1Temp.h, tipoDrawing === 'TestPoint')}
+                        ry={radioPad(pad1Temp.w, pad1Temp.h, tipoDrawing === 'TestPoint')}
                         fill="rgba(212, 175, 55, 0.4)"
                         stroke="#d4af37"
                         strokeWidth="1.5"

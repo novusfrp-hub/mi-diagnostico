@@ -2,6 +2,8 @@
 // Presets físicos reales para conectores FPC B2B y FPC de Batería Híbrido en Boardview (2D y 3D).
 // 100% cliente, retrocompatible con Firestore Spark.
 
+import { redondear2, reducirPads } from './medidasDibujo';
+
 export const FPC_CONNECTOR_PRESETS = {
   fpc_bateria_hibrido: {
     id: 'fpc_bateria_hibrido',
@@ -65,17 +67,27 @@ function crearPadBase({ id, netName, tipo = 'DATA', rol = null, x_rel, y_rel, w,
 /**
  * Construye un componente `Conector` listo para Boardview 2D/3D a partir de un preset real.
  */
-export function construirConectorDesdePreset({
+export function construirConectorDesdePreset(opciones) {
+  const { rect, tipoPreset = 'fpc_bateria_hibrido', totalPines = 8 } = opciones;
+  const largo = Math.max(rect.w, rect.h);
+  const corto = Math.min(rect.w, rect.h);
+  const porFila = Math.ceil((Number(totalPines) || 8) / (tipoPreset === 'fpc_fila_simple' ? 1 : 2));
+  const largoMinimo = tipoPreset === 'libre' ? 24 : (tipoPreset === 'fpc_bateria_hibrido' ? 45 + porFila * 6 : 8 + porFila * 5);
+  const k = Math.max(1, 24 / corto, largoMinimo / largo);
+  const comp = construirAmpliado({ ...opciones, rect: { ...rect, w: rect.w * k, h: rect.h * k } });
+  return { ...comp, w: redondear2(rect.w), h: redondear2(rect.h), pads: k === 1 ? comp.pads : reducirPads(comp.pads, k) };
+}
+
+function construirAmpliado({
   rect,
   tipoPreset = 'fpc_bateria_hibrido',
   totalPines = 8,
   nombreSugerido = 'J?1',
   cara = 'A'
 }) {
-  const x = Math.round(rect.x);
-  const y = Math.round(rect.y);
-  const w = Math.max(18, Math.round(rect.w));
-  const h = Math.max(14, Math.round(rect.h));
+  const { w, h } = rect;
+  const x = redondear2(rect.x);
+  const y = redondear2(rect.y);
   const horizontal = w >= h;
 
   const baseComp = {

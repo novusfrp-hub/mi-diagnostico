@@ -2,10 +2,12 @@
 // Mover piezas y pads del Boardview. Durante el arrastre solo cambia el atributo transform del
 // grupo SVG; el estado de React se actualiza una vez, al soltar.
 
+import { redondear2 } from './medidasDibujo';
+
 export const UMBRAL_ARRASTRE_PX = 4;
 
 export function moverComponente(comp, dx, dy) {
-  return { ...comp, x: Math.round(comp.x + dx), y: Math.round(comp.y + dy) };
+  return { ...comp, x: redondear2(comp.x + dx), y: redondear2(comp.y + dy) };
 }
 
 function limitesPads(pads) {
@@ -45,6 +47,6 @@ export function encajarPads(comp, pads) {
 export function moverPad(comp, padId, dx, dy) {
   if (!comp?.pads?.some((p) => p.id === padId)) return comp;
   return encajarPads(comp, comp.pads.map((p) => (p.id === padId
-    ? { ...p, x_rel: Math.round(p.x_rel + dx), y_rel: Math.round(p.y_rel + dy) }
+    ? { ...p, x_rel: redondear2(p.x_rel + dx), y_rel: redondear2(p.y_rel + dy) }
     : p)));
 }

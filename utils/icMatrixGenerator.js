@@ -2,6 +2,8 @@
 // Generador puro y calibrador de matrices IC (BGA en rejilla JEDEC y QFN/QFP perimetral).
 // 100% cliente, retrocompatible con el esquema compacto de Firestore Spark.
 
+import { redondear2, reducirPads } from './medidasDibujo';
+
 const JEDEC_FILAS_LETRAS = [
   'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K',
   'L', 'M', 'N', 'P', 'R', 'T', 'U', 'V', 'W', 'Y'
@@ -268,35 +270,37 @@ export function recalcularPosicionPadsIC(comp, nuevaConfig = null) {
   const bgaConfig = {
     filas: Math.max(1, Math.round(Number(cfg.filas) || 8)),
     cols: Math.max(1, Math.round(Number(cfg.cols) || 8)),
-    margenX: r1(Number(cfg.margenX ?? 10)),
-    margenY: r1(Number(cfg.margenY ?? 10)),
+    margenX: redondear2(Number(cfg.margenX ?? 10)),
+    margenY: redondear2(Number(cfg.margenY ?? 10)),
     escalaBall: Number((Number(cfg.escalaBall) || 0.62).toFixed(2)),
     etiquetado,
-    ...(etiquetado === 'qfn' && cfg.largoPad ? { largoPad: r1(Number(cfg.largoPad)) } : {}),
+    ...(etiquetado === 'qfn' && cfg.largoPad ? { largoPad: redondear2(Number(cfg.largoPad)) } : {}),
     ...(Array.isArray(cfg.omitidos) && cfg.omitidos.length > 0 ? { omitidos: cfg.omitidos } : {})
   };
 
+  // Chip pequeño o con muchos pads: se calcula ampliado
+  const k = Math.max(1, 40 / Math.min(comp.w, comp.h), (5 * bgaConfig.cols) / comp.w, (5 * bgaConfig.filas) / comp.h);
   const pads = etiquetado === 'qfn'
     ? generarPadsPerimetralQFN({
-        w: comp.w,
-        h: comp.h,
+        w: comp.w * k,
+        h: comp.h * k,
         filas: bgaConfig.filas,
         cols: bgaConfig.cols,
-        margenX: bgaConfig.margenX,
-        margenY: bgaConfig.margenY,
+        margenX: bgaConfig.margenX * k,
+        margenY: bgaConfig.margenY * k,
         escalaBall: bgaConfig.escalaBall,
-        largoPad: cfg.largoPad,
+        largoPad: cfg.largoPad ? cfg.largoPad * k : undefined,
         esquinaGuia,
         nombreIC: comp.nombre,
         padsExistentes: comp.pads
       })
     : generarPadsMatrizBGA({
-        w: comp.w,
-        h: comp.h,
+        w: comp.w * k,
+        h: comp.h * k,
         filas: bgaConfig.filas,
         cols: bgaConfig.cols,
-        margenX: bgaConfig.margenX,
-        margenY: bgaConfig.margenY,
+        margenX: bgaConfig.margenX * k,
+        margenY: bgaConfig.margenY * k,
         escalaBall: bgaConfig.escalaBall,
         esquinaGuia,
         nombreIC: comp.nombre,
@@ -308,6 +312,6 @@ export function recalcularPosicionPadsIC(comp, nuevaConfig = null) {
     ...comp,
     esquinaGuia,
     bgaConfig,
-    pads
+    pads: k === 1 ? pads : reducirPads(pads, k)
   };
 }
