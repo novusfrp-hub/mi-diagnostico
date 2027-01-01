@@ -5,7 +5,7 @@ import {
   Settings, Edit, Edit3, Play, HelpCircle, Activity, Check, AlertTriangle,
   Map, Eye, EyeOff, Clipboard, RefreshCw, ChevronRight, ChevronLeft, CheckCircle2,
   Image as ImageIcon, Upload, RotateCcw, X, Link, Search, RotateCw, Lock, Zap, ArrowLeftRight, Tag, Gauge, FolderOpen, MousePointer, Usb,
-  Palette, PanelRight, Crosshair, FlipHorizontal, Grid, FileText, Hexagon
+  Palette, PanelRight, Crosshair, FlipHorizontal, Grid, FileText, Hexagon, SlidersHorizontal
 } from 'lucide-react';
 import SelectorTipoLinea from './SelectorTipoLinea';
 import BandejaPinesFPC from './BandejaPinesFPC';
@@ -17,7 +17,9 @@ import VisorDocumentoSplit from './boardview/VisorDocumentoSplit';
 import ModalAyudaDocs from './boardview/ModalAyudaDocs';
 import BannerPlacaExterna from './boardview/BannerPlacaExterna';
 import { recalcularPosicionPadsIC } from '../utils/icMatrixGenerator';
-import { FPC_CONNECTOR_PRESETS, construirConectorDesdePreset } from '../utils/fpcConnectorPresets';
+import { FPC_CONNECTOR_PRESETS, construirConectorDesdePreset, esConectorAjustable } from '../utils/fpcConnectorPresets';
+import { girarPieza, invertirDosPads } from '../utils/girarPieza';
+import ModalAjusteConector from './boardview/ModalAjusteConector';
 import {
   esTipoSelloSmd,
   extraerDimensionesDesdeComponente,
@@ -535,13 +537,11 @@ export default function VisorMapeoPCB({
     cambiarModoOperacion(modoInicial);
   }, [modoInicial, cambiarModoOperacion]);
 
-  // --- Hilos Visuales estilo Borneo (Ratsnest 0-bytes), Dibujo Continuo y Peine FPC ---
+  // --- Hilos Visuales estilo Borneo (Ratsnest 0-bytes), Dibujo Continuo y Conectores ---
   const [modoHilos, setModoHilos] = useState('activo'); // 'activo' | 'todos' | 'off'
   const [dibujoContinuo, setDibujoContinuo] = useState(true);
-  const [peineFpcPines, setPeineFpcPines] = useState(20);
-  const [peineFpcFilas, setPeineFpcFilas] = useState(2);
-  const [conectorPreset, setConectorPreset] = useState('fpc_bateria_hibrido');
-  const [conectorNumPines, setConectorNumPines] = useState(8);
+  const [conectorPreset, setConectorPreset] = useState('fpc_b2b');
+  const [conectorNumPines, setConectorNumPines] = useState(40);
   const [popoverCapasAbierto, setPopoverCapasAbierto] = useState(false);
   const [popoverMatrizAbierto, setPopoverMatrizAbierto] = useState(false);
 
@@ -904,18 +904,20 @@ export default function VisorMapeoPCB({
   const ejeCara = caraPlaca === 'B' ? (ensamble?.ejeB || 0) : 0;
   const contornoVisto = useMemo(() => (ejeCara ? reflejar(contornoPlaca, ejeCara) : contornoPlaca), [contornoPlaca, ejeCara]);
 
+  const guardarSnapshotRef = useRef(() => {}); // siempre el historial al día, también desde funciones memorizadas
   const cerrarContornoPcb = useCallback(() => {
     const pts = outlineTempRef.current;
     if (!pts || pts.length < 3) return;
     if (trazoContorno === 'agujero') {
       const puntos = ejeCara ? reflejar(pts, ejeCara) : pts;
+      guardarSnapshotRef.current();
       setEnsamble(prev => ({ ...prev, huecos: [...(prev?.huecos || []), { puntos }] }));
       setOutlineTemp([]);
       setOutlineCursor(null);
       setAvisoHudInline({ tipo: 'exito', texto: 'Agujero dibujado. Puedes trazar otro o pulsar "Terminar".' });
       return;
     }
-    guardarSnapshotHistorial();
+    guardarSnapshotRef.current();
     setContornoPlaca(ejeCara ? reflejar(pts, ejeCara) : pts);
     setCadOutline([]); // en una vista temporal, el que traía el archivo taparía al nuevo
     setOutlineTemp([]);
@@ -1404,9 +1406,22 @@ export default function VisorMapeoPCB({
   // redes: { RED_ANTERIOR: redNueva } si el cambio renombra redes (las secuencias también las usan)
   const guardarSnapshotHistorial = useCallback((redes = null) => {
     edicionMapaRealizadaRef.current = true;
-    setHistorialComps(prev => [...prev.slice(-30), { componentes, rutasRedes, ...(redes ? { redes } : {}) }]);
+    setHistorialComps(prev => [...prev.slice(-30), { componentes, rutasRedes, contornoPlaca, huecos: ensamble?.huecos, ...(redes ? { redes } : {}) }]);
     setFuturoComps([]);
-  }, [componentes, rutasRedes]);
+  }, [componentes, rutasRedes, contornoPlaca, ensamble]);
+  useEffect(() => { guardarSnapshotRef.current = guardarSnapshotHistorial; }, [guardarSnapshotHistorial]);
+
+  // Devuelve contorno y agujeros a como estaban en ese punto del historial
+  const restaurarContorno = useCallback((snap) => {
+    if (!snap || !('contornoPlaca' in snap)) return;
+    setContornoPlaca(snap.contornoPlaca);
+    setEnsamble(prev => {
+      if (prev?.huecos === snap.huecos) return prev;
+      const { huecos: _anteriores, ...resto } = prev || {};
+      const nuevo = snap.huecos ? { ...resto, huecos: snap.huecos } : resto;
+      return Object.keys(nuevo).length > 0 ? nuevo : null;
+    });
+  }, []);
 
   const guardarSnapshotUnaVez = (tomadoRef) => {
     if (tomadoRef.current) return;
@@ -1421,14 +1436,15 @@ export default function VisorMapeoPCB({
     setHistorialComps(prev => prev.slice(0, prev.length - 1));
     const redesPrevias = snapPrevio?.redes;
     if (redesPrevias) setSecuencias(prev => renombrarRedesEnSecuencias(prev, invertirRedes(redesPrevias)));
-    setFuturoComps(prev => [{ componentes, rutasRedes, ...(redesPrevias ? { redes: redesPrevias } : {}) }, ...prev]);
+    setFuturoComps(prev => [{ componentes, rutasRedes, contornoPlaca, huecos: ensamble?.huecos, ...(redesPrevias ? { redes: redesPrevias } : {}) }, ...prev]);
+    restaurarContorno(snapPrevio);
     if (Array.isArray(snapPrevio)) {
       setComponentes(snapPrevio);
     } else if (snapPrevio && typeof snapPrevio === 'object') {
       if (snapPrevio.componentes !== undefined) setComponentes(snapPrevio.componentes);
       if (snapPrevio.rutasRedes !== undefined) setRutasRedes(snapPrevio.rutasRedes);
     }
-  }, [historialComps, componentes, rutasRedes]);
+  }, [historialComps, componentes, rutasRedes, contornoPlaca, ensamble, restaurarContorno]);
 
   const rehacer = useCallback(() => {
     if (futuroComps.length === 0) return;
@@ -1436,14 +1452,15 @@ export default function VisorMapeoPCB({
     setFuturoComps(prev => prev.slice(1));
     const redesSiguientes = snapSiguiente?.redes;
     if (redesSiguientes) setSecuencias(prev => renombrarRedesEnSecuencias(prev, redesSiguientes));
-    setHistorialComps(prev => [...prev, { componentes, rutasRedes, ...(redesSiguientes ? { redes: redesSiguientes } : {}) }]);
+    setHistorialComps(prev => [...prev, { componentes, rutasRedes, contornoPlaca, huecos: ensamble?.huecos, ...(redesSiguientes ? { redes: redesSiguientes } : {}) }]);
+    restaurarContorno(snapSiguiente);
     if (Array.isArray(snapSiguiente)) {
       setComponentes(snapSiguiente);
     } else if (snapSiguiente && typeof snapSiguiente === 'object') {
       if (snapSiguiente.componentes !== undefined) setComponentes(snapSiguiente.componentes);
       if (snapSiguiente.rutasRedes !== undefined) setRutasRedes(snapSiguiente.rutasRedes);
     }
-  }, [futuroComps, componentes, rutasRedes]);
+  }, [futuroComps, componentes, rutasRedes, contornoPlaca, ensamble, restaurarContorno]);
 
   // Limpiar mensaje flotante de estado de imagen después de 5 segundos
   useEffect(() => {
@@ -1809,7 +1826,7 @@ export default function VisorMapeoPCB({
       ensamble,
       comps: (componentes || []).map(c => ({
         id: c.id, nombre: c.nombre, tipo: c.tipo, subtipo: c.subtipo || null, cara: c.cara || 'A', x: c.x, y: c.y, w: c.w, h: c.h,
-        esquinaGuia: c.esquinaGuia || null, bgaConfig: c.bgaConfig || null, lineas: c.lineas || null,
+        fpcConfig: c.fpcConfig, esquinaGuia: c.esquinaGuia || null, bgaConfig: c.bgaConfig || null, lineas: c.lineas || null,
         pads: (c.pads || []).map(p => ({
           id: p.id, netName: p.netName, tipo: p.tipo, categoria: p.categoria, forma: p.forma, rol: p.rol || null,
           x_rel: p.x_rel, y_rel: p.y_rel, w: p.w, h: p.h, fpcRef: p.fpcRef || null, pin: p.pin,
@@ -2399,96 +2416,19 @@ export default function VisorMapeoPCB({
   // Invertir Pines (1 ↔ 2)
   const invertirPinesComponente = (compId) => {
     guardarSnapshotHistorial();
-    setComponentes(prev => prev.map(comp => {
-      if (comp.id !== compId) return comp;
-      const pad1 = comp.pads.find(p => p.id === '1');
-      const pad2 = comp.pads.find(p => p.id === '2');
-      if (!pad1 || !pad2) return comp;
-
-      const nuevoPad1 = {
-        ...pad1,
-        netName: pad2.netName,
-        tipo: pad2.tipo,
-        ...(pad1.valorSanoDiodoInv || pad2.valorSanoDiodoInv ? { valorSanoDiodoInv: pad2.valorSanoDiodoInv || '---' } : {}),
-        ...(pad1.valorActualDiodoInv || pad2.valorActualDiodoInv ? { valorActualDiodoInv: pad2.valorActualDiodoInv || '---' } : {}),
-        valorSanoDiodo: pad2.valorSanoDiodo,
-        valorSanoVoltio: pad2.valorSanoVoltio,
-        valorSanoUa: pad2.valorSanoUa,
-        valorSanoOhmio: pad2.valorSanoOhmio,
-        valorActualDiodo: pad2.valorActualDiodo,
-        valorActualVoltio: pad2.valorActualVoltio,
-        valorActualUa: pad2.valorActualUa,
-        valorActualOhmio: pad2.valorActualOhmio
-      };
-
-      const nuevoPad2 = {
-        ...pad2,
-        netName: pad1.netName,
-        tipo: pad1.tipo,
-        ...(pad1.valorSanoDiodoInv || pad2.valorSanoDiodoInv ? { valorSanoDiodoInv: pad1.valorSanoDiodoInv || '---' } : {}),
-        ...(pad1.valorActualDiodoInv || pad2.valorActualDiodoInv ? { valorActualDiodoInv: pad1.valorActualDiodoInv || '---' } : {}),
-        valorSanoDiodo: pad1.valorSanoDiodo,
-        valorSanoVoltio: pad1.valorSanoVoltio,
-        valorSanoUa: pad1.valorSanoUa,
-        valorSanoOhmio: pad1.valorSanoOhmio,
-        valorActualDiodo: pad1.valorActualDiodo,
-        valorActualVoltio: pad1.valorActualVoltio,
-        valorActualUa: pad1.valorActualUa,
-        valorActualOhmio: pad1.valorActualOhmio
-      };
-
-      return {
-        ...comp,
-        pads: [nuevoPad1, nuevoPad2]
-      };
-    }));
+    setComponentes(prev => prev.map(comp => (comp.id === compId ? invertirDosPads(comp) : comp)));
   };
 
-  // Rotar Componente (90°)
+  // Girar 90° en el sentido del reloj
   const rotarComponente = (id) => {
     guardarSnapshotHistorial();
-    const rotEsquinaCW = { TL: 'TR', TR: 'BR', BR: 'BL', BL: 'TL' };
-    setComponentes(prev => prev.map(comp => {
-      if (comp.id !== id) return comp;
-      const newW = comp.h;
-      const newH = comp.w;
-      const tieneGuia = Boolean(comp.esquinaGuia || comp.tipo === 'IC');
-      const newPads = comp.pads.map(p => (
-        tieneGuia
-          ? {
-              ...p,
-              x_rel: Number((comp.h - (p.y_rel + p.h)).toFixed(1)),
-              y_rel: p.x_rel,
-              w: p.h,
-              h: p.w
-            }
-          : {
-              ...p,
-              x_rel: p.y_rel,
-              y_rel: p.x_rel,
-              w: p.h,
-              h: p.w
-            }
-      ));
-      const nuevaEsquina = comp.esquinaGuia ? (rotEsquinaCW[comp.esquinaGuia] || 'TL') : undefined;
-      const nuevoBgaConfig = comp.bgaConfig
-        ? {
-            ...comp.bgaConfig,
-            filas: comp.bgaConfig.cols,
-            cols: comp.bgaConfig.filas,
-            margenX: comp.bgaConfig.margenY,
-            margenY: comp.bgaConfig.margenX
-          }
-        : undefined;
-      return {
-        ...comp,
-        w: newW,
-        h: newH,
-        ...(nuevaEsquina ? { esquinaGuia: nuevaEsquina } : {}),
-        ...(nuevoBgaConfig ? { bgaConfig: nuevoBgaConfig } : {}),
-        pads: newPads
-      };
-    }));
+    setComponentes(prev => prev.map(comp => (comp.id === id ? girarPieza(comp) : comp)));
+  };
+
+  const cambiarCaraDePieza = (comp, cara) => {
+    if ((comp.cara || 'A') === cara) return;
+    guardarSnapshotHistorial();
+    setComponentes(prev => prev.map(c => (c.id === comp.id ? { ...c, cara } : c)));
   };
 
   // Cambiar Conexión de Componente: En Serie (Paso de señal) vs A Tierra (GND Paralelo)
@@ -3314,12 +3254,6 @@ export default function VisorMapeoPCB({
     if (tool === 'drawSMD' && drawingStep === 1 && pad1Temp) {
       const padFinal = medidaAlSoltar(pad1Temp, tipoDrawing, zoomRef.current);
 
-      // Generador rápido de Peine FPC (1 o 2 filas auto-numeradas)
-      if (tipoDrawing === 'Peine_FPC') {
-        confirmPeineFpcCreation(padFinal);
-        return;
-      }
-
       // Creación en 1 paso para IC (U) o Conector (J)
       if (tipoDrawing === 'IC' || tipoDrawing === 'Conector') {
         confirmBoxComponentCreation(padFinal, tipoDrawing);
@@ -3358,113 +3292,6 @@ export default function VisorMapeoPCB({
         setMatrixClonesPreview([]);
       }
     }
-  };
-
-  // Generador Rápido de Peine FPC (1 o 2 filas de pines auto-numerados en bloque)
-  const confirmPeineFpcCreation = (rectTemp) => {
-    if (!rectTemp) return;
-    const totalPines = Math.max(2, Math.min(80, parseInt(peineFpcPines) || 20));
-    const filas = peineFpcFilas === 1 ? 1 : 2;
-    const nombreSugerido = siguienteDesignador(componentesModelo(), 'J');
-
-    const esHorizontal = rectTemp.w >= rectTemp.h;
-    const pinesPorFila = Math.ceil(totalPines / filas);
-    const pads = [];
-
-    if (esHorizontal) {
-      const pasoX = rectTemp.w / pinesPorFila;
-      const padW = redondear2(pasoX * 0.62);
-      const padH = redondear2(rectTemp.h * (filas === 2 ? 0.34 : 0.72));
-      const offsetX = (pasoX - padW) / 2;
-      const margen = Math.min(2, rectTemp.h * 0.05);
-
-      for (let i = 0; i < totalPines; i++) {
-        const fila = filas === 2 ? (i < pinesPorFila ? 0 : 1) : 0;
-        const col = fila === 0 ? i : (i - pinesPorFila);
-        const xRel = redondear2(col * pasoX + offsetX);
-        const yRel = filas === 2
-          ? redondear2(fila === 0 ? margen : rectTemp.h - padH - margen)
-          : redondear2((rectTemp.h - padH) / 2);
-
-        pads.push({
-          id: String(i + 1),
-          netName: `${nombreSugerido}_P${i + 1}`,
-          tipo: 'DATA',
-          forma: 'rect',
-          x_rel: xRel,
-          y_rel: yRel,
-          w: padW,
-          h: padH,
-          valorSanoDiodo: '---',
-          valorSanoVoltio: '---',
-          valorSanoUa: '---',
-          valorSanoOhmio: '---',
-          valorActualDiodo: '---',
-          valorActualVoltio: '---',
-          valorActualUa: '---',
-          valorActualOhmio: '---'
-        });
-      }
-    } else {
-      const pasoY = rectTemp.h / pinesPorFila;
-      const padH = redondear2(pasoY * 0.62);
-      const padW = redondear2(rectTemp.w * (filas === 2 ? 0.34 : 0.72));
-      const offsetY = (pasoY - padH) / 2;
-      const margen = Math.min(2, rectTemp.w * 0.05);
-
-      for (let i = 0; i < totalPines; i++) {
-        const fila = filas === 2 ? (i < pinesPorFila ? 0 : 1) : 0;
-        const row = fila === 0 ? i : (i - pinesPorFila);
-        const yRel = redondear2(row * pasoY + offsetY);
-        const xRel = filas === 2
-          ? redondear2(fila === 0 ? margen : rectTemp.w - padW - margen)
-          : redondear2((rectTemp.w - padW) / 2);
-
-        pads.push({
-          id: String(i + 1),
-          netName: `${nombreSugerido}_P${i + 1}`,
-          tipo: 'DATA',
-          forma: 'rect',
-          x_rel: xRel,
-          y_rel: yRel,
-          w: padW,
-          h: padH,
-          valorSanoDiodo: '---',
-          valorSanoVoltio: '---',
-          valorSanoUa: '---',
-          valorSanoOhmio: '---',
-          valorActualDiodo: '---',
-          valorActualVoltio: '---',
-          valorActualUa: '---',
-          valorActualOhmio: '---'
-        });
-      }
-    }
-
-    const nuevoComp = {
-      id: `fpc_peine_${Date.now()}`,
-      nombre: nombreSugerido,
-      tipo: 'Pin_FPC',
-      cara: caraPlaca,
-      x: rectTemp.x,
-      y: rectTemp.y,
-      w: rectTemp.w,
-      h: rectTemp.h,
-      pads
-    };
-
-    guardarSnapshotHistorial();
-    setComponentes(prev => [...prev, nuevoComp]);
-    setSelectedCompId(nuevoComp.id);
-    setSelectedPadId('1');
-    setPad1Temp(null);
-    setPad2Temp(null);
-    setDrawingStep(0);
-    setTool('select');
-    setAvisoHudInline({
-      tipo: 'exito',
-      texto: ` Conector ${nombreSugerido} (${totalPines} pines) creado. Puedes vincularlo con la Bandeja FPC.`
-    });
   };
 
   // Creación en 1 paso de encapsulado IC (U) o Conector (J) para 2D/3D
@@ -3523,7 +3350,11 @@ export default function VisorMapeoPCB({
     setPad1Temp(null);
     setPad2Temp(null);
     setDrawingStep(0);
-    if (tipo === 'IC') {
+    if (esConectorAjustable(nuevoComp)) {
+      setTool('select');
+      setModalGeneradorIcAbierto(true);
+      setAvisoHudInline(null);
+    } else if (tipo === 'IC') {
       setTool('select');
       setModalGeneradorIcAbierto(true);
       setAvisoHudInline({
@@ -3714,7 +3545,7 @@ export default function VisorMapeoPCB({
     const nuevoId = siguienteIdPad(componentes.find(c => c.id === compId)?.pads);
     setComponentes(prev => prev.map(comp => {
       if (comp.id !== compId) return comp;
-      const ultimoPad = comp.pads[comp.pads.length - 1];
+      const ultimoPad = comp.pads.filter(p => p.rol !== 'pata').pop();
       // Primer pad de una pieza sin pads: centrado y proporcional, para no agrandar la pieza
       const lado = Math.max(2, Math.min(20, Math.min(comp.w, comp.h) * 0.25));
       const lugar = ultimoPad
@@ -3772,7 +3603,7 @@ export default function VisorMapeoPCB({
 
   // Cerrar el calibrador de matriz IC si cambia la selección o se sale de Modo Estudio
   useEffect(() => {
-    if (!puedeEditarMapa || !compActivo || compActivo.tipo !== 'IC') {
+    if (!puedeEditarMapa || !compActivo || (compActivo.tipo !== 'IC' && !esConectorAjustable(compActivo))) {
       if (modalGeneradorIcAbierto) setModalGeneradorIcAbierto(false);
       if (icPreviewConfig) setIcPreviewConfig(null);
     } else if (icPreviewConfig && icPreviewConfig.compId !== compActivo.id) {
@@ -6448,7 +6279,7 @@ export default function VisorMapeoPCB({
                     fontSize: '0.7rem',
                     cursor: 'pointer'
                   }}
-                  title="Estudio de Edición: dibuja SMD, ICs, Peine FPC, sube fotos y guarda en la nube"
+                  title="Estudio de Edición: dibuja SMD, ICs, conectores, sube fotos y guarda en la nube"
                 >
                   Estudio
                 </button>
@@ -6679,13 +6510,11 @@ export default function VisorMapeoPCB({
                     { id: 'Diodo', label: 'Diodo (D)', desc: '2 Pines - Serie Ánodo/Cátodo', color: '#f59e0b' },
                     { id: 'Resistencia', label: 'Res (R)', desc: '2 Pines - Serie (Sin GND)', color: '#c084fc' },
                     { id: 'IC', label: 'IC (U)', desc: 'Encapsulado de Circuito Integrado (1 paso)', color: '#94a3b8' },
-                    { id: 'Conector', label: 'Conector (J)', desc: 'Cuerpo de Conector (1 paso)', color: '#38bdf8' },
-                    { id: 'Pin_FPC', label: 'Pin FPC', desc: '1 Solo Pin Rectangular', color: '#06b6d4' },
-                    { id: 'Peine_FPC', label: 'Peine FPC', desc: 'Genera conector completo (1 o 2 filas)', color: '#2dd4bf' },
+                    { id: 'Conector', label: 'Conector FPC (J)', desc: 'Arrastra sobre el conector y ajusta los pines a la foto', color: '#38bdf8' },
                     { id: 'TestPoint', label: 'TestPoint', desc: '1 Solo Pin Circular', color: '#eab308' },
                     { id: 'Transistor', label: 'Trans (Q)', desc: '3 Pines (SOT-23 / 2E)', color: '#ec4899' }
                   ].map(item => {
-                    const isSel = tipoDrawing === item.id;
+                    const isSel = tipoDrawing === item.id || (item.id === 'Conector' && tipoDrawing === 'Pin_FPC');
                     return (
                       <button
                         key={item.id}
@@ -6714,25 +6543,28 @@ export default function VisorMapeoPCB({
                     );
                   })}
                 </div>
-                {tipoDrawing === 'Conector' && (
+                {(tipoDrawing === 'Conector' || tipoDrawing === 'Pin_FPC') && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '1px 6px', background: '#111317', borderRadius: '5px', border: '1px solid #2b4c7e' }}>
                     <span style={{ fontSize: '0.65rem', color: '#93c5fd', fontWeight: 600 }}>Tipo:</span>
                     <select
-                      value={conectorPreset}
+                      value={tipoDrawing === 'Pin_FPC' ? 'pin_suelto' : conectorPreset}
                       onChange={(e) => {
                         const nextPreset = e.target.value;
+                        setTipoDrawing(nextPreset === 'pin_suelto' ? 'Pin_FPC' : 'Conector');
+                        if (nextPreset === 'pin_suelto') return;
                         setConectorPreset(nextPreset);
                         const cfg = FPC_CONNECTOR_PRESETS[nextPreset];
                         if (cfg && cfg.defaultPines > 1) setConectorNumPines(cfg.defaultPines);
                       }}
                       style={{ background: '#161920', color: '#e5e7eb', border: '1px solid #1f242d', borderRadius: '4px', fontSize: '0.66rem', padding: '2px 4px' }}
-                      title="Preset físico de conector para 2D y 3D"
+                      title="Tipo de conector"
                     >
                       {Object.values(FPC_CONNECTOR_PRESETS).map((pr) => (
                         <option key={pr.id} value={pr.id}>{pr.label}</option>
                       ))}
+                      <option value="pin_suelto">Pin suelto</option>
                     </select>
-                    {conectorPreset !== 'libre' && (
+                    {tipoDrawing === 'Conector' && conectorPreset !== 'libre' && (
                       <>
                         <span style={{ fontSize: '0.65rem', color: '#8b92a5' }}>Pines:</span>
                         <input
@@ -6745,33 +6577,10 @@ export default function VisorMapeoPCB({
                             setConectorNumPines(Math.max(cfg.minPines, Math.min(cfg.maxPines, parseInt(e.target.value, 10) || cfg.minPines)));
                           }}
                           style={{ ...styles.numInput, width: '38px' }}
-                          title="Cantidad total de pines (incluye los 2 lugs en Batería Híbrido)"
+                          title="Cantidad de pines. Se puede cambiar después sobre la foto"
                         />
                       </>
                     )}
-                  </div>
-                )}
-                {tipoDrawing === 'Peine_FPC' && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '1px 6px', background: '#111317', borderRadius: '5px', border: '1px solid #0d9488' }}>
-                    <span style={{ fontSize: '0.65rem', color: '#2dd4bf', fontWeight: 'bold' }}>Pines:</span>
-                    <input
-                      type="number"
-                      min="2"
-                      max="80"
-                      value={peineFpcPines}
-                      onChange={(e) => setPeineFpcPines(Math.max(2, Math.min(80, parseInt(e.target.value) || 2)))}
-                      style={{ ...styles.numInput, width: '40px' }}
-                      title="Cantidad total de pines del conector FPC"
-                    />
-                    <select
-                      value={peineFpcFilas}
-                      onChange={(e) => setPeineFpcFilas(parseInt(e.target.value))}
-                      style={{ background: '#161920', color: '#e5e7eb', border: '1px solid #1f242d', borderRadius: '4px', fontSize: '0.66rem', padding: '2px 4px' }}
-                      title="Distribución en 1 o 2 filas"
-                    >
-                      <option value={2}>2 filas</option>
-                      <option value={1}>1 fila</option>
-                    </select>
                   </div>
                 )}
                 <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.66rem', color: dibujoContinuo ? '#fbbf24' : '#9ca3af', cursor: 'pointer', marginLeft: '4px' }} title="Mantener herramienta activa tras crear cada componente (sal con ESC)">
@@ -8515,7 +8324,7 @@ export default function VisorMapeoPCB({
                 {trazoContorno === 'agujero' && ensamble?.huecos?.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setEnsamble(prev => ({ ...prev, huecos: prev.huecos.slice(0, -1) }))}
+                    onClick={() => { guardarSnapshotHistorial(); setEnsamble(prev => ({ ...prev, huecos: prev.huecos.slice(0, -1) })); }}
                     style={{ padding: '3px 7px', backgroundColor: '#161920', border: '1px solid #1f242d', color: '#f87171', borderRadius: '4px', fontSize: '0.68rem', cursor: 'pointer' }}
                   >
                     Quitar último agujero ({ensamble.huecos.length})
@@ -8611,8 +8420,7 @@ export default function VisorMapeoPCB({
                 }}>
                   <span style={{ fontSize: '0.82rem', color: '#fbbf24', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     DIBUJAR: {
-                      tipoDrawing === 'Pin_FPC' ? 'Pin FPC (J) — 1 Solo Pin Rectangular' :
-                        tipoDrawing === 'Peine_FPC' ? `Peine FPC (${peineFpcPines} pines · ${peineFpcFilas} fila${peineFpcFilas > 1 ? 's' : ''})` :
+                      tipoDrawing === 'Pin_FPC' ? 'Pin FPC suelto (J)' :
                           tipoDrawing === 'IC' ? 'IC (U) — Arrastra sobre el integrado' :
                             tipoDrawing === 'Conector' ? `Conector (J) — ${FPC_CONNECTOR_PRESETS[conectorPreset]?.label || 'Conector'}${conectorPreset !== 'libre' ? ` (${conectorNumPines}p)` : ''}` :
                               tipoDrawing === 'TestPoint' ? 'Test Point (TP) — 1 Solo Pin Circular' :
@@ -8620,9 +8428,7 @@ export default function VisorMapeoPCB({
                     }
                   </span>
                   <span style={{ fontSize: '0.78rem', color: '#e2e8f0' }}>
-                    {tipoDrawing === 'Peine_FPC' ? (
-                      drawingStep === 0 ? 'Arrastra un rectángulo cubriendo el conector FPC en la foto' : 'Suelta el mouse para generar todos los pines auto-numerados'
-                    ) : (tipoDrawing === 'IC' || tipoDrawing === 'Conector' || tipoDrawing === 'Pin_FPC' || tipoDrawing === 'TestPoint') ? (
+                    {(tipoDrawing === 'IC' || tipoDrawing === 'Conector' || tipoDrawing === 'Pin_FPC' || tipoDrawing === 'TestPoint') ? (
                       drawingStep === 0 ? `Haz clic o arrastra sobre el ${tipoDrawing === 'IC' ? 'integrado' : (tipoDrawing === 'Conector' ? 'conector' : 'punto')}${tipoDrawing === 'TestPoint' ? ' (Shift: ovalado)' : ''}${dibujoContinuo ? ' (Ráfaga activa)' : ''}` : 'Suelta el mouse para fijar'
                     ) : (
                       <>
@@ -8692,6 +8498,28 @@ export default function VisorMapeoPCB({
                     tipo: 'exito',
                     texto: `${compActivo.nombre}: matriz ${resultado.bgaConfig.etiquetado.toUpperCase()} (${resultado.pads.length} pines, Pin 1 en ${resultado.esquinaGuia}) aplicada.`
                   });
+                }}
+              />
+            )}
+
+            {puedeEditarMapa && modalGeneradorIcAbierto && esConectorAjustable(compActivo) && (
+              <ModalAjusteConector
+                key={compActivo.id}
+                comp={compActivo}
+                onPreviewChange={setIcPreviewConfig}
+                onCancelar={() => {
+                  setModalGeneradorIcAbierto(false);
+                  setIcPreviewConfig(null);
+                }}
+                onAplicar={(resultado) => {
+                  const quedan = new Set(resultado.pads.map(p => String(p.id)));
+                  const quitados = compActivo.pads.filter(p => !quedan.has(String(p.id))).map(p => crearPadKey(compActivo.id, p.id));
+                  guardarSnapshotHistorial();
+                  setComponentes(prev => prev.map(c => (c.id === compActivo.id ? { ...c, fpcConfig: resultado.fpcConfig, pads: resultado.pads } : c)));
+                  if (quitados.length > 0) setRutasRedes(prev => repararRutasTrasEliminarPads(prev, new Set(quitados)));
+                  if (!quedan.has(String(selectedPadId))) setSelectedPadId(resultado.pads[0].id);
+                  setModalGeneradorIcAbierto(false);
+                  setIcPreviewConfig(null);
                 }}
               />
             )}
@@ -9200,7 +9028,7 @@ export default function VisorMapeoPCB({
                         );
 
                         return (
-                          <g key={pad.id} data-pad-id={pad.id}>
+                          <g key={pad.id} data-pad-id={pad.id} opacity={enPreviewGenerador ? 0.55 : undefined}>
                             {/* ESTADO 1: MEDICIÓN ACTIVA CON AUTOHOLD (CARRERA LÁSER PERIMETRAL + RADAR) */}
                             {isPadSelected && autoHoldActivo && (
                               <g style={{ pointerEvents: 'none' }}>
@@ -10199,19 +10027,19 @@ export default function VisorMapeoPCB({
                   {compActivo && puedeEditarMapa && (
                     <>
                       <button
-                        onClick={() => invertirPinesComponente(compActivo.id)}
-                        style={styles.actionSmallBtn}
-                        title="Invertir Pin 1 y Pin 2 (GND ↔ DATA)"
-                      >
-                        <ArrowLeftRight size={12} /> Invertir (1↔2)
-                      </button>
-                      <button
                         onClick={() => rotarComponente(compActivo.id)}
                         style={styles.actionSmallBtn}
-                        title="Rotar componente 90° (Tecla R)"
+                        title="Girar la pieza 90° (R)"
                       >
-                        <RotateCw size={12} /> Rotar 90°
+                        <RotateCw size={12} /> Girar 90°
                       </button>
+                      {compActivo.pads.length === 2 && <button
+                        onClick={() => invertirPinesComponente(compActivo.id)}
+                        style={styles.actionSmallBtn}
+                        title="Pasar la línea y las mediciones de un pad al otro"
+                      >
+                        <ArrowLeftRight size={12} /> Invertir (1↔2)
+                      </button>}
                     </>
                   )}
                   <button
@@ -10372,7 +10200,7 @@ export default function VisorMapeoPCB({
                           <div style={{ display: 'flex', gap: '4px' }}>
                             <button
                               type="button"
-                              onClick={() => setComponentes(prev => prev.map(c => c.id === compActivo.id ? { ...c, cara: 'A' } : c))}
+                              onClick={() => cambiarCaraDePieza(compActivo, 'A')}
                               style={{
                                 padding: '3px 8px',
                                 borderRadius: '4px',
@@ -10388,7 +10216,7 @@ export default function VisorMapeoPCB({
                             </button>
                             <button
                               type="button"
-                              onClick={() => setComponentes(prev => prev.map(c => c.id === compActivo.id ? { ...c, cara: 'B' } : c))}
+                              onClick={() => cambiarCaraDePieza(compActivo, 'B')}
                               style={{
                                 padding: '3px 8px',
                                 borderRadius: '4px',
@@ -10475,8 +10303,29 @@ export default function VisorMapeoPCB({
                           </div>
                         )}
 
+                        {esConectorAjustable(compActivo) && (
+                          <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #161920' }}>
+                            <button
+                              type="button"
+                              aria-pressed={modalGeneradorIcAbierto}
+                              onClick={() => setModalGeneradorIcAbierto(prev => !prev)}
+                              style={{
+                                ...styles.btn,
+                                width: '100%',
+                                justifyContent: 'center',
+                                backgroundColor: modalGeneradorIcAbierto ? '#162032' : '#161920',
+                                color: modalGeneradorIcAbierto ? '#93c5fd' : '#e5e7eb',
+                                border: `1px solid ${modalGeneradorIcAbierto ? '#2b4c7e' : '#1f242d'}`
+                              }}
+                              title="Cantidad, márgenes, tamaño, patas y numeración de los pines, viéndolo sobre la foto"
+                            >
+                              <SlidersHorizontal size={13} /> Ajustar pines sobre la foto
+                            </button>
+                          </div>
+                        )}
+
                         {/* Selector de Circuito: En Serie vs A Tierra (Multi-pin) o Señal vs GND (1 Pin) */}
-                        {compActivo.tipo !== 'IC' && (compActivo.pads.length > 1 ? (() => {
+                        {compActivo.tipo !== 'IC' && compActivo.pads.length < 3 && (compActivo.pads.length === 2 ? (() => {
                           const tienePinGnd = compActivo.pads.some(p => p.id === '2' && (p.tipo === 'GND' || p.netName === 'GND'));
                           return (
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #161920' }}>
@@ -10771,42 +10620,16 @@ export default function VisorMapeoPCB({
                     {/* Categoría y Net Name: Editables en Modo Estudio, lectura limpia en Modo Diagnóstico */}
                     {puedeEditarMapa ? (
                       <>
-                        {/* Selector Avanzado de Tipo de Línea */}
-                        <div style={styles.formGroup}>
-                          <label style={styles.label}>Tipo de Línea (Categoría)</label>
-                          <SelectorTipoLinea
-                            valor={padActivo.netName || padActivo.tipo || 'DATA'}
-                            colorDeRed={obtenerColorRed}
-                            nombreComponente={compActivo?.nombre || ''}
-                            idPad={padActivo ? etiquetaPad(padActivo) : ''}
-                            onChange={(val, cat) => {
-                              actualizarPropiedadPad(padActivo.id, 'netName', val, cat);
-                            }}
-                            tiposCustom={tiposCustom}
-                            nombresReales={nombresReales}
-                            onAgregarTipo={(nuevo, cat) => {
-                              if (nuevo && nuevo.trim()) {
-                                agregarNetNamePersonalizado(nuevo, cat || 'custom');
-                              }
-                            }}
-                            onEliminarTipo={(tipoABorrar) => {
-                              if (setTiposCustom) {
-                                setTiposCustom(tiposCustom.filter(t => t !== tipoABorrar));
-                              }
-                            }}
-                          />
-                        </div>
-
                         {/* Net Name (Línea Específica) + Gestor de Nombres */}
                         <div style={styles.formGroup}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <label style={styles.label}>Net Name (Nombre de Pista / Señal)</label>
+                            <label style={styles.label}>Línea de este pad</label>
                             <button
                               type="button"
                               onClick={() => setMostrarGestorNets(!mostrarGestorNets)}
                               style={{ background: 'none', border: 'none', color: '#60a5fa', fontSize: '0.65rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px' }}
                             >
-                              <Tag size={11} /> {mostrarGestorNets ? 'Cerrar Gestor' : 'Gestionar Nets'}
+                              <Tag size={11} /> {mostrarGestorNets ? 'Cerrar mis líneas' : 'Mis líneas'}
                             </button>
                           </div>
 
@@ -10828,12 +10651,34 @@ export default function VisorMapeoPCB({
                                 type="button"
                                 onClick={() => agregarNetNamePersonalizado(padActivo.netName, padActivo.categoria || deducirCategoriaDeNet(padActivo.netName))}
                                 style={{ ...styles.btn, backgroundColor: '#1f242d', color: '#38bdf8', padding: '4px 8px', fontSize: '0.7rem' }}
-                                title="Guardar este nombre en la lista de sugerencias de Net Names"
+                                title="Guardar este nombre para elegirlo después en otros pads"
                               >
-                                + Guardar Net
+                                Recordar
                               </button>
                             )}
                           </div>
+
+                          <SelectorTipoLinea
+                            valor={padActivo.netName || padActivo.tipo || 'DATA'}
+                            colorDeRed={obtenerColorRed}
+                            nombreComponente={compActivo?.nombre || ''}
+                            idPad={padActivo ? etiquetaPad(padActivo) : ''}
+                            onChange={(val, cat) => {
+                              actualizarPropiedadPad(padActivo.id, 'netName', val, cat);
+                            }}
+                            tiposCustom={tiposCustom}
+                            nombresReales={nombresReales}
+                            onAgregarTipo={(nuevo, cat) => {
+                              if (nuevo && nuevo.trim()) {
+                                agregarNetNamePersonalizado(nuevo, cat || 'custom');
+                              }
+                            }}
+                            onEliminarTipo={(tipoABorrar) => {
+                              if (setTiposCustom) {
+                                setTiposCustom(tiposCustom.filter(t => t !== tipoABorrar));
+                              }
+                            }}
+                          />
 
                           {sugerenciasDeLinea}
                           <LineaSegunEsquema

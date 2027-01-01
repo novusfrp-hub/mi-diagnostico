@@ -62,7 +62,8 @@ export function siguienteIdPad(pads = []) {
     const n = Number(pad?.id);
     return Number.isInteger(n) ? Math.max(max, n) : max;
   }, 0);
-  return String(Math.max(mayor, pads.length) + 1);
+  // Las patas de un conector no cuentan: tras el pin 40 sigue el 41
+  return String(Math.max(mayor, pads.filter((p) => p?.rol !== 'pata').length) + 1);
 }
 
 /** Cambia las redes propias de una pieza (C?1_P1) cuando cambia su nombre; las demás redes no se tocan. */

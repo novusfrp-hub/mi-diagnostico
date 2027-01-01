@@ -184,6 +184,38 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     ]
   },
   {
+    id: 'ajustar-conector-fpc',
+    titulo: 'Conector FPC: dibujar y ajustar los pines a la foto',
+    categoria: 'edicion',
+    modos: ['Estudio'],
+    atajos: ['Esc', 'Ctrl + Z'],
+    tags: ['fpc', 'conector', 'peine', 'pines', 'pin 1', 'numeracion', 'impares', 'pares', 'patas', 'esquinas', 'margen', 'separacion', 'paso', 'largo', 'ancho', 'bateria', 'una fila', 'dos filas', 'pin suelto', 'ajustar', 'alinear', 'foto'],
+    resumen: 'Dibuja el conector completo de un arrastre y acomoda sus pines sobre la foto antes de aplicarlos.',
+    pasos: [
+      'Pulsa "+ Dibujar SMD", luego "Conector FPC (J)", y elige el tipo: 2 filas, 1 fila, batería, caja libre o pin suelto. Escribe cuántos pines tiene, sin contar las patas de las esquinas.',
+      'Arrastra desde una esquina metálica hasta la opuesta. Se abre "Ajustar pines", con los pines translúcidos para ver la foto debajo. Si el panel estorba, arrástralo por su cabecera.',
+      '"Margen inicio" y "Margen final" acercan la fila a cada extremo. "Desde el borde", "Largo del pin" y "Ancho del pin" ajustan el resto. Las patas de las 4 esquinas son GND y se pueden quitar.',
+      'Marca la esquina donde está el pin 1 y elige la numeración: seguida en cada fila, impares y pares enfrentados, o dando la vuelta.',
+      'Pulsa "Aplicar". Esc cancela y deja el conector como estaba.',
+      'Para cambiarlo después, selecciónalo y pulsa "Ajustar pines sobre la foto". También sirve con los conectores y peines que ya tenías. Cada número de pin conserva su línea y sus mediciones; si vas a quitar pines con datos, avisa cuáles.'
+    ]
+  },
+  {
+    id: 'girar-invertir-cara',
+    titulo: 'Girar, invertir y cambiar de cara una pieza',
+    categoria: 'edicion',
+    modos: ['Estudio'],
+    atajos: ['R', 'Ctrl + Z'],
+    tags: ['girar', 'rotar', '90', 'invertir', 'cambiar pads', 'polaridad', 'cara a', 'cara b', 'en serie', 'a tierra', 'circuito', 'deshacer'],
+    resumen: 'Botones de "Detalles de selección" que cambian la pieza entera. Todos se deshacen con Ctrl + Z.',
+    pasos: [
+      '"Girar 90°" (tecla R) gira la pieza en el sentido del reloj. Cuatro giros la dejan como estaba.',
+      '"Invertir (1↔2)" pasa la línea y las mediciones de un pad al otro. Solo aparece en piezas de 2 pads.',
+      '"Circuito: En serie / A tierra" también aparece solo en piezas de 2 pads.',
+      '"Cara A" y "Cara B" mueven la pieza a esa cara.'
+    ]
+  },
+  {
     id: 'conectores-fpc-y-bateria-3d',
     titulo: 'Conectores FPC B2B y Batería Híbrido (2D y 3D)',
     categoria: 'vista3d',
@@ -192,8 +224,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     tags: ['conector', 'fpc', 'bateria', 'hibrido', 'lugs', 'b2b', 'doble fila', 'fila simple', 'zif', 'franja', 'pines', 'carcasa', 'antena', 'sim', 'vbat', 'gnd', 'bat_id', 'bat_thm', '3d'],
     resumen: 'Planta conectores reales (FPC Batería Híbrido con 2 lugs de potencia + pines centrales, o FPC B2B doble fila) en Boardview 2D/3D y alterna 2D | 3D en la pestaña FPC Batería.',
     pasos: [
-      'En Modo Estudio, selecciona "+ Dibujar SMD" → "Conector (J)" y elige el preset ("FPC Batería Híbrido", "FPC B2B Doble Fila", "FPC Fila Simple" o "Caja Libre") y cantidad de pines.',
-      'Arrastra el rectángulo sobre el conector de la foto: genera automáticamente los 2 lugs extremos (VBAT, GND) y los pines centrales clicables.',
+      'Dibuja el conector en Modo Estudio (ver "Conector FPC: dibujar y ajustar los pines a la foto"). El de batería crea los 2 contactos de potencia, VBAT y GND, y los pines centrales.',
       'En el Visor 3D del Boardview, cada lug metálico grueso y pin central se ilumina independientemente en rojo coral cuando pertenece a la línea activa.',
       'El visor 3D reconoce el tipo de conector por la posición de sus pads, también en los que vienen de un PDF. Dos filas: bandeja negra con la isla en el centro, dos contactos por pin (pared e isla) y una grapa metálica en C en cada extremo. Los de batería con pads laterales separados (como CON1601 del Redmi 9A) muestran cuatro esquinas en vez de la C. Una fila en un borde: zócalo de cable flexible con su palanca. Otra disposición (tarjeta SIM o SD, antena, contacto de resorte): base baja con los pads a la vista. Las alturas son aproximadas.',
       'En la pestaña independiente "FPC Batería", usa el selector "2D | 3D" para inspeccionar el conector de batería en 3D y hacer clic directo sobre cualquier lug o pin.'
@@ -406,7 +437,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     tags: ['nombre de linea', 'net name', 'nombre tecnico', 'real', 'generico', 'no recuerdo', 'seguir linea', 'asignar', 'esquema', 'usar', 'poner a', 'de este equipo', 'no aparece', 'coincide', 'pin'],
     resumen: 'Toma el nombre de la línea del esquema o de la misma placa, sin tener que recordarlo, y avisa si el que escribiste no existe en ninguno de los dos.',
     pasos: [
-      'En Modo Estudio pulsa "Placa + esquema" y elige un pad. Bajo "Net Name" aparece la línea que el esquema da a ese pin: pulsa "Usar" para ponerla. Si ya es la correcta, dice que coincide.',
+      'En Modo Estudio pulsa "Placa + esquema" y elige un pad. Bajo "Línea de este pad" aparece la línea que el esquema da a ese pin: pulsa "Usar" para ponerla. Si ya es la correcta, dice que coincide.',
       'Si el esquema no permite saber qué pin es ese pad, aparecen las líneas de esa pieza para que elijas. Confírmala con el multímetro.',
       'También puedes hacerlo desde el esquema: elige el pad en la placa, pulsa el nombre de la línea en el esquema y después "Poner a...". Si esa línea ya está en la placa, se marca entera para seguirla, y el botón sigue ofreciendo el pad que tenías elegido.',
       'Con varios pads seleccionados (Ctrl + clic), "Poner a..." la pone a todos. Ctrl + Z lo deshace.',

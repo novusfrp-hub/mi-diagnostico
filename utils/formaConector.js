@@ -57,6 +57,17 @@ function puntasDe(f1, f2, resto, a1, a2) {
   });
 }
 
+/** Extremos de un conector dibujado con sus cuatro patas: dos por lado. */
+function puntasDePatas(patas, eje) {
+  const items = orientar(patas, eje).sort((p, q) => p.a - q.a);
+  return [[-1, items.slice(0, 2)], [1, items.slice(2)]].map(([lado, dos]) => ({
+    lado,
+    brazos: dos.sort((p, q) => p.b - q.b).map((i) => i.pad),
+    centros: [],
+    a: lado < 0 ? Math.min(...dos.map((i) => i.a)) : Math.max(...dos.map((i) => i.a + i.la))
+  }));
+}
+
 /**
  * Devuelve { tipo, eje, filas, paso, cuerpo, conInterior, puntas }:
  * - 'dos_filas': conector placa a placa o FPC con pines a ambos lados. La carcasa va entre las filas.
@@ -65,7 +76,8 @@ function puntasDe(f1, f2, resto, a1, a2) {
  * `cuerpo` ({x, y, w, h}) es relativo a la pieza; `filas` son listas de pads.
  */
 export function formaConector(comp) {
-  const pads = (comp?.pads || []).filter((p) => p.rol !== 'lug');
+  const pads = (comp?.pads || []).filter((p) => p.rol !== 'lug' && p.rol !== 'pata');
+  const patas = (comp?.pads || []).filter((p) => p.rol === 'pata');
   const suelto = { tipo: 'suelto', eje: comp.w >= comp.h ? 'x' : 'y', filas: [], paso: Infinity, cuerpo: { x: 0, y: 0, w: comp.w, h: comp.h }, conInterior: true };
   if (pads.length < 3) return suelto;
 
@@ -90,7 +102,7 @@ export function formaConector(comp) {
         largoPad: largo,
         anchoTotal: mediana(f2.map((i) => i.b + i.lb)) - mediana(f1.map((i) => i.b)),
         cuerpo: caja(a1, a2, b1 - largo * 0.3, b2 + largo * 0.3),
-        puntas: comp.pads.some((p) => p.rol === 'lug') ? [] : puntasDe(f1, f2, resto, a1, a2),
+        puntas: comp.pads.some((p) => p.rol === 'lug') ? [] : (patas.length === 4 ? puntasDePatas(patas, m.eje) : puntasDe(f1, f2, resto, a1, a2)),
         conInterior: resto.some((i) => i.b + i.lb > b1 && i.b < b2 && i.a > a1 + (a2 - a1) * 0.1 && i.a + i.la < a2 - (a2 - a1) * 0.1)
       };
     }

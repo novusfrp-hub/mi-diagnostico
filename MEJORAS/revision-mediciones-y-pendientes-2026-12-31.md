@@ -133,7 +133,16 @@ Lee la identificación de los chips de radio (amplificadores, conmutadores) para
 - **Test point:** siempre redondo al dibujar y al estirar; con Shift, ovalado.
 - Las piezas que ya se guardaron deformadas no se arreglan solas: hay que estirarlas o volver a dibujarlas.
 
-## Revisión del 31/12/2026: foto, FPC, Detalles de selección y barras (nada corregido todavía)
+## Corregido el 01/01/2027: panel y conectores FPC
+
+- Puntos 8 y 9 de la lista: el contorno y los agujeros se deshacen y rehacen sin perder piezas; girar ya no refleja.
+- "Invertir" y "Circuito" solo aparecen en piezas de 2 pads. Invertir ya no borra pines.
+- Cambiar de cara queda en el historial.
+- "Tipo de línea" y "Net Name" son un solo bloque: "Línea de este pad".
+- Una sola herramienta "Conector FPC" con panel de ajuste sobre la foto (`ModalAjusteConector.jsx`, `utils/fpcConnectorPresets.js`). Los peines guardados siguen abriendo y se pueden ajustar.
+- Sin corregir de la revisión siguiente: la foto y las barras.
+
+## Revisión del 31/12/2026: foto, FPC, Detalles de selección y barras
 
 ### Foto para calcar
 - Funciona: foto de 3.015 KB (4096x2304) queda en 244 KB (1920x1080) en menos de 1 s.

@@ -6,7 +6,7 @@
 export const redondear2 = (v) => Math.round(v * 100) / 100;
 
 const AL_HACER_CLIC = {
-  TestPoint: [16, 16], Pin_FPC: [12, 24], Peine_FPC: [180, 44], IC: [110, 110], Conector: [120, 40]
+  TestPoint: [16, 16], Pin_FPC: [12, 24], IC: [110, 110], Conector: [120, 40]
 };
 const CLIC_PX = 5; // menos que esto en pantalla es un clic, no un arrastre
 
