@@ -21,7 +21,8 @@ const restoDe = (obj, conocidos, omitir = () => false) => {
   });
   return Object.keys(resto).length > 0 ? [resto] : [];
 };
-const sinMedir = (k, v) => VALORES.includes(k) && (v === '---' || v === '' || v === null);
+const INVERTIDOS = ['valorSanoDiodoInv', 'valorActualDiodoInv']; // opcionales: solo existen si se midieron
+const sinMedir = (k, v) => (VALORES.includes(k) || INVERTIDOS.includes(k)) && (v === '---' || v === '' || v === null);
 const TIERRA = { valorActualDiodo: '0.000', valorActualVoltio: '0.000', valorActualUa: '0', valorActualOhmio: '0' };
 const esTierra = (resto) => Object.keys(resto).length === 4 && Object.keys(TIERRA).every((k) => resto[k] === TIERRA[k]);
 const restoDePad = (d) => restoDe(d, DE_PAD, sinMedir).map((resto) => (esTierra(resto) ? 1 : resto));

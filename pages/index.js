@@ -19,6 +19,7 @@ import ModalEstadoUsuario from '../components/ModalEstadoUsuario.js';
 import { toPng } from 'html-to-image';
 import useAutoSave from '../hooks/useAutoSave';
 import usePlacaSinGuardar, { soloPlaca } from '../hooks/usePlacaSinGuardar';
+import { lecturaEnUnidadBase, normalizarUnidad } from '../utils/estadoMedicion';
 import { decodificarPerillaUT61EPlus, procesarTramaUT61EPlus, enviarComandoDMM } from '../lib/ut61eProtocol';
 import { sanitizarYMigrarModeloAStorage, deduplicarImagenesModelo, rehidratarImagenesModelo } from '../lib/storageHelper';
 import { useMCMeter } from '../hooks/useMCMeter';
@@ -1821,7 +1822,7 @@ export default function AppDiagnostico() {
       } else if (seccionLibreriaRef.current === 'fpc_bateria') {
         escalaActiva = escalaFpcBateriaRef.current;
       }
-      const escalaMultimetro = lecturaUsbRef.current.unidad;
+      const escalaMultimetro = normalizarUnidad(lecturaUsbRef.current.unidad);
       const esIncorrecta = usbConectado && (
         (escalaActiva === 'diodo' && (escalaMultimetro === 'uA' || escalaMultimetro === 'mA' || escalaMultimetro === 'A')) ||
         (escalaActiva === 'ua' && (escalaMultimetro === 'V' || escalaMultimetro === 'Diod' || escalaMultimetro === 'Ω')) ||
@@ -1832,7 +1833,7 @@ export default function AppDiagnostico() {
       if (esIncorrecta) return;
 
       reproducirBip();
-      const valVivo = valorForzado || lecturaUsbRef.current.valor; const campoActual = campoActivoRef.current; const mFpc = modoFpcRef.current; const pinAct = pinActivoFpcRef.current;
+      const valVivo = lecturaEnUnidadBase(valorForzado || lecturaUsbRef.current.valor, lecturaUsbRef.current.unidad, escalaActiva); const campoActual = campoActivoRef.current; const mFpc = modoFpcRef.current; const pinAct = pinActivoFpcRef.current;
       const mIc = modoIcRef.current; const padAct = padActivoIcRef.current;
       if (libreriaVisibleRef.current) {
         const modAct = modeloActivoRef.current; if (!modAct) return;
@@ -2259,6 +2260,7 @@ export default function AppDiagnostico() {
               const esGnd = p.tipo === 'GND' || netUpper === 'GND';
               return {
                 ...p,
+                ...(p.valorActualDiodoInv ? { valorActualDiodoInv: '---' } : {}),
                 valorActualDiodo: esGnd ? '0.000' : '---',
                 valorActualVoltio: esGnd ? '0.000' : '---',
                 valorActualUa: esGnd ? '0' : '---',
@@ -4926,6 +4928,7 @@ export default function AppDiagnostico() {
                 }}
                 lecturaEnVivo={lecturaUsb.valor}
                 unidadLectura={lecturaUsb.unidad}
+                modoLectura={lecturaUsb.unidad === '---' ? null : lecturaUsb.modoKey}
                 escala={escalaIc}
                 onCambiarEscala={(nuevaEscala) => setEscalaIc(nuevaEscala)}
                 tiposCustom={tiposCustom}

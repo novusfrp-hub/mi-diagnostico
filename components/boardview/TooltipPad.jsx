@@ -4,6 +4,7 @@
 
 import React, { useLayoutEffect, useRef } from 'react';
 import { etiquetaPad } from '../../utils/boardviewNetUtils';
+import { evaluarPad } from '../../utils/estadoMedicion';
 
 const MONO = "Consolas, 'JetBrains Mono', monospace";
 const ESCALAS = [
@@ -13,34 +14,15 @@ const ESCALAS = [
   { id: 'ohmio', label: 'Ohmios', sano: 'valorSanoOhmio', actual: 'valorActualOhmio' }
 ];
 
+const INVERTIDO = { id: 'diodoInv', label: 'Diodo inv.', sano: 'valorSanoDiodoInv', actual: 'valorActualDiodoInv' };
 const NEUTRO = '#8b92a5';
-const CORRECTO = '#34d399';
-const ATENCION = '#f59e0b';
-const CORTO = '#ef4444';
 
 const hay = (v) => Boolean(v) && v !== '---';
 
 function estadoDelPad(pad, escala) {
   if (pad.tipo === 'GND') return { texto: 'Tierra', color: NEUTRO };
   if (pad.tipo === 'NC') return { texto: 'No conectado', color: NEUTRO };
-  const campos = ESCALAS.find((e) => e.id === escala);
-  const actual = campos ? pad[campos.actual] : null;
-  if (!hay(actual)) return { texto: 'Sin medir', color: NEUTRO };
-  if (actual === 'OL') return { texto: 'Línea abierta (OL)', color: ATENCION };
-  const num = parseFloat(actual);
-  const sano = parseFloat(pad[campos.sano]);
-  if (Number.isNaN(num)) return { texto: 'Sin medir', color: NEUTRO };
-  if (escala === 'diodo') {
-    if (num < 0.05) return { texto: 'En corto', color: CORTO };
-    if (Math.abs(num - sano) <= 0.04) return { texto: 'Valor normal', color: CORRECTO };
-    return { texto: 'Valor alterado', color: ATENCION };
-  }
-  if (escala === 'ua') {
-    if (num > 2000) return { texto: 'Consumo alto', color: CORTO };
-    if (Math.abs(num - sano) <= 50) return { texto: 'Consumo normal', color: CORRECTO };
-    return { texto: 'Consumo alterado', color: ATENCION };
-  }
-  return { texto: 'Medido', color: '#e5e7eb' };
+  return evaluarPad(pad, escala) || { texto: 'Sin medir', color: NEUTRO };
 }
 
 export default function TooltipPad({ comp, pad, familia, escala, padsEnLinea, cursorRef, contenedorRef }) {
@@ -66,7 +48,7 @@ export default function TooltipPad({ comp, pad, familia, escala, padsEnLinea, cu
   }, [comp, pad, contenedorRef, cursorRef]);
 
   const estado = estadoDelPad(pad, escala);
-  const conValores = ESCALAS.filter((e) => hay(pad[e.sano]) || hay(pad[e.actual]));
+  const conValores = [ESCALAS[0], INVERTIDO, ...ESCALAS.slice(1)].filter((e) => hay(pad[e.sano]) || hay(pad[e.actual]));
 
   return (
     <div

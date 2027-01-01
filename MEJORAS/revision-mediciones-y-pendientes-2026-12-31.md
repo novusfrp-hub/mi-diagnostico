@@ -3,6 +3,17 @@
 Se probaron las mediciones con un multímetro simulado y las herramientas de Estudio con una placa de prueba.
 Nada de esto está corregido todavía. Las líneas de código son del commit `606ad49`.
 
+## Corregido el 01/01/2027: mediciones (publicado)
+
+- Fallos 1 a 7 corregidos. El punto 5 sigue el criterio del usuario: se compara con el valor sano de cada pad.
+- Reglas en un solo archivo, `utils/estadoMedicion.js`; las usan la placa, Consulta, la ficha del pad, FPC, batería e IC.
+- HOLD está en `components/boardview/useAutoHold.js`: cuenta el tiempo con reloj propio, no graba con la perilla en otra escala y espera a que se levanten las puntas.
+- OL se confirma con el botón o la tecla O. Tecla I: puntas invertidas (`valorSanoDiodoInv` y `valorActualDiodoInv`, solo existen si se miden).
+- Las unidades se convierten al guardar (V, µA, Ω).
+- De paso: el pitido abría un canal de sonido nuevo en cada medición y frenaba la grabación; ahora usa uno solo.
+- Probado con multímetro simulado. Falta probarlo con el UT61E+ real.
+- Las secciones 1 y 2 describen cómo estaba antes.
+
 ## 1. Cómo funciona hoy
 
 1. **Multímetro (UT61E+):** la página le pide una lectura cada 0,2 s. `lib/ut61eProtocol.js` saca valor, unidad y función de la perilla.

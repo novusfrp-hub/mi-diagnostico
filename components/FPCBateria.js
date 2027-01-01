@@ -6,6 +6,7 @@ import {
   Eye, Cpu
 } from 'lucide-react';
 import SelectorTipoLinea from './SelectorTipoLinea.js';
+import { evaluarMedicion } from '../utils/estadoMedicion';
 
 const Visor3DFPCBateria = dynamic(() => import('./boardview/Visor3DFPCBateria'), {
   ssr: false,
@@ -344,8 +345,9 @@ export default function FPCBateria({
     const vSano = parseFloat(valSano);
 
     if (escala === 'diodo') {
-      if (vAct < 0.050) return '#ef4444';
-      if (!isNaN(vAct) && !isNaN(vSano) && Math.abs(vAct - vSano) <= 0.040) return '#15803d';
+      const nivel = evaluarMedicion(escala, valActual, valSano)?.nivel;
+      if (nivel === 'corto') return '#ef4444';
+      if (nivel === 'ok') return '#15803d';
     } else if (escala === 'ua') {
       if (vAct > 2000) return '#ef4444';
       if (!isNaN(vAct) && !isNaN(vSano) && Math.abs(vAct - vSano) <= 50) return '#15803d';

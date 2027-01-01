@@ -104,6 +104,9 @@ import LineasDePieza from './boardview/LineasDePieza';
 import MarcosPorConfirmar from './boardview/MarcosPorConfirmar';
 import ResultadosBusqueda from './boardview/ResultadosBusqueda';
 import MarcasMedicion from './boardview/MarcasMedicion';
+import MedicionInvertida from './boardview/MedicionInvertida';
+import useAutoHold from './boardview/useAutoHold';
+import { COLOR_PAD_MEDIDO, escalaDeLectura, evaluarPad, hayMedicion, lecturaCoincide, lecturaEnUnidadBase } from '../utils/estadoMedicion';
 import { medidaAlSoltar, radioPad, recuadroDibujo, redondear2 } from '../utils/medidasDibujo';
 import AgujerosPlaca from './boardview/AgujerosPlaca';
 import { pasoEntreCaras } from '../utils/disposicionCaras';
@@ -151,6 +154,20 @@ const TIPO_ABREVIATURAS = {
   TestPoint: 'TP',
   Transistor: 'Q'
 };
+
+const TEXTO_HOLD = {
+  espera: 'Apoya las puntas. Si marca OL, pulsa O',
+  midiendo: 'Midiendo, no muevas las puntas',
+  guardado: 'Guardado. Levanta las puntas'
+};
+
+const esPadSinMedida = (pad) => ['GND', 'NC'].includes(normalizarNetName(pad.tipo)) || ['GND', 'NC'].includes(normalizarNetName(pad.netName));
+
+// Al cambiar de línea, la lectura invertida anterior ya no vale
+const SIN_INVERTIDA = (pad) => ({
+  ...(pad.valorSanoDiodoInv ? { valorSanoDiodoInv: '---' } : {}),
+  ...(pad.valorActualDiodoInv ? { valorActualDiodoInv: '---' } : {})
+});
 
 const ESCALAS_CONFIG = [
   { id: 'diodo', label: ' Diodo', unidad: 'V', color: '#3b82f6', border: '#60a5fa' },
@@ -429,6 +446,7 @@ export const SECTORES_PRESET = [
 export default function VisorMapeoPCB({
   lecturaEnVivo = '----',
   unidadLectura = '---',
+  modoLectura = null,                // posición de la perilla: 'diodo' | 'voltio' | 'ua' | 'ohmio' | ...
   escala = 'diodo', // 'diodo' | 'voltio' | 'ua' | 'ohmio'
   onCambiarEscala = null,            // callback cuando el usuario cambia la escala en el visor
   onGuardar,
@@ -696,9 +714,7 @@ export default function VisorMapeoPCB({
 
   // --- Sistema de AutoHold Inteligente ---
   const [autoHoldActivo, setAutoHoldActivo] = useState(false);
-  const autoHoldValueRef = useRef(null);
-  const autoHoldStartTimeRef = useRef(0);
-  const autoHoldTriggeredRef = useRef(false);
+  const [puntoInvertido, setPuntoInvertido] = useState(null); // pad que se está midiendo con las puntas al revés
 
   // Sincronizar escala si cambia externamente
   useEffect(() => {
@@ -1544,6 +1560,14 @@ export default function VisorMapeoPCB({
           }
         }
       }
+      // O: grabar OL | I: medir este pad con las puntas invertidas
+      const teclaMedicion = !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)
+        ? teclasMedicionRef.current[e.key.toLowerCase()] : null;
+      if (teclaMedicion) {
+        e.preventDefault();
+        teclaMedicion();
+        return;
+      }
       // L: asignar una línea a los pads seleccionados
       if ((e.key === 'l' || e.key === 'L') && !e.ctrlKey && !e.metaKey && !e.altKey && accionesGrupoRef.current && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
         e.preventDefault();
@@ -1646,6 +1670,7 @@ export default function VisorMapeoPCB({
           return {
             ...p,
             ...(vGuard.valorActualDiodo ? { valorActualDiodo: vGuard.valorActualDiodo } : {}),
+            ...(vGuard.valorActualDiodoInv ? { valorActualDiodoInv: vGuard.valorActualDiodoInv } : {}),
             ...(vGuard.valorActualVoltio ? { valorActualVoltio: vGuard.valorActualVoltio } : {}),
             ...(vGuard.valorActualUa ? { valorActualUa: vGuard.valorActualUa } : {}),
             ...(vGuard.valorActualOhmio ? { valorActualOhmio: vGuard.valorActualOhmio } : {})
@@ -1669,6 +1694,7 @@ export default function VisorMapeoPCB({
             if (!p || p.tipo === 'GND' || p.netName === 'GND') return;
             const entry = {};
             if (p.valorActualDiodo && p.valorActualDiodo !== '---') entry.valorActualDiodo = p.valorActualDiodo;
+            if (hayMedicion(p.valorActualDiodoInv)) entry.valorActualDiodoInv = p.valorActualDiodoInv;
             if (p.valorActualVoltio && p.valorActualVoltio !== '---') entry.valorActualVoltio = p.valorActualVoltio;
             if (p.valorActualUa && p.valorActualUa !== '---') entry.valorActualUa = p.valorActualUa;
             if (p.valorActualOhmio && p.valorActualOhmio !== '---') entry.valorActualOhmio = p.valorActualOhmio;
@@ -1699,6 +1725,7 @@ export default function VisorMapeoPCB({
           const esGnd = p.tipo === 'GND' || (typeof p.netName === 'string' && p.netName.trim().toUpperCase() === 'GND');
           return {
             ...p,
+            ...(p.valorActualDiodoInv ? { valorActualDiodoInv: '---' } : {}),
             valorActualDiodo: esGnd ? '0.000' : '---',
             valorActualVoltio: esGnd ? '0.000' : '---',
             valorActualUa: esGnd ? '0' : '---',
@@ -1731,12 +1758,14 @@ export default function VisorMapeoPCB({
         pads: comp.pads.map(p => {
           const esGnd = p.tipo === 'GND' || (typeof p.netName === 'string' && p.netName.trim().toUpperCase() === 'GND');
           const vAct = p[propA];
-          if (!esGnd && vAct && vAct !== '---') {
+          const conNormal = vAct && vAct !== '---';
+          const conInvertida = activeScale === 'diodo' && hayMedicion(p.valorActualDiodoInv);
+          if (!esGnd && (conNormal || conInvertida)) {
             transferidos++;
             return {
               ...p,
-              [propS]: vAct,
-              [propA]: '---'
+              ...(conNormal ? { [propS]: vAct, [propA]: '---' } : {}),
+              ...(conInvertida ? { valorSanoDiodoInv: p.valorActualDiodoInv, valorActualDiodoInv: '---' } : {})
             };
           }
           return p;
@@ -1784,7 +1813,7 @@ export default function VisorMapeoPCB({
         pads: (c.pads || []).map(p => ({
           id: p.id, netName: p.netName, tipo: p.tipo, categoria: p.categoria, forma: p.forma, rol: p.rol || null,
           x_rel: p.x_rel, y_rel: p.y_rel, w: p.w, h: p.h, fpcRef: p.fpcRef || null, pin: p.pin,
-          sD: p.valorSanoDiodo, sV: p.valorSanoVoltio, sU: p.valorSanoUa, sO: p.valorSanoOhmio
+          sDi: hayMedicion(p.valorSanoDiodoInv) ? p.valorSanoDiodoInv : undefined, sD: p.valorSanoDiodo, sV: p.valorSanoVoltio, sU: p.valorSanoUa, sO: p.valorSanoOhmio
         }))
       }))
     });
@@ -1844,11 +1873,15 @@ export default function VisorMapeoPCB({
   }, [componentes, imgPlacaCaraAUrl, imgPlacaCaraBUrl, imgEsquemaUrl, sectorPlaca, sectores, modoOperacion, rutasRedes, secuencias, contornoPlaca, colorPlacaBitmap, ensamble, modeloId, nombreModelo, placaExterna]);
 
   // Sonido Beep Sintetizado de Confirmación (Web Audio API)
+  const audioRef = useRef(null);
+  useEffect(() => () => { audioRef.current?.close(); audioRef.current = null; }, []);
   const playBeep = useCallback(() => {
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!AudioContext) return;
-      const ctx = new AudioContext();
+      // Un solo canal de sonido para toda la sesión: abrir uno por medición frenaba la grabación
+      const ctx = audioRef.current || (audioRef.current = new AudioContext());
+      if (ctx.state === 'suspended') ctx.resume();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -2328,6 +2361,7 @@ export default function VisorMapeoPCB({
           ...pad,
           tipo: 'DATA',
           netName: `${nombreLimpio}_${sufijoPad}`,
+          ...SIN_INVERTIDA(pad),
           valorSanoDiodo: '---',
           valorActualDiodo: '---',
           valorSanoVoltio: '---',
@@ -2375,6 +2409,8 @@ export default function VisorMapeoPCB({
         ...pad1,
         netName: pad2.netName,
         tipo: pad2.tipo,
+        ...(pad1.valorSanoDiodoInv || pad2.valorSanoDiodoInv ? { valorSanoDiodoInv: pad2.valorSanoDiodoInv || '---' } : {}),
+        ...(pad1.valorActualDiodoInv || pad2.valorActualDiodoInv ? { valorActualDiodoInv: pad2.valorActualDiodoInv || '---' } : {}),
         valorSanoDiodo: pad2.valorSanoDiodo,
         valorSanoVoltio: pad2.valorSanoVoltio,
         valorSanoUa: pad2.valorSanoUa,
@@ -2389,6 +2425,8 @@ export default function VisorMapeoPCB({
         ...pad2,
         netName: pad1.netName,
         tipo: pad1.tipo,
+        ...(pad1.valorSanoDiodoInv || pad2.valorSanoDiodoInv ? { valorSanoDiodoInv: pad1.valorSanoDiodoInv || '---' } : {}),
+        ...(pad1.valorActualDiodoInv || pad2.valorActualDiodoInv ? { valorActualDiodoInv: pad1.valorActualDiodoInv || '---' } : {}),
         valorSanoDiodo: pad1.valorSanoDiodo,
         valorSanoVoltio: pad1.valorSanoVoltio,
         valorSanoUa: pad1.valorSanoUa,
@@ -2470,6 +2508,7 @@ export default function VisorMapeoPCB({
             ...p,
             tipo: 'DATA',
             netName: `${comp.nombre}_${sufijo}`,
+            ...SIN_INVERTIDA(p),
             valorSanoDiodo: '---',
             valorActualDiodo: '---',
             valorSanoVoltio: '---',
@@ -2484,6 +2523,7 @@ export default function VisorMapeoPCB({
             ...p,
             tipo: 'GND',
             netName: 'GND',
+            ...SIN_INVERTIDA(p),
             valorSanoDiodo: '0.000',
             valorActualDiodo: '0.000',
             valorSanoVoltio: '0.000',
@@ -2504,15 +2544,16 @@ export default function VisorMapeoPCB({
   };
 
   // Centrar en Componente
-  const centrarEnComponente = (comp) => {
+  // Con padId se queda en ese pad; sin él, se toma la pieza entera
+  const centrarEnComponente = (comp, padId = null) => {
     if (otraPlaca?.componentes.includes(comp)) {
       irAPlaca(otraPlaca.clave, comp.cara || 'A');
     } else if (comp.cara && comp.cara !== caraPlaca) {
       setCaraPlaca(comp.cara);
     }
     setSelectedCompId(comp.id);
-    setSelectedPadId('1');
-    setPiezaEntera(comp.id);
+    setSelectedPadId(padId ?? '1');
+    setPiezaEntera(padId === null ? comp.id : null);
     if (!esModoVista) setSidebarAbierto(true);
     setMostrarResultadosBusqueda(false);
     setBusqueda('');
@@ -2622,32 +2663,12 @@ export default function VisorMapeoPCB({
     return Array.from(new Set([...baseItems, ...dynItems, ...netsCoincidentes]));
   }, [categoriaNetFiltro, netNamesCustom]);
 
-  // Detección de coincidencia del Dial físico del Multímetro con la Escala Activa
-  const dialMismatch = useMemo(() => {
-    if (!unidadLectura || unidadLectura === '---') return null;
-    const u = unidadLectura.trim();
-    if (activeScale === 'diodo') {
-      if (u !== 'Diod' && u !== 'V') return `Dial en ${u}`;
-    } else if (activeScale === 'voltio') {
-      if (u !== 'V' && u !== 'mV') return `Dial en ${u}`;
-    } else if (activeScale === 'ua') {
-      if (u !== 'uA' && u !== 'mA' && u !== 'A') return `Dial en ${u}`;
-    } else if (activeScale === 'ohmio') {
-      if (u !== 'Ω' && u !== 'kΩ' && u !== 'MΩ' && u !== 'Ohm') return `Dial en ${u}`;
-    }
-    return null;
-  }, [activeScale, unidadLectura]);
-
-  // Escala sugerida si el dial cambió
-  const escalaDetectadaDial = useMemo(() => {
-    if (!unidadLectura || unidadLectura === '---') return null;
-    const u = unidadLectura.trim();
-    if (u === 'Ω' || u === 'kΩ' || u === 'MΩ' || u === 'Ohm') return 'ohmio';
-    if (u === 'uA' || u === 'mA' || u === 'A') return 'ua';
-    if (u === 'Diod') return 'diodo';
-    if (u === 'V' && activeScale === 'ohmio') return 'diodo';
-    return null;
-  }, [unidadLectura, activeScale]);
+  // ¿La perilla del multímetro está en la escala del visor?
+  const perillaCoincide = lecturaCoincide(activeScale, unidadLectura, modoLectura);
+  const escalaDetectadaDial = perillaCoincide ? null : escalaDeLectura(unidadLectura, modoLectura);
+  const dialMismatch = perillaCoincide
+    ? null
+    : `Multímetro en ${ESCALAS_CONFIG.find(e => e.id === escalaDetectadaDial)?.label.trim() || unidadLectura}`;
 
   // Cambiar escala activa
   const seleccionarEscala = (nuevaEscala) => {
@@ -4060,7 +4081,8 @@ export default function VisorMapeoPCB({
   // Lista ordenada de pads medibles en la cara activa (excluye GND y NC)
   const padsMediblesCaraActual = useMemo(() => {
     const lista = [];
-    const propActual = getPropActual(activeScale);
+    // En Estudio se graba el valor sano; en Diagnóstico, la medición de prueba
+    const propGrabada = puedeEditarMapa ? getPropSano(activeScale) : getPropActual(activeScale);
     const compsCara = componentes.filter(c => (c.cara || 'A') === caraPlaca);
 
     compsCara.forEach(comp => {
@@ -4071,7 +4093,7 @@ export default function VisorMapeoPCB({
         const esNc = netNorm === 'NC' || tipoNorm === 'NC';
 
         if (!esGnd && !esNc) {
-          const val = pad[propActual];
+          const val = pad[propGrabada];
           const medido = val !== undefined && val !== null && val !== '' && val !== '---';
           lista.push({
             compId: comp.id,
@@ -4087,7 +4109,7 @@ export default function VisorMapeoPCB({
       });
     });
     return lista;
-  }, [componentes, caraPlaca, activeScale]);
+  }, [componentes, caraPlaca, activeScale, puedeEditarMapa]);
 
   // Sincronizar el campo de texto local de medición actual cuando cambia el pad o la escala
   useEffect(() => {
@@ -4122,50 +4144,7 @@ export default function VisorMapeoPCB({
 
     const colorBaseRed = obtenerColorSemanticoPad(pad.netName || pad.tipo, pad, themeColores);
 
-    let valAct = '---';
-    let valSano = '---';
-
-    if (activeScale === 'diodo') {
-      valAct = pad.valorActualDiodo;
-      valSano = pad.valorSanoDiodo;
-    } else if (activeScale === 'voltio') {
-      valAct = pad.valorActualVoltio;
-      valSano = pad.valorSanoVoltio;
-    } else if (activeScale === 'ua') {
-      valAct = pad.valorActualUa;
-      valSano = pad.valorSanoUa;
-    } else if (activeScale === 'ohmio') {
-      valAct = pad.valorActualOhmio;
-      valSano = pad.valorSanoOhmio;
-    }
-
-    if (!valAct || valAct === '---') return colorBaseRed;
-    if (valAct === 'OL') return valSano === 'OL' ? '#10b981' : '#f97316';
-
-    const vAct = parseFloat(valAct);
-    const vSano = parseFloat(valSano);
-
-    if (isNaN(vAct)) return colorBaseRed;
-
-    if (activeScale === 'diodo') {
-      if (vAct < 0.050) return '#ef4444'; // Corto detectado
-      if (!isNaN(vSano) && Math.abs(vAct - vSano) <= 0.040) return '#10b981'; // Sano
-      return '#f97316'; // Alterado
-    } else if (activeScale === 'ua') {
-      if (vAct > 2000) return '#ef4444';
-      if (!isNaN(vSano) && Math.abs(vAct - vSano) <= 50) return '#10b981';
-      return '#f97316';
-    } else if (activeScale === 'voltio') {
-      if (vAct < 0.1 && vSano >= 1.0) return '#ef4444';
-      if (!isNaN(vSano) && Math.abs(vAct - vSano) <= 0.1) return '#10b981';
-      return '#f97316';
-    } else if (activeScale === 'ohmio') {
-      if (vAct < 2.0 && vSano > 10.0) return '#ef4444';
-      if (!isNaN(vSano) && (Math.abs(vAct - vSano) <= 5.0 || Math.abs(vAct - vSano) / vSano <= 0.1)) return '#10b981';
-      return '#f97316';
-    }
-
-    return colorBaseRed;
+    return COLOR_PAD_MEDIDO[evaluarPad(pad, activeScale)?.nivel] || colorBaseRed;
   }, [esModoVista, selectedCompId, selectedPadId, activeNetName, mostrarBusesColores, themeColores, activeScale]);
 
   // Encuadrar cuando cambia el grupo de caras, no al pasar de una a otra dentro de él
@@ -4253,7 +4232,8 @@ export default function VisorMapeoPCB({
   const alElegirCaraVecina = useCallback((id, hallazgo) => elegirCaraVecinaRef.current(id, hallazgo), []);
 
   // Auto-avance inteligente en orden de creación omitiendo GND/NC con opción de saltar medidos
-  const avanzarSiguientePadMedicion = useCallback(() => {
+  // lineaMedida: la que se acaba de grabar en todos sus pads; esos ya no hay que medirlos
+  const avanzarSiguientePadMedicion = useCallback((lineaMedida = null) => {
     if (padsMediblesCaraActual.length === 0) return;
     const idxActual = padsMediblesCaraActual.findIndex(
       item => item.compId === selectedCompId && item.padId === selectedPadId
@@ -4263,9 +4243,10 @@ export default function VisorMapeoPCB({
 
     if (soloPadsPendientes) {
       // Buscar el siguiente pad pendiente (no medido), sin ciclar sobre el pad que se acaba de medir
-      for (let i = 1; i < padsMediblesCaraActual.length; i++) {
-        const nextIdx = (idxActual === -1 ? 0 : idxActual + i) % padsMediblesCaraActual.length;
-        if (!padsMediblesCaraActual[nextIdx].medido) {
+      const yaMedida = (item) => typeof lineaMedida === 'string' && normalizarNetName(item.netName) === lineaMedida;
+      for (let i = 1; i < padsMediblesCaraActual.length + (idxActual === -1 ? 1 : 0); i++) {
+        const nextIdx = (idxActual + i) % padsMediblesCaraActual.length;
+        if (!padsMediblesCaraActual[nextIdx].medido && !yaMedida(padsMediblesCaraActual[nextIdx])) {
           siguiente = padsMediblesCaraActual[nextIdx];
           break;
         }
@@ -4281,7 +4262,7 @@ export default function VisorMapeoPCB({
     if (siguiente) {
       setSelectedCompId(siguiente.compId);
       setSelectedPadId(siguiente.padId);
-      centrarEnComponente(siguiente.comp);
+      centrarEnComponente(siguiente.comp, siguiente.padId);
       setAvisoHudInline(null);
     } else {
       setAvisoHudInline({
@@ -4302,7 +4283,7 @@ export default function VisorMapeoPCB({
       const anterior = padsMediblesCaraActual[idxActual - 1];
       setSelectedCompId(anterior.compId);
       setSelectedPadId(anterior.padId);
-      centrarEnComponente(anterior.comp);
+      centrarEnComponente(anterior.comp, anterior.padId);
       setAvisoHudInline(null);
     }
   }, [padsMediblesCaraActual, selectedCompId, selectedPadId]);
@@ -4337,77 +4318,73 @@ export default function VisorMapeoPCB({
     }
   }, [selectedCompId, selectedPadId, activeScale, propagarRedSano, propagarRedActual, modoMedicionGuiada, avanzarSiguientePadMedicion, playBeep]);
 
-  // Guardar medición en pad activo proveniente de la sonda/multímetro
-  // Guardar medición en pad activo proveniente de la sonda/multímetro:
-  // - En Modo Estudio (puedeEditarMapa): guarda en Valor Sano permanente (para que no se limpie al guardar en la nube).
-  // - En Modo Medición: guarda en Medición Actual de diagnóstico.
-  const grabarMedicionActual = useCallback((valorEntrada) => {
+  // ¿Se está midiendo este pad con las puntas al revés? Solo en diodo, y se apaga al pasar a otro pad
+  const puntoActual = selectedCompId && selectedPadId ? `${selectedCompId}__${selectedPadId}` : null;
+  if (puntoInvertido !== null && (puntoInvertido !== puntoActual || activeScale !== 'diodo')) setPuntoInvertido(null);
+  const puntasInvertidas = activeScale === 'diodo' && puntoActual !== null && puntoInvertido === puntoActual;
+
+  // Guardar una lectura del multímetro en el pad activo:
+  // en Estudio va al valor sano; en Diagnóstico, a la medición de prueba.
+  const guardarLectura = useCallback((valorEntrada, { invertida = false, avanzar = true } = {}) => {
+    const pad = componentes.find(c => c.id === selectedCompId)?.pads.find(p => p.id === selectedPadId);
+    if (!pad) return;
     guardarSnapshotHistorial();
-    if (puedeEditarMapa && selectedCompId && selectedPadId) {
-      const propSano = getPropSano(activeScale);
-      const valNorm = normalizarValorMedicion(valorEntrada);
-      setComponentes(prev => actualizarPadConPropagacion({
-        componentes: prev,
-        compId: selectedCompId,
-        padId: selectedPadId,
-        propiedad: propSano,
-        valor: valNorm,
-        propagarRedSano,
-        propagarRedActual
-      }));
-      playBeep();
-      if (modoMedicionGuiada) avanzarSiguientePadMedicion();
+    if (puedeEditarMapa) edicionMapaRealizadaRef.current = true;
+    setComponentes(prev => actualizarPadConPropagacion({
+      componentes: prev,
+      compId: selectedCompId,
+      padId: selectedPadId,
+      propiedad: (puedeEditarMapa ? getPropSano(activeScale) : getPropActual(activeScale)) + (invertida ? 'Inv' : ''),
+      valor: normalizarValorMedicion(lecturaEnUnidadBase(valorEntrada, unidadLectura, activeScale)),
+      propagarRedSano,
+      propagarRedActual
+    }));
+    playBeep();
+    if (avanzar && modoMedicionGuiada) {
+      const enTodaLaLinea = (puedeEditarMapa ? propagarRedSano : propagarRedActual) && esRedPropagable(pad.netName);
+      avanzarSiguientePadMedicion(enTodaLaLinea ? normalizarNetName(pad.netName) : null);
+    }
+  }, [componentes, puedeEditarMapa, selectedCompId, selectedPadId, activeScale, unidadLectura, propagarRedSano, propagarRedActual, modoMedicionGuiada, avanzarSiguientePadMedicion, playBeep, guardarSnapshotHistorial]);
+
+  const grabarMedicionActual = useCallback((valorEntrada) => {
+    guardarLectura(valorEntrada, { invertida: puntasInvertidas });
+  }, [guardarLectura, puntasInvertidas]);
+
+  const { estado: estadoHold, retener: retenerHold } = useAutoHold({
+    activo: autoHoldActivo && !esModoVista,
+    valor: lecturaEnVivo,
+    unidad: unidadLectura,
+    modo: modoLectura,
+    escala: activeScale,
+    punto: puntoActual && `${puntoActual}${puntasInvertidas ? '|inv' : ''}`,
+    grabar: grabarMedicionActual
+  });
+
+  // Botones Grabar y OL (y tecla O)
+  const grabarAMano = (valor) => {
+    if (valor !== 'OL' && !perillaCoincide) {
+      setAvisoHudInline({ tipo: 'aviso', texto: `${dialMismatch}: no se grabó. Pon la misma escala en los dos.` });
       return;
     }
-    confirmarMedicionActual(valorEntrada, true);
-  }, [puedeEditarMapa, selectedCompId, selectedPadId, activeScale, propagarRedSano, propagarRedActual, modoMedicionGuiada, avanzarSiguientePadMedicion, playBeep, confirmarMedicionActual, guardarSnapshotHistorial]);
+    grabarMedicionActual(valor);
+    retenerHold();
+  };
 
-  // AutoHold
+  const alternarPuntasInvertidas = () => {
+    if (!padActivo || activeScale !== 'diodo') return;
+    if (puntasInvertidas) { setPuntoInvertido(null); return; }
+    // Si en el sentido normal marcaba OL y aún no se había anotado, se anota ahora
+    const normal = puedeEditarMapa ? padActivo.valorSanoDiodo : padActivo.valorActualDiodo;
+    if (lecturaEnVivo === 'OL' && perillaCoincide && !hayMedicion(normal)) guardarLectura('OL', { avanzar: false });
+    setPuntoInvertido(puntoActual);
+  };
+
+  const teclasMedicionRef = useRef({});
   useEffect(() => {
-    if (!autoHoldActivo || !lecturaEnVivo || lecturaEnVivo === '----' || lecturaEnVivo === 'OL') {
-      autoHoldValueRef.current = null;
-      autoHoldTriggeredRef.current = false;
-      return;
-    }
-
-    const valNum = parseFloat(lecturaEnVivo);
-    if (isNaN(valNum)) {
-      autoHoldValueRef.current = null;
-      autoHoldTriggeredRef.current = false;
-      return;
-    }
-
-    let esInactivo = valNum < 0.040;
-    let tol = 0.004;
-
-    if (activeScale === 'ua') {
-      tol = 1.5;
-      esInactivo = valNum < 1.0;
-    } else if (activeScale === 'voltio') {
-      tol = 0.05;
-      esInactivo = valNum < 0.1;
-    } else if (activeScale === 'ohmio') {
-      tol = 5.0;
-      esInactivo = valNum < 1.0;
-    }
-
-    if (esInactivo) {
-      autoHoldValueRef.current = null;
-      autoHoldTriggeredRef.current = false;
-      return;
-    }
-
-    if (autoHoldValueRef.current !== null && Math.abs(valNum - autoHoldValueRef.current) <= tol) {
-      if (!autoHoldTriggeredRef.current && Date.now() - autoHoldStartTimeRef.current >= 1200) {
-        autoHoldTriggeredRef.current = true;
-        grabarMedicionActual(lecturaEnVivo);
-      }
-    } else {
-      autoHoldValueRef.current = valNum;
-      autoHoldStartTimeRef.current = Date.now();
-      autoHoldTriggeredRef.current = false;
-    }
-  }, [lecturaEnVivo, autoHoldActivo, activeScale, grabarMedicionActual]);
+    teclasMedicionRef.current = !esModoVista && padActivo && !lineaSinPad && !esPadSinMedida(padActivo)
+      ? { o: () => grabarAMano('OL'), i: alternarPuntasInvertidas }
+      : {};
+  });
 
   // Iniciar o reanudar medición secuencial en orden
   const iniciarMedicionGuiada = () => {
@@ -4426,7 +4403,7 @@ export default function VisorMapeoPCB({
       item => item.compId === selectedCompId && item.padId === selectedPadId
     );
     if (idxActual !== -1) {
-      centrarEnComponente(padsMediblesCaraActual[idxActual].comp);
+      centrarEnComponente(padsMediblesCaraActual[idxActual].comp, selectedPadId);
       return;
     }
 
@@ -4435,7 +4412,7 @@ export default function VisorMapeoPCB({
     if (primerPendiente) {
       setSelectedCompId(primerPendiente.compId);
       setSelectedPadId(primerPendiente.padId);
-      centrarEnComponente(primerPendiente.comp);
+      centrarEnComponente(primerPendiente.comp, primerPendiente.padId);
       return;
     }
 
@@ -4447,7 +4424,7 @@ export default function VisorMapeoPCB({
       onAccion: () => {
         setSelectedCompId(padsMediblesCaraActual[0].compId);
         setSelectedPadId(padsMediblesCaraActual[0].padId);
-        centrarEnComponente(padsMediblesCaraActual[0].comp);
+        centrarEnComponente(padsMediblesCaraActual[0].comp, padsMediblesCaraActual[0].padId);
         setAvisoHudInline(null);
       }
     });
@@ -8240,9 +8217,7 @@ export default function VisorMapeoPCB({
                       fontSize: '2rem',
                       fontWeight: 'bold',
                       fontFamily: 'Consolas, monospace',
-                      color: lecturaEnVivo === 'OL' ? '#ef4444' :
-                        parseFloat(lecturaEnVivo) < 0.050 ? '#ef4444' : '#38bdf8',
-                      textShadow: '0 0 10px rgba(0,255,255,0.3)'
+                      color: '#f3f4f6'
                     }}
                   >
                     {lecturaEnVivo}
@@ -8273,6 +8248,12 @@ export default function VisorMapeoPCB({
                   <div style={{ fontSize: '0.7rem', color: '#aaa', marginTop: '4px' }}>
                     Pad: <strong style={{ color: '#38bdf8' }}>{compActivo?.nombre} / Pin {etiquetaPad(padActivo)}</strong> ({padActivo.netName})
                   </div>
+                )}
+                {padActivo && puntasInvertidas && (
+                  <div style={{ fontSize: '12px', color: '#93c5fd', marginTop: '4px' }}>Puntas invertidas</div>
+                )}
+                {padActivo && TEXTO_HOLD[estadoHold] && (
+                  <div role="status" style={{ fontSize: '12px', color: estadoHold === 'guardado' ? '#34d399' : '#8b92a5', marginTop: '4px' }}>{TEXTO_HOLD[estadoHold]}</div>
                 )}
               </div>
             )}
@@ -9232,7 +9213,7 @@ export default function VisorMapeoPCB({
                                   rx={esPadCircular ? (pad.w + 8) / 2 : 5}
                                   ry={esPadCircular ? (pad.h + 8) / 2 : 5}
                                   fill="rgba(16, 185, 129, 0.12)"
-                                  stroke={autoHoldValueRef.current ? "#f59e0b" : "#10b981"}
+                                  stroke={estadoHold === 'midiendo' ? "#f59e0b" : "#10b981"}
                                   strokeWidth="2.5"
                                   vectorEffect="non-scaling-stroke"
                                 />
@@ -9241,7 +9222,7 @@ export default function VisorMapeoPCB({
                                   cx={padX + pad.w / 2}
                                   cy={padY + pad.h / 2}
                                   fill="none"
-                                  stroke={autoHoldValueRef.current ? "#f59e0b" : "#10b981"}
+                                  stroke={estadoHold === 'midiendo' ? "#f59e0b" : "#10b981"}
                                   vectorEffect="non-scaling-stroke"
                                 />
                                 <circle
@@ -11055,14 +11036,7 @@ export default function VisorMapeoPCB({
 
                       <div style={{ display: 'flex', gap: '8px' }}>
                         <button
-                          onClick={() => {
-                            if (puedeEditarMapa) {
-                              grabarMedicionActual(lecturaEnVivo);
-                              return;
-                            }
-                            guardarSnapshotHistorial();
-                            confirmarMedicionActual(lecturaEnVivo, true);
-                          }}
+                          onClick={() => grabarAMano(lecturaEnVivo)}
                           disabled={lecturaEnVivo === '----'}
                           style={{ ...styles.btn, flex: 1, backgroundColor: ESCALAS_CONFIG.find(e => e.id === activeScale)?.color || '#3b82f6', color: 'white' }}
                           title={puedeEditarMapa ? `Guardar en Valor Sano (${activeScale.toUpperCase()})` : `Registrar medición en escala ${activeScale.toUpperCase()}`}
@@ -11071,22 +11045,15 @@ export default function VisorMapeoPCB({
                         </button>
 
                         <button
-                          onClick={() => {
-                            if (puedeEditarMapa) {
-                              grabarMedicionActual('OL');
-                              return;
-                            }
-                            guardarSnapshotHistorial();
-                            confirmarMedicionActual('OL', true);
-                          }}
+                          onClick={() => grabarAMano('OL')}
                           style={{ ...styles.btn, backgroundColor: '#f97316', color: 'white' }}
-                          title="Registrar circuito abierto (OL)"
+                          title="Grabar OL en este pad (O)"
                         >
                           OL
                         </button>
                       </div>
                       <div style={{ fontSize: '0.6rem', color: '#9ca3af', marginTop: '6px', textAlign: 'center' }}>
-                        * Al grabar (o con AutoHold), avanza automáticamente al siguiente componente (saltando pines GND).
+                        HOLD graba solo cuando la lectura se queda quieta. OL no se graba solo: confírmalo con el botón o la tecla O.
                       </div>
                     </div>
 
@@ -11131,8 +11098,7 @@ export default function VisorMapeoPCB({
                     {(() => {
                       const cfgEscalaActiva = ESCALAS_CONFIG.find(e => e.id === activeScale) || ESCALAS_CONFIG[0];
                       const propSanoActivo = getPropSano(activeScale);
-                      const propActualActivo = getPropActual(activeScale);
-                      const valActual = padActivo[propActualActivo];
+                      const estadoMedido = esPadSinMedida(padActivo) ? null : evaluarPad(padActivo, activeScale);
                       const valSano = padActivo[propSanoActivo];
 
                       // Coincidencia con FPC activo para sugerencia rápida
@@ -11316,6 +11282,24 @@ export default function VisorMapeoPCB({
                                   />
                                 </div>
                               </div>
+                            )}
+
+                            {!puedeEditarMapa && estadoMedido && (
+                              <div style={{ marginTop: '8px', padding: '4px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 600, color: estadoMedido.color, backgroundColor: estadoMedido.fondo }}>
+                                {estadoMedido.texto}
+                              </div>
+                            )}
+
+                            {activeScale === 'diodo' && !esPadSinMedida(padActivo) && (
+                              <MedicionInvertida
+                                key={puntoActual}
+                                pad={padActivo}
+                                activa={puntasInvertidas}
+                                onAlternar={alternarPuntasInvertidas}
+                                enEstudio={puedeEditarMapa}
+                                onCambiarSano={(v) => { guardarSnapshotHistorial(); actualizarPropiedadPad(padActivo.id, 'valorSanoDiodoInv', v); }}
+                                onCambiarActual={(v) => { guardarSnapshotHistorial(); actualizarPropiedadPad(padActivo.id, 'valorActualDiodoInv', v); }}
+                              />
                             )}
 
                             {/* Sugerencia Rápida si existe coincidencia en FPC */}

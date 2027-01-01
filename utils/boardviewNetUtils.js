@@ -412,6 +412,10 @@ export function copiarActualASanoVacio(componentes = []) {
           copiados++;
         }
       });
+      if (!esValido(p.valorSanoDiodoInv) && esValido(p.valorActualDiodoInv)) {
+        extra.valorSanoDiodoInv = p.valorActualDiodoInv;
+        copiados++;
+      }
       if (Object.keys(extra).length === 0) return p;
       cambio = true;
       return { ...p, ...extra };

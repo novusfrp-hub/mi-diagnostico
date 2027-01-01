@@ -13,6 +13,7 @@ import {
   obtenerValoresPinFpc,
   etiquetaPad
 } from '../../utils/boardviewNetUtils';
+import { evaluarPad, hayMedicion } from '../../utils/estadoMedicion';
 import { detectarFamiliaSemanticaNet } from '../../utils/lineColorTheme';
 import { lineasPendientes, puntosDeLinea } from '../../utils/lineasPieza';
 import LineasDePieza from './LineasDePieza';
@@ -43,27 +44,8 @@ function evaluarEstadoPad(pad, escala) {
     return { texto: 'NO CONECTADO', color: '#60a5fa', bg: '#121c2e' };
   }
 
-  const valAct = extraerValorPad(pad, escala, 'actual');
-  const valSano = extraerValorPad(pad, escala, 'sano');
-  if (valAct === '---') return null;
-  if (valAct === 'OL') {
-    return valSano === 'OL'
-      ? { texto: 'OL NORMAL', color: '#34d399', bg: '#0d231c' }
-      : { texto: 'LÍNEA ABIERTA (OL)', color: '#f59e0b', bg: '#261c0c' };
-  }
-
-  const nAct = parseFloat(valAct);
-  const nSano = parseFloat(valSano);
-  if (Number.isNaN(nAct)) return null;
-
-  if (escala === 'diodo') {
-    if (nAct < 0.050) return { texto: 'CORTO DETECTADO', color: '#ef4444', bg: '#2a1215' };
-    if (!Number.isNaN(nSano) && Math.abs(nAct - nSano) <= 0.040) {
-      return { texto: 'VALOR NORMAL', color: '#34d399', bg: '#0d231c' };
-    }
-    if (!Number.isNaN(nSano)) return { texto: 'VALOR ALTERADO', color: '#f59e0b', bg: '#261c0c' };
-  }
-  return { texto: `MEDIDO: ${valAct}`, color: '#60a5fa', bg: '#121c2e' };
+  const estado = evaluarPad(pad, escala);
+  return estado && { ...estado, bg: estado.fondo };
 }
 
 export default function InspectorConsultaPro({
@@ -225,9 +207,15 @@ export default function InspectorConsultaPro({
         if (p.tipo === 'GND' || p.netName === 'GND') return;
         const estado = evaluarEstadoPad(p, activeScale);
         if (!estado) return;
-        const entry = { comp: c, pad: p, estado, valAct: extraerValorPad(p, activeScale, 'actual'), valSano: extraerValorPad(p, activeScale, 'sano') };
-        if (estado.texto.includes('CORTO')) cortos.push(entry);
-        else if (estado.texto.includes('ALTERADO') || estado.texto.includes('ABIERTA')) alterados.push(entry);
+        const entry = {
+          comp: c,
+          pad: p,
+          estado,
+          valAct: estado.invertida ? `${p.valorActualDiodoInv} inv.` : extraerValorPad(p, activeScale, 'actual'),
+          valSano: estado.invertida ? p.valorSanoDiodoInv || '---' : extraerValorPad(p, activeScale, 'sano')
+        };
+        if (estado.nivel === 'corto') cortos.push(entry);
+        else if (estado.nivel === 'atencion') alterados.push(entry);
         else medidos.push(entry);
       });
     });
@@ -236,8 +224,8 @@ export default function InspectorConsultaPro({
 
   const escalaCfg = ESCALAS_COMPACTAS.find(e => e.id === activeScale) || ESCALAS_COMPACTAS[0];
   const valSanoActual = padActivo ? extraerValorPad(padActivo, activeScale, 'sano') : '---';
-  const valMedidoActual = padActivo ? extraerValorPad(padActivo, activeScale, 'actual') : '---';
   const estadoPad = padActivo ? evaluarEstadoPad(padActivo, activeScale) : null;
+  const valMedidoActual = !padActivo ? '---' : estadoPad?.invertida ? padActivo.valorActualDiodoInv : extraerValorPad(padActivo, activeScale, 'actual');
 
   return (
     <aside
@@ -397,7 +385,7 @@ export default function InspectorConsultaPro({
                     <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#f59e0b', display: 'flex', alignItems: 'center', gap: '5px' }}>
                       <Activity size={12} /> Valores alterados / OL ({hallazgosMedicion.alterados.length})
                     </div>
-                    {hallazgosMedicion.alterados.map(({ comp, pad, valAct, valSano }) => (
+                    {hallazgosMedicion.alterados.map(({ comp, pad, estado, valAct, valSano }) => (
                       <button
                         key={`${comp.id}_${pad.id}`}
                         type="button"
@@ -420,7 +408,7 @@ export default function InspectorConsultaPro({
                             {comp.nombre}.{etiquetaPad(pad)}
                           </div>
                           <div style={{ fontSize: '0.67rem', color: '#8b92a5' }}>
-                            Ref: {valSano}
+                            {estado.texto} · Ref: {valSano}
                           </div>
                         </div>
                         <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", fontSize: '0.74rem', color: '#f59e0b', fontWeight: 700 }}>
@@ -600,6 +588,13 @@ export default function InspectorConsultaPro({
                   {valSanoActual !== '---' ? 'Referencia placa sana' : 'Sin valor registrado'}
                 </span>
               </div>
+
+              {activeScale === 'diodo' && hayMedicion(padActivo?.valorSanoDiodoInv) && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#8b92a5' }}>
+                  <span>Con puntas invertidas</span>
+                  <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", color: '#34d399' }}>{padActivo.valorSanoDiodoInv} V</span>
+                </div>
+              )}
 
               {estadoPad && (
                 <div

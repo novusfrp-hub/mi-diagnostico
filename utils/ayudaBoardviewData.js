@@ -503,7 +503,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     titulo: 'Modo Diagnóstico y Multímetro USB',
     categoria: 'diagnostico',
     modos: ['Diagnóstico'],
-    atajos: ['←', '→', 'Esc'],
+    atajos: ['←', '→', 'O', 'I', 'Esc'],
     tags: ['diagnostico', 'multimetro', 'usb', 'medir', 'diodo', 'voltio', 'ohmio', 'corto', 'autohold', 'medir en orden', 'valor sano', 'placa buena', 'referencia'],
     resumen: 'Protege tu plantilla de referencia (valores sanos) mientras mides una placa dañada, con lectura en vivo desde multímetro USB y comparación automática.',
     pasos: [
@@ -511,6 +511,54 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Guardar nunca convierte una medición de prueba en valor sano. Si la placa medida estaba buena, usa "Pasar a Placa Buena" en Diagnóstico, o "Son de placa buena" en el aviso que aparece al guardar en Estudio (este último solo rellena los valores sanos vacíos).',
       'Selecciona la escala activa (Diodo, Voltio, µA u Ohmio) coincidiendo con el dial de tu multímetro.',
       'Usa "Medir en Orden" y las teclas ← / → para avanzar pad por pad y detectar cortos o líneas alteradas en tiempo real.'
+    ]
+  },
+  {
+    id: 'hold-grabar-solo',
+    titulo: 'HOLD: grabar sin tocar el teclado',
+    categoria: 'diagnostico',
+    modos: ['Diagnóstico', 'Estudio'],
+    atajos: ['O', '←', '→'],
+    tags: ['hold', 'autohold', 'grabar', 'automatico', 'medir en orden', 'ol', 'perilla', 'dial', 'kohm', 'microamperios', 'cero'],
+    resumen: 'Graba la lectura del multímetro cuando se queda quieta 1,2 segundos. En Estudio va al valor sano; en Diagnóstico, a la medición de prueba.',
+    pasos: [
+      'Activa HOLD, o pulsa "Medir en Orden", que lo activa y además pasa solo al siguiente pad.',
+      'Apoya las puntas y espera el pitido. Después levántalas: hasta entonces no graba otra vez, para que la misma lectura no caiga en el pad siguiente.',
+      'También graba valores bajos y 0.000. En voltios y µA no graba solo cerca de cero, porque eso marca con las puntas al aire: usa "Grabar".',
+      'OL no se graba solo, porque con las puntas al aire también marca OL. Confírmalo con el botón OL o la tecla O.',
+      'Si la perilla del multímetro está en otra escala, avisa y no graba.',
+      'Los kΩ, MΩ, mV y mA se convierten al guardar: 4.532 kΩ queda como 4532 Ω.'
+    ]
+  },
+  {
+    id: 'como-se-compara',
+    titulo: 'Cómo decide si una medición es normal, corto, fuga u OL',
+    categoria: 'diagnostico',
+    modos: ['Diagnóstico', 'Consulta'],
+    atajos: [],
+    tags: ['corto', 'fuga', 'normal', 'tolerancia', 'ol', 'linea abierta', 'valor bajo', 'comparar', 'colores', 'verde', 'naranja', 'rojo'],
+    resumen: 'Cada lectura se compara con el valor sano de ese mismo pad: un valor bajo no es falla si en la placa buena también es bajo.',
+    pasos: [
+      'Verde, normal: la diferencia es pequeña. En diodo se aceptan hasta 0.040, y menos si el valor sano es bajo (0.010 cuando el sano es 0.030).',
+      'Rojo, en corto: la lectura cae a 0.000 (hasta 0.005 por la resistencia de los cables) y el valor sano no era así.',
+      'Naranja, alterado: más alto, más bajo, muy bajo (posible fuga), OL cuando debía marcar un valor, o un valor cuando debía marcar OL.',
+      'Si el valor sano es OL y también mide OL, es normal.',
+      'Sin valor sano guardado solo se avisa del 0.000; lo demás queda como medido, sin juzgar.'
+    ]
+  },
+  {
+    id: 'puntas-invertidas',
+    titulo: 'Medir con las puntas invertidas',
+    categoria: 'diagnostico',
+    modos: ['Diagnóstico', 'Estudio'],
+    atajos: ['I', 'O'],
+    tags: ['invertir', 'invertidas', 'puntas', 'negativo', 'imagen', 'lcd', 'ol', 'polaridad', 'al reves', 'segundo valor'],
+    resumen: 'Guarda una segunda lectura de diodo para las líneas que dan OL en un sentido y un valor en el otro, como las negativas de imagen.',
+    pasos: [
+      'En escala Diodo, mide el pad. Si marca OL, pulsa "Invertir puntas" o la tecla I: el OL queda anotado como lectura normal si aún no había una.',
+      'Cambia las puntas y mide. Esa lectura se guarda aparte, como invertida, y al pasar a otro pad vuelve al sentido normal.',
+      'Al diagnosticar, la normal se compara con la normal y la invertida con la invertida. Si una de las dos falla, el pad se marca.',
+      'Es opcional: los pads que no la necesitan y las placas guardadas antes siguen igual.'
     ]
   },
   {

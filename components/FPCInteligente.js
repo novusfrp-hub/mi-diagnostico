@@ -5,6 +5,7 @@ import {
   CheckCircle2, Lock, Unlock, Edit3, Plus, Trash2, ArrowRightLeft,
   Download, HelpCircle, Printer, FileText, Share2, Copy, X
 } from 'lucide-react';
+import { CORTO_DIODO, evaluarMedicion, toleranciaDe } from '../utils/estadoMedicion';
 import SelectorTipoLinea, { CATEGORIAS_LINEAS } from './SelectorTipoLinea.js';
 
 // --- CATÁLOGO DE CATEGORÍAS Y COLORES OFICIALES ---
@@ -309,9 +310,9 @@ export default function FPCInteligente({
     const vSanoNum = parseFloat(vSanoStr);
 
     // CASO 1: En la placa buena este pin era GND (o medía 0V)
-    const esGndReferencia = pin.tipo === 'GND' || vSanoStr === '0.000' || (!isNaN(vSanoNum) && vSanoNum < 0.050);
+    const esGndReferencia = pin.tipo === 'GND' || vSanoStr === '0.000' || (!isNaN(vSanoNum) && Math.abs(vSanoNum) <= CORTO_DIODO);
     if (esGndReferencia) {
-      if (vActStr === '0.000' || (!isNaN(vActNum) && vActNum < 0.050)) {
+      if (vActStr === '0.000' || (!isNaN(vActNum) && Math.abs(vActNum) <= (pin.tipo === 'GND' ? 0.050 : CORTO_DIODO * 2))) {
         return {
           bg: '#10b981',
           text: '#ffffff',
@@ -369,14 +370,14 @@ export default function FPCInteligente({
       };
     }
 
-    // B) Si la averiada cayó a corto (<0.050V) cuando la sana NO era tierra:
-    if (escala === 'diodo' && vActNum < 0.050) {
+    // B) La averiada cayó a 0.000 y la sana no:
+    if (escala === 'diodo' && evaluarMedicion(escala, vActStr, vSanoStr)?.nivel === 'corto') {
       return {
         bg: '#ef4444',
         text: '#ffffff',
         border: '1px solid #b91c1c',
         estado: 'FALLA',
-        badge: ' Corto a Tierra (<50mV)',
+        badge: ' Corto a Tierra',
         delta: `${(vActNum - vSanoNum).toFixed(3)} V`
       };
     }
@@ -389,7 +390,7 @@ export default function FPCInteligente({
       const diff = Math.abs(vActNum - vSanoNum);
       const sign = vActNum >= vSanoNum ? '+' : '-';
       if (escala === 'diodo') {
-        estaEnTolerancia = diff <= 0.040;
+        estaEnTolerancia = diff <= toleranciaDe(escala, vSanoNum) + 1e-9;
         deltaTexto = `${sign}${diff.toFixed(3)} V`;
       } else if (escala === 'ua') {
         estaEnTolerancia = diff <= 50;
@@ -536,7 +537,7 @@ export default function FPCInteligente({
       const vAct = obtenerValActual(p);
       if (vAct && vAct !== '---') {
         const vNum = parseFloat(vAct);
-        const esGnd = vAct === '0.000' || vAct === '0.0000' || (!isNaN(vNum) && vNum < 0.050);
+        const esGnd = vAct === '0.000' || vAct === '0.0000' || (!isNaN(vNum) && Math.abs(vNum) <= CORTO_DIODO);
         const esOl = vAct === 'OL';
 
         return {

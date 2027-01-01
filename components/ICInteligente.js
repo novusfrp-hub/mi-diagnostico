@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Save, Cloud, CloudOff, Check, AlertCircle } from 'lucide-react';
 import SelectorTipoLinea from './SelectorTipoLinea.js';
+import { evaluarMedicion } from '../utils/estadoMedicion';
 
 const LETRAS_FILAS = [
   'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'R', 'T', 'U', 'V', 'W', 'Y',
@@ -93,8 +94,9 @@ export default function ICInteligente({
     const vSano = parseFloat(valSano);
 
     if (escala === 'diodo') {
-      if (vAct < 0.050) return '#ef4444'; // Corto
-      if (!isNaN(vAct) && !isNaN(vSano) && Math.abs(vAct - vSano) <= 0.040) return '#10b981'; // Sano
+      const nivel = evaluarMedicion(escala, valActual, valSano)?.nivel;
+      if (nivel === 'corto') return '#ef4444';
+      if (nivel === 'ok') return '#10b981';
     } else if (escala === 'ua') {
       if (vAct > 2000) return '#ef4444'; // Exceso consumo
       if (!isNaN(vAct) && !isNaN(vSano) && Math.abs(vAct - vSano) <= 50) return '#10b981'; // Sano

@@ -78,7 +78,8 @@ export default function ModalGeneradorIC({
       const esDefaultNet = !p.netName || p.netName === `${comp.nombre}_${p.id}` || p.netName === `${comp.nombre}_P${p.id}`;
       const tieneMedicion = [
         p.valorSanoDiodo, p.valorSanoVoltio, p.valorSanoUa, p.valorSanoOhmio,
-        p.valorActualDiodo, p.valorActualVoltio, p.valorActualUa, p.valorActualOhmio
+        p.valorActualDiodo, p.valorActualVoltio, p.valorActualUa, p.valorActualOhmio,
+        p.valorSanoDiodoInv, p.valorActualDiodoInv
       ].some(v => v && v !== '---');
       if (!esDefaultNet || tieneMedicion) {
         set.add(String(p.id).toUpperCase());

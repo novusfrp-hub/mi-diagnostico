@@ -139,9 +139,11 @@ export function eliminarSeleccion(componentes, seleccion) {
 function clonarPad(pad, redNueva, conMismaRed) {
   const copia = { ...pad };
   delete copia.fpcRef;
+  delete copia.valorActualDiodoInv;
   if (conMismaRed) return { ...copia, ...MEDICION_VACIA };
   delete copia.categoria;
   delete copia.colorCustom;
+  delete copia.valorSanoDiodoInv;
   const norm = normalizarNetName(pad.netName);
   const esNc = pad.tipo === 'NC' || norm === 'NC';
   const esGnd = !esNc && (pad.tipo === 'GND' || norm === 'GND');
