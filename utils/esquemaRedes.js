@@ -22,7 +22,7 @@ const NUM_PIN = /^([A-Z]{0,2}\d{1,3}|[AKGSD])$/;
 const BOLA = /^[A-Z]{1,2}\d{1,3}$/;
 const NOMBRE_RED = /^[A-Z0-9+][A-Z0-9_+\-./<>#]{1,30}$/i;
 // Códigos de compra y valores escritos junto a un cable: parecen nombres de línea y no lo son
-const NO_ES_RED = /^(GRM|JMK|BLM|LQ|MURATA|SHIELD|R_|C_|L_|OHM$|NC$|DNP$|\d+(\.\d+)?(MIL|OHM|UF|NF|PF|UH|NH|K|V|A|%)?$)/i;
+const NO_ES_RED = /^([CRL]0\d{3}_|GRM|JMK|BLM|LQ|MURATA|SHIELD|R_|C_|L_|OK$|TP\d\.\d+$|OHM$|NC$|DNP$|\d+(\.\d+)?MA(_(ON|OFF)_?)?$|\d+(\.\d+)?(MIL|MM|OHM|UF|NF|PF|UH|NH|K|V|A|%)?$)/i;
 export const esTierra = (red) => /^([A-Z]+_)?[ADP]?GND(\d|_.*)?$/i.test(red);
 
 const caja = (pts) => {
@@ -270,7 +270,20 @@ export function leerPagina({ textos, trazos }, piezas) {
     ...pines.flatMap((q, i) => (enGalon(q.fuera) ? [{ nodo: nC + i, p: q.fuera }] : []))
   ];
   salidas.forEach((s) => { s.flecha = bajoFlecha(s.p); });
-  const deSalida = emparejar(salidas, [...rotulos, ...nombres], ({ p, flecha }, t) => {
+  // Con cables muy juntos, el nombre escrito sobre un cable queda a la altura de la salida del de al lado
+  const conSalida = new Set(salidas.filter((s) => !s.flecha).map((s) => s.nodo));
+  const cableDebajo = new Map([...rotulos, ...nombres].map((t) => {
+    let mejor = -1;
+    let d = Math.max(0.55, t.h * 0.55);
+    const centro = [cx(t.b), t.y];
+    if (Math.abs(t.ux) > Math.abs(t.uy)) cables.forEach((s, i) => {
+      const e = horizontal(s) && s[0][1] <= t.y + TOL ? distancia(centro, s) : d;
+      if (e < d) { d = e; mejor = i; }
+    });
+    return [t, conSalida.has(mejor) ? mejor : -1];
+  }));
+  const deSalida = emparejar(salidas, [...rotulos, ...nombres], ({ nodo, p, flecha }, t) => {
+    if (!flecha && cableDebajo.get(t) >= 0 && red.raiz(cableDebajo.get(t)) !== red.raiz(nodo)) return 99;
     if (flecha && t.color === ROTULO && Math.abs(t.ux) > Math.abs(t.uy)) {
       const sube = t.b.y1 - p[1];
       const aLado = Math.max(0, t.b.x1 - p[0], p[0] - t.b.x2);
@@ -285,7 +298,8 @@ export function leerPagina({ textos, trazos }, piezas) {
     if (!deSalida.has(i)) return;
     const t = [...rotulos, ...nombres][deSalida.get(i)];
     yaUsados.add(t);
-    poner(nodo, t.texto, 2);
+    // En negro puede ser una nota ("600mA_on", "WLAN"): si el cable lleva un nombre escrito encima, manda ese
+    poner(nodo, t.texto, negro(t) ? 4 : 2);
   });
 
   [...nombres, ...rotulos.filter((t) => t.color === ROTULO)].forEach((t) => {
