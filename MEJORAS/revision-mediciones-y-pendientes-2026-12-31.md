@@ -192,3 +192,11 @@ Lee la identificación de los chips de radio (amplificadores, conmutadores) para
 - El .pcb y el esquema en PDF se pueden elegir juntos; manda el .pcb.
 - En esquemas OrCAD (POCO M3) algunas salidas de alimentación se leían como GND. El lector está corregido; la placa del POCO M3 guardada en línea hay que rehacerla desde su PDF (65 pads, sin mediciones ni cambios propios).
 - Sigue pendiente el punto 10 (Bandeja FPC inventada).
+
+### Corregido el 01/01/2027: piezas mal dibujadas al leer el plano en PDF
+- Causa: algunas piezas no llevan un recuadro cerrado alrededor del nombre. El lector juntaba las líneas cercanas y se llevaba también rótulos y piezas vecinas (CN2701 del POCO M3).
+- Los conectores usan los contactos dibujados en el plano. El orden de los números se sigue suponiendo.
+- POCO M3: 46 piezas que no aparecían (nombres vecinos en un solo texto y puntos de prueba más pequeños que su nombre). De 1120 a 1166.
+- Comparado con el .pcb real del POCO F7: las 75 piezas recuperadas están en su sitio; las mal colocadas bajan de 43 a 30.
+- Queda: J19S_LED_V5 del M3 cubre TP1600 y TP1601; U5800 del F7 sale desplazado; A5, 15C, F7, A02s y G60 aún pierden algunos puntos de prueba.
+- Las placas ya guardadas no cambian: hay que crearlas de nuevo desde su PDF.

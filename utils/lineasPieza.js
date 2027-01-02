@@ -8,6 +8,7 @@
 import { padConLinea } from './asignarLinea';
 import { esRedPropagable, normalizarNetName } from './boardviewNetUtils';
 import { repartirPatas } from './patasSupuestas';
+import { padsParaPines } from './planoPdfContactos';
 
 const JEDEC = 'ABCDEFGHJKLMNPRTUVWY'; // sin I, O, Q, S, X, Z
 const TODAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -54,12 +55,22 @@ function pinesCorridos(pines) {
   return orden.length > 0 && orden.every((p, k) => p.n === k + 1) ? orden : null;
 }
 
+/** Conector con sus contactos dibujados en el plano: se usan si cuadran con los pines del esquema; si no, se reparten según este. */
+function segunContactos(comp, pines) {
+  const corridos = pinesCorridos(pines);
+  if (!corridos) return comp; // el esquema los llama de otro modo (A1, B12): se ven los pads y queda la lista de líneas
+  const pads = padsParaPines(comp, corridos.length);
+  const { contactos, padsSupuestos, ...resto } = comp;
+  return pads ? { ...resto, bolasEsquema: true, padsSupuestos: 1, pads } : { ...resto, pads: [] };
+}
+
 /** Pone los pines con nombre y línea a los chips y conectores que el plano trae sin pads. */
 export function ponerBolas(componentes, redes, categoriaDe) {
   let chips = 0;
   let bolas = 0;
-  const nuevos = componentes.map((comp) => {
-    const pines = redes.get(comp.nombre);
+  const nuevos = componentes.map((original) => {
+    const pines = redes.get(original.nombre);
+    const comp = original.contactos === undefined || !pines ? original : segunContactos(original, pines);
     if (comp.pads.length > 0 || !pines) return comp;
     const sitios = bolasDe(comp, pines);
     if (!sitios) {

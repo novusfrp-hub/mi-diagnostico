@@ -286,7 +286,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     categoria: 'documentos',
     modos: ['Estudio'],
     atajos: ['Ctrl + S'],
-    tags: ['pdf', 'plano', 'layout', 'esquema', 'esquematico', 'un solo paso', 'modelo nuevo', 'automatico', 'allegro', 'redmi', 'pads reales', 'convertir', 'importar', 'abrir pdf', 'placa', '3d', 'bitmap', 'contorno', 'ubicacion', 'componentes', 'calcar'],
+    tags: ['conector', 'fpc', 'contactos', 'test point', 'pieza mal dibujada', 'pdf', 'plano', 'layout', 'esquema', 'esquematico', 'un solo paso', 'modelo nuevo', 'automatico', 'allegro', 'redmi', 'pads reales', 'convertir', 'importar', 'abrir pdf', 'placa', '3d', 'bitmap', 'contorno', 'ubicacion', 'componentes', 'calcar'],
     resumen: 'Elige juntos el plano y el esquema: el programa los reconoce, arma la placa por las dos caras y pone a los pads sus líneas. Los PDF se procesan en tu PC; solo se sube el esquema, ya reducido.',
     pasos: [
       'En Modo Estudio abre "Más", pulsa "Crear desde PDF/CAD" y elige a la vez el PDF del plano y el del esquema (con Ctrl + clic). También sirve un solo PDF que traiga las dos cosas, o solo el plano. En la ventana puedes agregar otro PDF o arrastrarlo.',
@@ -301,6 +301,8 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Hay dos clases de plano. Si dibuja los pads (como el del Redmi 9A, cuyos nombres son líneas y no texto), se traen los pads reales de cada pieza, también los de los chips. Los pads del color de tierra quedan como GND y los puntos de prueba con rótulo (VBAT, VBUS, IDDIG...) con ese nombre; el resto, como SIN_NET. Los pines se numeran de izquierda a derecha y de arriba abajo: no es la numeración del fabricante.',
       'Si el plano no trae el borde de la placa, se pone un rectángulo provisional. Calca el real sobre una foto de la placa: mira "Foto guía para calcar el borde".',
       'Si el plano solo dibuja cajas (como el del Note 20), no trae redes ni pines: las piezas de dos terminales reciben un pad en cada extremo marcado SIN_NET (línea sin identificar) y los chips quedan sin pads. Si además lee el esquema, pone las bolas de los BGA y las patas de los chips y conectores (FPC) en su sitio aproximado. Cuando no se puede saber cuál es el pin 1, las patas salen sin línea (mira "Líneas de una pieza según el esquema").',
+      'Los conectores (J, CN, FPC) toman los contactos que dibuja el plano, con su tamaño y su sitio, y los de sujeción en los extremos. El orden de los números se supone: confirma cuál es el pin 1 antes de medir. Si el plano no dibuja los contactos, se reparten según los pines del esquema.',
+      'Una placa ya guardada no cambia sola cuando mejora la lectura del plano. Para actualizarla, vuelve a crearla desde su PDF: reemplaza las piezas de ese sector.',
       'Para salir de la vista temporal pulsa "Volver a mi placa". Para conservarla, en Modo Estudio pulsa "Usar en este modelo" (reemplaza el sector actual) y después guarda. Hazlo antes de medir: en la vista temporal no se guardan las mediciones de Diagnóstico. Hazlo en un sector sin foto: las piezas del plano no coinciden con una foto ya cargada.',
       'El plano puede estar al principio, en medio o al final del PDF, y las páginas en cualquier orden. La placa con más piezas queda como principal; si el PDF trae también una subplaca, se guarda aparte (mira "Placas de varias partes").',
       'El PDF debe ser vectorial: un plano escaneado no se puede convertir. Se omiten blindajes y agujeros. Si alguna pieza queda "sin forma reconocible", añádela a mano.'
