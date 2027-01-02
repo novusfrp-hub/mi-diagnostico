@@ -2,6 +2,7 @@
 // Campo para escribir una medición. Guarda al salir o con Enter, no en cada tecla, y solo acepta un número u OL.
 
 import React, { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { hayMedicion } from '../../utils/estadoMedicion';
 import { leerValorEscrito } from '../../utils/valorSano';
 
@@ -36,6 +37,8 @@ export default function CampoValor({ valor, onCambiar, onInvalido, titulo, style
       onBlur={confirmar}
       onKeyDown={(e) => {
         if (e.key === 'Enter') { e.preventDefault(); confirmar(); }
+        // Guardar la placa sin salir del campo: lo escrito entra antes de que se guarde
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') flushSync(confirmar);
         if (e.key === 'Escape') { e.stopPropagation(); escribir(null); }
       }}
       style={style}

@@ -19,6 +19,9 @@ import ModalEstadoUsuario from '../components/ModalEstadoUsuario.js';
 import { toPng } from 'html-to-image';
 import useAutoSave from '../hooks/useAutoSave';
 import usePlacaSinGuardar, { soloPlaca } from '../hooks/usePlacaSinGuardar';
+import useGuardadoSeguro from '../hooks/useGuardadoSeguro';
+import { conMedicionesDePrueba } from '../utils/versionModelo';
+import AvisoVersionNueva from '../components/boardview/AvisoVersionNueva';
 import { lecturaEnUnidadBase, normalizarUnidad } from '../utils/estadoMedicion';
 import { decodificarPerillaUT61EPlus, procesarTramaUT61EPlus, enviarComandoDMM } from '../lib/ut61eProtocol';
 import { sanitizarYMigrarModeloAStorage, armarRespaldoLocal, rehidratarImagenesModelo } from '../lib/storageHelper';
@@ -1410,11 +1413,12 @@ export default function AppDiagnostico() {
     setGuardandoDocktest(true);
     try {
       const modeloSanitizado = sanitizarObjetoParaFirestore(await sanitizarYMigrarModeloAStorage(modeloActivo));
-      await setDoc(doc(db, "hardware_db", modeloActivo.id), modeloSanitizado);
+      await guardadoSeguro.subir(modeloActivo.id, modeloSanitizado);
       alert("¡Mediciones de carga del MC-Meter Pro guardadas en Firestore!");
       setCambiosPendientesDocktest(false);
       await cargarLibreriaDB();
     } catch (error) {
+      if (error.motivo) return;
       console.error("Error al guardar MC-Meter Data:", error);
       alert(" Error al guardar datos del MC-Meter: " + (error.message || error));
     } finally {
@@ -1436,7 +1440,7 @@ export default function AppDiagnostico() {
 
     try {
       const modeloSanitizado = sanitizarObjetoParaFirestore(await sanitizarYMigrarModeloAStorage(modeloActualizado));
-      await setDoc(doc(db, "hardware_db", modeloActivo.id), modeloSanitizado);
+      await guardadoSeguro.subir(modeloActivo.id, modeloSanitizado);
       await cargarLibreriaDB();
     } catch (err) {
       console.error("Error al persistir curva Golden en Firestore:", err);
@@ -1457,7 +1461,7 @@ export default function AppDiagnostico() {
 
     try {
       const modeloSanitizado = sanitizarObjetoParaFirestore(await sanitizarYMigrarModeloAStorage(modeloActualizado));
-      await setDoc(doc(db, "hardware_db", modeloActivo.id), modeloSanitizado);
+      await guardadoSeguro.subir(modeloActivo.id, modeloSanitizado);
       await cargarLibreriaDB();
     } catch (err) {
       console.error("Error al eliminar curva Golden:", err);
@@ -1501,6 +1505,10 @@ export default function AppDiagnostico() {
 
   // ESTADOS LIBRERÍA
   const [libreriaVisible, setLibreriaVisible] = useState(false); const [modelosLibreria, setModelosLibreria] = useState([]); const [modeloActivo, setModeloActivo] = useState(null); const [fpcActivo, setFpcActivo] = useState(null); const [formNuevoFpc, setFormNuevoFpc] = useState({ nombre: '', pines: 40 }); const [seccionLibreria, setSeccionLibreria] = useState('fpc');
+  // Dos computadoras con el mismo modelo: pone en pantalla lo que hay en línea, en lugar de lo cargado antes
+  const [recargasModelo, setRecargasModelo] = useState(0);
+  const cargarOtraRef = useRef(() => {});
+  const guardadoSeguro = useGuardadoSeguro(useCallback((id, enLinea) => cargarOtraRef.current(id, enLinea, true), []));
   const [marcaDbSeleccionada, setMarcaDbSeleccionada] = useState(null);
   const [nivelDb, setNivelDb] = useState('marcas'); // 'marcas' | 'modelos' | 'mediciones'
   const [formEquipo, setFormEquipo] = useState(null); // { equipo, inicial }: sin equipo, crea uno nuevo
@@ -2173,6 +2181,7 @@ export default function AppDiagnostico() {
       const arr = [];
       qs.forEach(doc => {
         const raw = doc.data();
+        guardadoSeguro.anotar(doc.id, raw);
         arr.push({ id: doc.id, ...rehidratarImagenesModelo(raw) });
       });
       setModelosLibreria(arr);
@@ -2353,10 +2362,10 @@ export default function AppDiagnostico() {
         }
       } catch (eSize) {}
 
-      await setDoc(doc(db, "hardware_db", targetModelo.id), modeloSanitizado);
+      const guardado = await guardadoSeguro.subir(targetModelo.id, modeloSanitizado);
 
       // Rehidratar para estado en memoria y actualizar caché local sin re-descargar toda la colección (ahorro de lecturas Firestore)
-      const modeloRehidratado = { ...rehidratarImagenesModelo(modeloSanitizado), id: targetModelo.id };
+      const modeloRehidratado = { ...rehidratarImagenesModelo(guardado), id: targetModelo.id };
       setModelosLibreria(prev => {
         const existe = prev.some(m => m.id === targetModelo.id);
         return existe
@@ -2375,8 +2384,8 @@ export default function AppDiagnostico() {
       setCambiosPendientesDocktest(false);
       return true;
     } catch (error) {
-      console.error("Error al guardar la placa en Firestore:", error);
-      if (!silencio) {
+      if (!error.motivo) console.error("Error al guardar la placa en Firestore:", error);
+      if (!silencio && !error.motivo) { // con motivo, el técnico ya eligió en la ventana
         alert(" Error al guardar en la nube: " + (error.message || error));
       }
       throw error;
@@ -2388,12 +2397,13 @@ export default function AppDiagnostico() {
     setGuardandoDocktest(true);
     try {
       const modeloSanitizado = sanitizarObjetoParaFirestore(await sanitizarYMigrarModeloAStorage(modeloActivo));
-      await setDoc(doc(db, "hardware_db", modeloActivo.id), modeloSanitizado);
+      await guardadoSeguro.subir(modeloActivo.id, modeloSanitizado);
       const modeloRehidratado = { ...rehidratarImagenesModelo(modeloSanitizado), id: modeloActivo.id };
       setModelosLibreria(prev => prev.map(m => (m.id === modeloActivo.id ? modeloRehidratado : m)));
       alert("¡Docktest guardado en la nube de Marshall Cell!");
       setCambiosPendientesDocktest(false);
     } catch (error) {
+      if (error.motivo) return;
       console.error("Error al guardar Docktest:", error);
       alert(" Error al guardar Docktest en la nube: " + (error.message || error));
     } finally {
@@ -2555,7 +2565,8 @@ export default function AppDiagnostico() {
   } = useAutoSave(
     (fpcActivo && modoFpc === 'crear') ? `fpc_borrador_${modeloActivo?.id}_${fpcActivo.id}` : null,
     modoFpc === 'crear' ? fpcActivo : null,
-    guardarModeloActualDB
+    guardarModeloActualDB,
+    recargasModelo
   );
 
   const {
@@ -2567,7 +2578,8 @@ export default function AppDiagnostico() {
   } = useAutoSave(
     icActivo ? `ic_borrador_${modeloActivo?.id}_${icActivo.id}` : null,
     icActivo,
-    guardarModeloActualDB
+    guardarModeloActualDB,
+    recargasModelo
   );
 
   const {
@@ -2579,11 +2591,47 @@ export default function AppDiagnostico() {
   } = useAutoSave(
     modeloActivo ? `fpc_bateria_borrador_${modeloActivo.id}` : null,
     modeloActivo?.fpcBateria || null,
-    guardarModeloActualDB
+    guardarModeloActualDB,
+    recargasModelo
   );
 
   const [guardandoBoardview, setGuardandoBoardview] = useState(false);
   const placaSinGuardar = usePlacaSinGuardar(modeloActivo?.id);
+
+  useEffect(() => {
+    cargarOtraRef.current = (id, enLinea, descartando) => {
+      guardadoSeguro.anotar(id, enLinea);
+      const modelo = { ...rehidratarImagenesModelo(enLinea), id };
+      if (!modelo.fpcBateria) modelo.fpcBateria = inicializarFpcBateria(modelo);
+      setModelosLibreria(prev => prev.map(m => (m.id === id ? modelo : m)));
+      if (modeloActivoRef.current?.id !== id) return;
+      if (descartando) {
+        placaSinGuardar.descartar();
+        localStorage.removeItem('boardview_local_' + id); // era lo de aquí, y se eligió lo que hay en línea
+        setCambiosPendientesDocktest(false);
+      }
+      const elegido = (lista, antes) => (lista || []).find(x => x.id === antes?.id) || lista?.[0] || null;
+      setModeloActivo(modelo);
+      setFpcActivo(prev => elegido(modelo.fpcs, prev));
+      setIcActivo(prev => elegido(modelo.ics, prev));
+      setRecargasModelo(n => n + 1); // Board View y los borradores empiezan de nuevo con estos datos
+    };
+  });
+
+  // Al abrir un modelo o su Board View, trae lo último si otra computadora lo cambió. Con cambios aquí no toca nada: se pregunta al guardar
+  const modeloAbiertoId = modeloActivo?.id;
+  const hayCambiosRef = useRef(false);
+  useEffect(() => {
+    hayCambiosRef.current = cambiosPendientesFpc || cambiosPendientesIc || cambiosPendientesFpcBateria || cambiosPendientesDocktest
+      || placaSinGuardar.sinGuardar || conMedicionesDePrueba(modeloActivo);
+  });
+  useEffect(() => {
+    if (!modeloAbiertoId || !puedeEditarHardware) return;
+    const alAbrir = modeloActivoRef.current;
+    guardadoSeguro.buscarMasNueva(modeloAbiertoId)
+      .then(enLinea => { if (enLinea && modeloActivoRef.current === alAbrir && !hayCambiosRef.current) cargarOtraRef.current(modeloAbiertoId, enLinea, false); })
+      .catch(() => {}); // sin conexión se sigue con lo cargado
+  }, [modeloAbiertoId, modalBoardviewAbierto, puedeEditarHardware, guardadoSeguro.buscarMasNueva]);
 
   const guardarBoardviewDB = async (payload) => {
     if (!modeloActivo) return;
@@ -2641,7 +2689,8 @@ export default function AppDiagnostico() {
       const compsB = nuevosComp.filter(c => c.cara === 'B').length;
       return { ok: true, sector: nuevoSector, compsA, compsB };
     } catch (err) {
-      console.error("Error al guardar Boardview en Firestore:", err);
+      if (err.motivo === 'otra') return { ok: false, error: err.message }; // ya se cargó la de en línea: no queda nada pendiente
+      if (!err.motivo) console.error("Error al guardar Boardview en Firestore:", err);
       placaSinGuardar.marcar(modeloActivo.id, soloPlaca(modeloActivo));
       return { ok: false, error: err?.message || String(err) };
     } finally {
@@ -4885,6 +4934,7 @@ export default function AppDiagnostico() {
           <motion.div className="no-print" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#0a0b0f', zIndex: 2500, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ flex: 1, overflow: 'hidden', padding: 0 }}>
               <VisorMapeoPCB
+                key={`${modeloActivo.id}|${recargasModelo}`}
                 fullscreen
                 nombreModelo={`${modeloActivo.marca || ''} ${modeloActivo.nombre || ''}`.trim()}
                 modeloId={modeloActivo.id}
@@ -4938,6 +4988,8 @@ export default function AppDiagnostico() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {guardadoSeguro.conflicto && <AvisoVersionNueva {...guardadoSeguro.conflicto} />}
 
       {/* --- VISUALIZADOR DE IMAGENES (PLACA O ESQUEMA) --- */}
       <AnimatePresence>

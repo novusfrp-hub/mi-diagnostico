@@ -234,5 +234,10 @@ Era así, ya corregido (`utils/valorSano.js`, `components/boardview/CampoValor.j
 - "Grabar", HOLD y "Pasar a Placa Buena" reemplazan un valor sano existente sin avisar.
 - El campo de valor sano acepta texto que no es número ni OL.
 
-### Pendiente: dos computadoras con el mismo modelo
-- Guardar desde una página abierta con datos viejos reemplaza lo guardado después desde otra computadora (se guarda el modelo completo).
+### Hecho el 02/01/2027: dos computadoras con el mismo modelo (publicado)
+- Cada guardado deja `versionGuardada = { id, fecha }` en el modelo y se hace con una transacción (`utils/versionModelo.js`, `hooks/useGuardadoSeguro.js`). Si en línea hay otra versión, pregunta cuál conservar y no escribe nada hasta que se elija.
+- Al abrir un modelo o su Board View se trae lo último, solo para cuentas que editan y si no hay cambios sin guardar. Costo: 1 lectura al abrir y 1 por guardado.
+- Categoría, marca y nombre se cambian solo con el lápiz: al guardar manda lo que haya en línea.
+- Los modelos guardados antes no llevan la marca y se leen igual. Una página abierta con la versión anterior del programa no pregunta: hay que recargarla.
+- Probado con una base de datos simulada. Falta con dos computadoras reales.
+- Posible mejora: juntar los valores sanos de las dos versiones pad por pad.

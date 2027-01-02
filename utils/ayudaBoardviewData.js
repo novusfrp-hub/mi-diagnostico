@@ -629,6 +629,24 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     ]
   },
   {
+    id: 'dos-computadoras',
+    titulo: 'Dos computadoras con el mismo modelo',
+    categoria: 'diagnostico',
+    modos: ['Estudio'],
+    atajos: ['Esc'],
+    tags: ['dos computadoras', 'otra computadora', 'laptop', 'version', 'conflicto', 'guardar', 'nube', 'en linea', 'reemplazar', 'perder cambios', 'sincronizar'],
+    resumen: 'Si otra computadora guardó el mismo modelo después de que lo abriste, el programa te avisa antes de guardar encima.',
+    pasos: [
+      'Al abrir un modelo o su Board View con una cuenta que puede editar, se carga lo último que haya en línea. Si ya tienes cambios sin guardar, no se tocan.',
+      'Al guardar, si otra computadora guardó después, sale "Otra computadora guardó este modelo" y no se escribe nada hasta que elijas. Muestra la hora, las piezas, los pads con valor sano de cada versión y en cuántos pads difieren.',
+      '"Usar la de en línea": carga lo que guardó la otra computadora. Se pierde lo que cambiaste aquí desde el último guardado.',
+      '"Reemplazar con la de aquí": guarda lo tuyo. Se pierde lo que guardó la otra computadora.',
+      '"Decidir después" o Esc: cierra la ventana y tus cambios siguen aquí sin guardar.',
+      'Las dos versiones no se juntan solas: para no repetir trabajo, mide en una sola computadora a la vez, o guarda en una antes de abrir el modelo en la otra.',
+      'Vale para la placa, los FPC, la batería, los IC, el Docktest y el MC-Meter.'
+    ]
+  },
+  {
     id: 'proteger-valor-sano',
     titulo: 'Valor sano protegido: no se reemplaza sin avisar',
     categoria: 'diagnostico',
@@ -639,7 +657,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     pasos: [
       'En Estudio, Grabar, OL, HOLD y "Copiar" del FPC avisan si el pad ya tiene otro valor sano. Pulsa "Reemplazar" para cambiarlo, o sigue con otro pad para conservarlo.',
       'Con HOLD, si la lectura es casi igual a la guardada, se conserva la que estaba y "Medir en Orden" pasa al siguiente.',
-      'Para corregir a mano, escribe en el campo "Valor sano" y pulsa Enter o sal del campo. Solo acepta un número u OL. "Esc" cancela lo escrito.',
+      'Para corregir a mano, escribe en el campo "Valor sano" y pulsa Enter, sal del campo o guarda con Ctrl + S. Solo acepta un número u OL. "Esc" cancela lo escrito.',
       'Al copiar a los demás pads de la línea, los que tenían otro valor sano se respetan. El aviso permite cambiarlos también.',
       '"Medir en Orden" empieza en el pad elegido si falta medirlo; si ya tiene valor, va al primero pendiente.',
       'Ctrl + Z recupera el valor anterior.'

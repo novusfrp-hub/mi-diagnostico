@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-export default function useAutoSave(claveLocalStorage, datosActuales, guardarEnNube) {
+/** `reinicio`: al cambiar, los datos vienen recién cargados de la nube y el borrador anterior ya no vale. */
+export default function useAutoSave(claveLocalStorage, datosActuales, guardarEnNube, reinicio = 0) {
   const [cambiosPendientes, setCambiosPendientes] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [ultimaSincronizacion, setUltimaSincronizacion] = useState(null);
@@ -8,6 +9,7 @@ export default function useAutoSave(claveLocalStorage, datosActuales, guardarEnN
   const datosPreviosRef = useRef(null);
   const guardandoRef = useRef(false);
   const prevClaveRef = useRef(null);
+  const reinicioRef = useRef(reinicio);
 
   // Cargar borrador si cambia la clave
   useEffect(() => {
@@ -15,6 +17,15 @@ export default function useAutoSave(claveLocalStorage, datosActuales, guardarEnN
       setCambiosPendientes(false);
       datosPreviosRef.current = null;
       prevClaveRef.current = null;
+      return;
+    }
+
+    if (reinicioRef.current !== reinicio) {
+      reinicioRef.current = reinicio;
+      prevClaveRef.current = claveLocalStorage;
+      localStorage.removeItem(claveLocalStorage);
+      datosPreviosRef.current = datosActuales;
+      setCambiosPendientes(false);
       return;
     }
 
@@ -36,7 +47,7 @@ export default function useAutoSave(claveLocalStorage, datosActuales, guardarEnN
       datosPreviosRef.current = datosActuales;
       setCambiosPendientes(false);
     }
-  }, [claveLocalStorage, datosActuales]);
+  }, [claveLocalStorage, datosActuales, reinicio]);
 
   // Guardar en localStorage si hay cambios reales (sin considerar _timestamp)
   useEffect(() => {
@@ -81,6 +92,7 @@ export default function useAutoSave(claveLocalStorage, datosActuales, guardarEnN
       
       return true;
     } catch (error) {
+      if (error.motivo) return false; // había otra versión en línea y el técnico ya eligió qué hacer
       console.error('Error al sincronizar con la nube:', error);
       throw error;
     } finally {
