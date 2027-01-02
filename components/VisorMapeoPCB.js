@@ -97,6 +97,8 @@ import LineaSegunEsquema from './boardview/LineaSegunEsquema';
 import { lineasDeIndice, lineasDePlaca } from '../utils/nombresDeLinea';
 import AvisoSinGuardar from './boardview/AvisoSinGuardar';
 import AvisoReemplazar from './boardview/AvisoReemplazar';
+import CampoValor from './boardview/CampoValor';
+import { contarRespetados, ponerValorSano, reemplazaSano } from '../utils/valorSano';
 import { armarPartes, voltearParte } from '../utils/cargarPlanos';
 import { acompanarVolteo, intercambiarCaras, reflejar } from '../utils/ensamblePlacas';
 import FranjaSeparadora from './boardview/FranjaSeparadora';
@@ -113,12 +115,16 @@ import ResultadosBusqueda from './boardview/ResultadosBusqueda';
 import MarcasMedicion from './boardview/MarcasMedicion';
 import MedicionInvertida from './boardview/MedicionInvertida';
 import useAutoHold from './boardview/useAutoHold';
+import useGestosPuntas from './boardview/useGestosPuntas';
+import useManosLibres from './boardview/useManosLibres';
+import { admiteGestos } from '../utils/gestosPuntas';
+import { lineaHablada, valorHablado } from '../utils/vozGuia';
 import useEquiposReparacion from './boardview/useEquiposReparacion';
 import { guardarMediciones, hayEquiposSeparados, medicionesDe, moverMediciones, sectoresSinMediciones, sinMediciones } from '../utils/equiposReparacion';
 import EditorRecorrido from './boardview/EditorRecorrido';
 import MarcasRecorrido from './boardview/MarcasRecorrido';
 import { agregarPieza, alternarPunto, clavePunto, conRecorrido, esPadSinMedida, moverPunto, puntosDe, sinRecorrido } from '../utils/recorridos';
-import { COLOR_PAD_MEDIDO, escalaDeLectura, evaluarPad, hayMedicion, lecturaCoincide, lecturaEnUnidadBase } from '../utils/estadoMedicion';
+import { COLOR_PAD_MEDIDO, escalaDeLectura, evaluarMedicion, evaluarPad, hayMedicion, lecturaCoincide, lecturaEnUnidadBase } from '../utils/estadoMedicion';
 import { medidaAlSoltar, radioPad, recuadroDibujo, redondear2 } from '../utils/medidasDibujo';
 import AgujerosPlaca from './boardview/AgujerosPlaca';
 import { pasoEntreCaras } from '../utils/disposicionCaras';
@@ -556,8 +562,8 @@ export default function VisorMapeoPCB({
   const valorInicialMedicionActualRef = useRef('');
   const focoMedicionKeyRef = useRef(null);
   const valorInicialSanoRef = useRef('');
-  const snapshotTomadoSanoRef = useRef(false);
   const copiarMedicionesRef = useRef(null);
+  const reintentarRef = useRef({}); // lo que hace "Reemplazar" en los avisos, siempre con la placa al día
   const edicionMapaRealizadaRef = useRef(false);
 
   // --- Estados para Medición Guiada Robusta ---
@@ -1743,11 +1749,13 @@ export default function VisorMapeoPCB({
   }, [guardarSnapshotHistorial, storageDiagKey, placaExterna]);
 
   // Promover mediciones tomadas en prueba a Valor Sano (Plantilla Placa Buena) en la escala activa
-  const promoverMedicionesAPlacaBuena = useCallback(() => {
+  // Un valor sano distinto no se reemplaza hasta que se confirme en el aviso
+  const promoverMedicionesAPlacaBuena = useCallback(({ escala = activeScale, reemplazar = false } = {}) => {
     if (!puedeEditar) return;
-    const propS = getPropSano(activeScale);
-    const propA = getPropActual(activeScale);
+    const propS = getPropSano(escala);
+    const propA = getPropActual(escala);
     let transferidos = 0;
+    let respetados = 0;
 
     guardarSnapshotHistorial();
     const nuevos = componentes.map(comp => {
@@ -1757,9 +1765,12 @@ export default function VisorMapeoPCB({
         pads: comp.pads.map(p => {
           const esGnd = p.tipo === 'GND' || (typeof p.netName === 'string' && p.netName.trim().toUpperCase() === 'GND');
           const vAct = p[propA];
-          const conNormal = vAct && vAct !== '---';
-          const conInvertida = activeScale === 'diodo' && hayMedicion(p.valorActualDiodoInv);
-          if (!esGnd && (conNormal || conInvertida)) {
+          const hayNormal = !esGnd && hayMedicion(vAct);
+          const hayInvertida = !esGnd && escala === 'diodo' && hayMedicion(p.valorActualDiodoInv);
+          const conNormal = hayNormal && (reemplazar || !reemplazaSano(p[propS], vAct));
+          const conInvertida = hayInvertida && (reemplazar || !reemplazaSano(p.valorSanoDiodoInv, p.valorActualDiodoInv));
+          if (conNormal !== hayNormal || conInvertida !== hayInvertida) respetados++;
+          if (conNormal || conInvertida) {
             transferidos++;
             return {
               ...p,
@@ -1774,11 +1785,20 @@ export default function VisorMapeoPCB({
     setComponentes(nuevos);
     if (!placaExterna) guardarMediciones(storageDiagKey, medicionesDe(nuevos)); // lo medido en otras escalas se conserva
     setModoOperacion('mapeo');
+    if (respetados > 0) {
+      setAvisoHudInline({
+        tipo: 'aviso',
+        texto: `Pasados a valor sano: ${transferidos}. Ya tenían otro valor sano y no se cambiaron: ${respetados}.`,
+        accionLabel: `Reemplazar ${respetados}`,
+        onAccion: () => reintentarRef.current.promover({ escala, reemplazar: true })
+      });
+      return;
+    }
     setAvisoHudInline({
       tipo: 'exito',
       texto: transferidos > 0
-        ? ` ${transferidos} valores promovidos a Placa Buena (${activeScale.toUpperCase()}). Recuerda pulsar "Guardar placa".`
-        : ` No había mediciones actuales en ${activeScale.toUpperCase()} para transferir.`
+        ? ` ${transferidos} valores promovidos a Placa Buena (${escala.toUpperCase()}). Recuerda pulsar "Guardar placa".`
+        : ` No había mediciones actuales en ${escala.toUpperCase()} para transferir.`
     });
   }, [componentes, puedeEditar, activeScale, guardarSnapshotHistorial, storageDiagKey, placaExterna]);
 
@@ -1871,9 +1891,14 @@ export default function VisorMapeoPCB({
   }, [componentes, imgPlacaCaraAUrl, imgPlacaCaraBUrl, imgEsquemaUrl, sectorPlaca, sectores, modoOperacion, rutasRedes, secuencias, contornoPlaca, colorPlacaBitmap, ensamble, modeloId, nombreModelo, placaExterna]);
 
   // Sonido Beep Sintetizado de Confirmación (Web Audio API)
+  const manosLibres = useManosLibres({
+    alFaltarVoz: () => setAvisoHudInline({ tipo: 'aviso', texto: 'Esta computadora no tiene una voz en español. En Windows se añade en Configuración, Hora e idioma, Voz.' })
+  });
+  const { decir } = manosLibres;
+  const recienGrabadoRef = useRef(false);
   const audioRef = useRef(null);
   useEffect(() => () => { audioRef.current?.close(); audioRef.current = null; }, []);
-  const playBeep = useCallback(() => {
+  const playBeep = useCallback((tono = 880) => {
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!AudioContext) return;
@@ -1883,7 +1908,7 @@ export default function VisorMapeoPCB({
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.setValueAtTime(tono, ctx.currentTime);
       gain.gain.setValueAtTime(0.12, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
       osc.connect(gain);
@@ -4115,8 +4140,9 @@ export default function VisorMapeoPCB({
         tipo: 'exito',
         texto: recorridoActivo ? `Recorrido "${recorridoActivo.nombre}" terminado.` : ' ¡Todos los pads pendientes han sido medidos!'
       });
+      decir('Terminado');
     }
-  }, [padsPorMedir, selectedCompId, selectedPadId, soloPadsPendientes, caraPlaca, recorridoActivo]);
+  }, [padsPorMedir, selectedCompId, selectedPadId, soloPadsPendientes, caraPlaca, recorridoActivo, decir]);
 
   // Retroceder al pad anterior en la secuencia
   const retrocederPadMedicion = useCallback(() => {
@@ -4169,41 +4195,116 @@ export default function VisorMapeoPCB({
   if (puntoInvertido !== null && (puntoInvertido !== puntoActual || activeScale !== 'diodo')) setPuntoInvertido(null);
   const puntasInvertidas = activeScale === 'diodo' && puntoActual !== null && puntoInvertido === puntoActual;
 
-  // Guardar una lectura del multímetro en el pad activo:
-  // en Estudio va al valor sano; en Diagnóstico, a la medición de prueba.
-  const guardarLectura = useCallback((valorEntrada, { invertida = false, avanzar = true } = {}) => {
+  // Un aviso con esta clave solo se ve en el pad, escala y modo donde salió
+  const claveAviso = `${puntoActual}|${activeScale}|${modoOperacion}|${puntasInvertidas}`;
+
+  // Guarda un valor sano. Los pads de la línea que tengan otro distinto se respetan; devuelve el aviso para ofrecer cambiarlos
+  const escribirSano = useCallback((prop, valor, { compId = selectedCompId, padId = selectedPadId, extraProps } = {}) => {
+    guardarSnapshotRef.current();
+    const datos = { compId, padId, prop, valor, enLinea: propagarRedSano, extraProps };
+    setComponentes(prev => ponerValorSano({ componentes: prev, ...datos }));
+    const respetados = contarRespetados({ componentes, ...datos });
+    if (respetados === 0) return null;
+    return {
+      tipo: 'aviso',
+      texto: respetados === 1 ? 'Otro pad de la línea ya tenía otro valor sano y no se cambió.' : `${respetados} pads de la línea ya tenían otro valor sano y no se cambiaron.`,
+      accionLabel: respetados === 1 ? 'Cambiar también' : `Cambiar los ${respetados}`,
+      onAccion: () => {
+        guardarSnapshotRef.current();
+        setComponentes(prev => ponerValorSano({ componentes: prev, ...datos, forzarLinea: true }));
+        setAvisoHudInline(null);
+      }
+    };
+  }, [componentes, selectedCompId, selectedPadId, propagarRedSano]);
+
+  const preguntarReemplazo = useCallback((guardado, valor, onAccion) => {
+    setAvisoHudInline({
+      tipo: 'aviso',
+      clave: claveAviso,
+      texto: `Ya tiene valor sano ${guardado}. No se cambió por ${valor}.`,
+      accionLabel: 'Reemplazar',
+      onAccion
+    });
+    decir('Ya tiene otro valor sano. No se cambió.', { cortar: true });
+  }, [claveAviso, decir]);
+
+  // Guardar una lectura del multímetro en el pad activo: en Estudio va al valor sano; en Diagnóstico, a la medición de prueba.
+  // Un valor sano distinto no se cambia hasta pulsar "Reemplazar" (confirmado: el valor ya viene en su unidad).
+  const guardarLectura = useCallback((valorEntrada, { invertida = false, avanzar = true, porHold = false, confirmado = false } = {}) => {
     const pad = componentes.find(c => c.id === selectedCompId)?.pads.find(p => p.id === selectedPadId);
     if (!pad) return;
-    guardarSnapshotHistorial();
-    if (puedeEditarMapa) edicionMapaRealizadaRef.current = true;
-    setComponentes(prev => actualizarPadConPropagacion({
-      componentes: prev,
-      compId: selectedCompId,
-      padId: selectedPadId,
-      propiedad: (puedeEditarMapa ? getPropSano(activeScale) : getPropActual(activeScale)) + (invertida ? 'Inv' : ''),
-      valor: normalizarValorMedicion(lecturaEnUnidadBase(valorEntrada, unidadLectura, activeScale)),
-      propagarRedSano,
-      propagarRedActual
-    }));
+    const sufijo = invertida ? 'Inv' : '';
+    const valor = confirmado ? valorEntrada : normalizarValorMedicion(lecturaEnUnidadBase(valorEntrada, unidadLectura, activeScale));
+    const prop = (puedeEditarMapa ? getPropSano(activeScale) : getPropActual(activeScale)) + sufijo;
+    const choca = puedeEditarMapa && !confirmado && reemplazaSano(pad[prop], valor);
+    // HOLD sobre un pad ya medido: si da casi lo mismo, se conserva el guardado y se sigue
+    const coincide = choca && porHold && evaluarMedicion(activeScale, valor, pad[prop])?.nivel === 'ok';
+    if (choca && !coincide) {
+      preguntarReemplazo(pad[prop], valor, () => reintentarRef.current.guardarLectura(valor, { invertida, avanzar, confirmado: true }));
+      return;
+    }
+    let avisoLinea = null;
+    if (coincide) {
+      avisoLinea = { tipo: 'exito', clave: claveAviso, texto: `Coincide con el valor sano ${pad[prop]}. Se conserva.` };
+    } else if (puedeEditarMapa) {
+      avisoLinea = escribirSano(prop, valor);
+    } else {
+      guardarSnapshotHistorial();
+      setComponentes(prev => actualizarPadConPropagacion({
+        componentes: prev,
+        compId: selectedCompId,
+        padId: selectedPadId,
+        propiedad: prop,
+        valor,
+        propagarRedSano,
+        propagarRedActual
+      }));
+    }
+    setAvisoHudInline(prev => (prev?.clave ? null : prev));
     playBeep();
+    const juicio = puedeEditarMapa ? null : evaluarMedicion(activeScale, valor, pad[getPropSano(activeScale) + sufijo]);
+    decir(`${valorHablado(valor)}. ${coincide ? 'Coincide con el sano' : juicio && juicio.nivel !== 'neutro' ? juicio.texto : 'Guardado'}.`, { cortar: true });
+    recienGrabadoRef.current = true;
     if (avanzar && modoMedicionGuiada) {
       const enTodaLaLinea = (puedeEditarMapa ? propagarRedSano : propagarRedActual) && esRedPropagable(pad.netName);
       avanzarSiguientePadMedicion(enTodaLaLinea ? normalizarNetName(pad.netName) : null);
     }
-  }, [componentes, puedeEditarMapa, selectedCompId, selectedPadId, activeScale, unidadLectura, propagarRedSano, propagarRedActual, modoMedicionGuiada, avanzarSiguientePadMedicion, playBeep, guardarSnapshotHistorial]);
+    if (avisoLinea) setAvisoHudInline(avisoLinea); // después de avanzar, que limpia el aviso
+  }, [componentes, puedeEditarMapa, selectedCompId, selectedPadId, activeScale, unidadLectura, propagarRedSano, propagarRedActual, modoMedicionGuiada, avanzarSiguientePadMedicion, playBeep, guardarSnapshotHistorial, decir, escribirSano, preguntarReemplazo, claveAviso]);
 
-  const grabarMedicionActual = useCallback((valorEntrada) => {
-    guardarLectura(valorEntrada, { invertida: puntasInvertidas });
+  const grabarMedicionActual = useCallback((valorEntrada, porHold = false) => {
+    guardarLectura(valorEntrada, { invertida: puntasInvertidas, porHold });
   }, [guardarLectura, puntasInvertidas]);
 
+  useEffect(() => { reintentarRef.current = { guardarLectura, promover: promoverMedicionesAPlacaBuena }; });
+
+  // Valor escrito a mano en el panel de Estudio
+  const escribirSanoAMano = (prop, valor) => {
+    const avisoLinea = escribirSano(prop, valor);
+    setAvisoHudInline(prev => avisoLinea || (prev?.clave ? null : prev));
+  };
+  const avisarValorInvalido = (escrito) => setAvisoHudInline({ tipo: 'aviso', clave: claveAviso, texto: `"${escrito.slice(0, 20)}" no se guardó. Escribe un número u OL.` });
+
+  const holdListo = autoHoldActivo && !esModoVista && !editandoRecorrido; // al elegir pads para un recorrido no se graba nada
+  const gestosListos = Boolean(manosLibres.gestos && holdListo && perillaCoincide && admiteGestos(activeScale) && padActivo && !lineaSinPad && !esPadSinMedida(padActivo));
+  const toquesPuntas = useGestosPuntas({
+    activo: gestosListos,
+    valor: lecturaEnVivo,
+    unidad: unidadLectura,
+    escala: activeScale,
+    punto: puntoActual,
+    alContacto: () => playBeep(1320),
+    alGesto: (n) => hacerGesto(n)
+  });
+
   const { estado: estadoHold, retener: retenerHold } = useAutoHold({
-    activo: autoHoldActivo && !esModoVista && !editandoRecorrido, // al elegir pads para un recorrido no se graba nada
+    activo: holdListo && toquesPuntas === 0, // a mitad de un gesto, las puntas juntas no son un corto
     valor: lecturaEnVivo,
     unidad: unidadLectura,
     modo: modoLectura,
     escala: activeScale,
     punto: puntoActual && `${puntoActual}${puntasInvertidas ? '|inv' : ''}`,
-    grabar: grabarMedicionActual
+    grabar: (valor) => grabarMedicionActual(valor, true)
   });
 
   // Botones Grabar y OL (y tecla O)
@@ -4224,6 +4325,42 @@ export default function VisorMapeoPCB({
     if (lecturaEnVivo === 'OL' && perillaCoincide && !hayMedicion(normal)) guardarLectura('OL', { avanzar: false });
     setPuntoInvertido(puntoActual);
   };
+
+  // Gestos con las puntas. Nunca cambian un valor sano ya guardado, ni en este pad ni al copiar a toda la línea
+  const hacerGesto = (toques) => {
+    const rechazar = (texto) => { setAvisoHudInline({ tipo: 'aviso', texto }); decir(texto, { cortar: true }); };
+    const invertir = toques === 3 && activeScale === 'diodo';
+    if (toques !== 2 && !invertir) return;
+    if (invertir && puntasInvertidas) { rechazar('Ya está en puntas invertidas.'); return; }
+    if (puedeEditarMapa) {
+      const prop = getPropSano(activeScale) + (puntasInvertidas ? 'Inv' : '');
+      const enLinea = propagarRedSano && esRedPropagable(padActivo.netName)
+        ? componentes.flatMap(c => c.pads || []).filter(p => normalizarNetName(p.netName) === normalizarNetName(padActivo.netName))
+        : [];
+      const escribe = !invertir || !hayMedicion(padActivo[prop]);
+      if (escribe && [padActivo, ...enLinea].some(p => hayMedicion(p[prop]) && p[prop] !== 'OL')) {
+        rechazar('Ya tiene valor sano. No se cambió.');
+        return;
+      }
+    }
+    setAvisoHudInline(null);
+    if (!invertir) { grabarAMano('OL'); return; }
+    alternarPuntasInvertidas();
+    decir('Invierte las puntas.');
+  };
+
+  // La voz dice qué pad toca
+  const padHablado = padActivo && !lineaSinPad ? `pin ${etiquetaPad(padActivo)}, ${lineaHablada(padActivo.netName)}` : '';
+  const piezaHabladaRef = useRef(null);
+  const vozGuiando = manosLibres.voz && holdListo;
+  useEffect(() => {
+    if (!vozGuiando) { piezaHabladaRef.current = null; return; }
+    if (!padHablado) return;
+    const pieza = compActivo?.nombre || '';
+    decir(piezaHabladaRef.current === pieza ? padHablado : `${pieza}, ${padHablado}`, { cortar: !recienGrabadoRef.current });
+    piezaHabladaRef.current = pieza;
+    recienGrabadoRef.current = false;
+  }, [vozGuiando, puntoActual, padHablado, compActivo?.nombre, decir]);
 
   const teclasMedicionRef = useRef({});
   useEffect(() => {
@@ -4257,10 +4394,10 @@ export default function VisorMapeoPCB({
     setAvisoHudInline(null);
     setPinFpcActivoParaVincular(null);
 
-    // 1. Seguir en el pad elegido. Un recorrido recién abierto empieza por su primer pad pendiente
+    // 1. Seguir en el pad elegido si falta medirlo. Un recorrido recién abierto empieza por su primer pad pendiente
     const primerPendiente = lista.find(item => !item.medido);
     const actual = lista.find(item => item.compId === selectedCompId && item.padId === selectedPadId);
-    if (actual && (!recorrido || (yaEnCurso && primerPendiente))) {
+    if (actual && (yaEnCurso ? primerPendiente : !recorrido && !actual.medido)) {
       centrarEnComponente(actual.comp, selectedPadId);
       return;
     }
@@ -4334,9 +4471,10 @@ export default function VisorMapeoPCB({
   });
 
   // Estampar pin de FPC seleccionado en un pad de la placa
-  const estamparPinFpcEnPad = (comp, pad) => {
+  const sinReemplazar = avisoHudInline?.clave === claveAviso && avisoHudInline.accionLabel === 'Reemplazar';
+
+  const estamparPinFpcEnPad = (comp, pad, confirmado = false) => {
     if (!pinFpcActivoParaVincular) return;
-    guardarSnapshotHistorial();
 
     const pin = pinFpcActivoParaVincular;
     const propS = getPropSano(activeScale);
@@ -4381,10 +4519,25 @@ export default function VisorMapeoPCB({
       }
     });
 
+    const choque = confirmado ? null : ['diodo', 'voltio', 'ua', 'ohmio'].map(getPropSano).find(pS => reemplazaSano(pad[pS], extraProps[pS]));
+    if (choque) {
+      setAvisoHudInline({
+        tipo: 'aviso',
+        texto: `El pin ${etiquetaPad(pad)} ya tiene valor sano ${pad[choque]}. No se cambió por ${extraProps[choque]} del FPC.`,
+        accionLabel: 'Reemplazar',
+        onAccion: () => { setAvisoHudInline(null); estamparPinFpcEnPad(comp, pad, true); }
+      });
+      return;
+    }
+    guardarSnapshotRef.current();
+
     const propPrincipal = dest === 'valorActual' ? propA : propS;
     const valorPrincipal = extraProps[propPrincipal];
 
     setComponentes(prev => {
+      if (propPrincipal === propS && hayMedicion(valorPrincipal)) {
+        return ponerValorSano({ componentes: prev, compId: comp.id, padId: pad.id, prop: propS, valor: valorPrincipal, enLinea: propagarRedSano, extraProps });
+      }
       if (valorPrincipal && valorPrincipal !== '---') {
         return actualizarPadConPropagacion({
           componentes: prev,
@@ -6274,6 +6427,7 @@ export default function VisorMapeoPCB({
               onEscala: seleccionarEscala,
               hold: autoHoldActivo,
               onHold: () => setAutoHoldActivo(!autoHoldActivo),
+              manosLibres: { gestos: manosLibres.gestos, voz: manosLibres.voz, onGestos: manosLibres.alternarGestos, onVoz: manosLibres.alternarVoz },
               recorridos: {
                 midiendo: modoMedicionGuiada,
                 recorridoId: recorridoActivo?.id ?? null,
@@ -6930,15 +7084,15 @@ export default function VisorMapeoPCB({
             )}
 
             {/* AVISOS INLINE NO BLOQUEANTES */}
-            {avisoHudInline && (
+            {avisoHudInline && (!avisoHudInline.clave || avisoHudInline.clave === claveAviso) && (
               <div
                 className="interactive-handle"
                 onMouseDown={(e) => e.stopPropagation()}
                 style={{
                   position: 'absolute',
-                  top: modoMedicionGuiada ? (pinFpcActivoParaVincular ? '105px' : '60px') : '12px',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
+                  top: modoMedicionGuiada ? (pinFpcActivoParaVincular ? '105px' : '60px') : (pinFpcActivoParaVincular ? '60px' : '12px'),
+                  // Con el recuadro del multímetro a la izquierda, el aviso va a su lado para no taparlo
+                  ...(esModoVista ? { left: '50%', transform: 'translateX(-50%)' } : { left: '308px', maxWidth: 'calc(100% - 320px)', boxSizing: 'border-box' }),
                   zIndex: 112,
                   backgroundColor: avisoHudInline.tipo === 'exito' ? '#0d231c' : (avisoHudInline.tipo === 'completado' ? '#131d2e' : '#261c0c'),
                   border: `1px solid ${avisoHudInline.tipo === 'exito' ? '#10b981' : (avisoHudInline.tipo === 'completado' ? '#3b82f6' : '#f59e0b')}`,
@@ -6964,7 +7118,9 @@ export default function VisorMapeoPCB({
                       borderRadius: '4px',
                       fontWeight: 'bold',
                       cursor: 'pointer',
-                      fontSize: '0.68rem'
+                      fontSize: '0.68rem',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0
                     }}
                   >
                     {avisoHudInline.accionLabel}
@@ -7082,8 +7238,11 @@ export default function VisorMapeoPCB({
                 {padActivo && puntasInvertidas && (
                   <div style={{ fontSize: '12px', color: '#93c5fd', marginTop: '4px' }}>Puntas invertidas</div>
                 )}
+                {padActivo && toquesPuntas > 0 && (
+                  <div role="status" style={{ fontSize: '12px', color: '#93c5fd', marginTop: '4px' }}>Toques: {toquesPuntas}</div>
+                )}
                 {padActivo && TEXTO_HOLD[estadoHold] && (
-                  <div role="status" style={{ fontSize: '12px', color: estadoHold === 'guardado' ? '#34d399' : '#8b92a5', marginTop: '4px' }}>{TEXTO_HOLD[estadoHold]}</div>
+                  <div role="status" style={{ fontSize: '12px', color: estadoHold === 'guardado' && !sinReemplazar ? '#34d399' : '#8b92a5', marginTop: '4px' }}>{sinReemplazar && estadoHold === 'guardado' ? 'No se cambió. Levanta las puntas' : gestosListos && estadoHold === 'espera' ? 'Apoya las puntas. Si marca OL, júntalas 2 veces' : TEXTO_HOLD[estadoHold]}</div>
                 )}
               </div>
             )}
@@ -9263,6 +9422,8 @@ export default function VisorMapeoPCB({
                   const estadoMedido = esPadSinMedida(padActivo) ? null : evaluarPad(padActivo, activeScale);
                   const valSano = padActivo[propSanoActivo];
                   const nombreEscala = escalaActiva.label.trim();
+                  const conInvertida = activeScale === 'diodo' && (puntasInvertidas || hayMedicion(padActivo.valorSanoDiodoInv) || hayMedicion(padActivo.valorActualDiodoInv));
+                  const rotuloSano = `${conInvertida ? 'Sano normal' : 'Valor sano'} (${escalaActiva.unidad})`;
 
                   // Coincidencia con FPC activo para sugerencia rápida
                   const conectorParaSugerencia = fpcSeleccionadoId
@@ -9293,7 +9454,7 @@ export default function VisorMapeoPCB({
                       {puedeEditarMapa ? (
                         <div>
                           <div style={styles.rotuloValor}>
-                            <span>Valor sano ({escalaActiva.unidad})</span>
+                            <span>{rotuloSano}</span>
                             {valSano && valSano !== '---' && (
                               <button
                                 type="button"
@@ -9304,34 +9465,26 @@ export default function VisorMapeoPCB({
                               </button>
                             )}
                           </div>
-                          <input
-                            type="text"
-                            placeholder="---"
-                            aria-label={`Valor sano en ${nombreEscala}`}
-                            value={valSano !== undefined && valSano !== '---' ? valSano : ''}
-                            onFocus={() => { snapshotTomadoSanoRef.current = false; }}
-                            onChange={(e) => {
-                              if (!snapshotTomadoSanoRef.current) {
-                                guardarSnapshotHistorial();
-                                snapshotTomadoSanoRef.current = true;
-                              }
-                              const raw = e.target.value;
-                              actualizarPropiedadPad(padActivo.id, propSanoActivo, raw.trim() === '' ? '---' : raw.replace(',', '.'));
-                            }}
+                          <CampoValor
+                            key={`${puntoActual}|${activeScale}`}
+                            titulo={`Valor sano en ${nombreEscala}`}
+                            valor={valSano}
+                            onCambiar={(valor) => escribirSanoAMano(propSanoActivo, valor)}
+                            onInvalido={avisarValorInvalido}
                             style={styles.valorGrande}
                           />
                         </div>
                       ) : (
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                           <div>
-                            <div style={styles.rotuloValor}><span>Valor sano ({escalaActiva.unidad})</span></div>
+                            <div style={styles.rotuloValor}><span>{rotuloSano}</span></div>
                             <div style={{ ...styles.valorGrande, backgroundColor: 'transparent', color: '#34d399' }} title="En Diagnóstico el valor sano no se cambia">
                               {valSano && valSano !== '---' ? valSano : '---'}
                             </div>
                           </div>
                           <div>
                             <div style={styles.rotuloValor}>
-                              <span>Medido</span>
+                              <span>{conInvertida ? 'Medido normal' : 'Medido'}</span>
                               <button
                                 type="button"
                                 onClick={() => { confirmarMedicionActual('---', false); valorInicialMedicionActualRef.current = '---'; }}
@@ -9386,13 +9539,13 @@ export default function VisorMapeoPCB({
                           icono={Save}
                           tono="primario"
                           disabled={lecturaEnVivo === '----'}
-                          etiqueta={puedeEditarMapa ? `Guardar la lectura como valor sano en ${nombreEscala}` : `Guardar la lectura como medición de prueba en ${nombreEscala}`}
+                          etiqueta={`Guardar la lectura como ${puedeEditarMapa ? 'valor sano' : 'medición de prueba'} en ${nombreEscala}${puntasInvertidas ? ', con las puntas invertidas' : ''}`}
                           style={{ flex: 1 }}
                           onClick={() => grabarAMano(lecturaEnVivo)}
                         >
-                          Grabar <span style={{ fontFamily: MONO }}>{lecturaEnVivo}</span>
+                          {puntasInvertidas ? 'Grabar invertido' : 'Grabar'} <span style={{ fontFamily: MONO }}>{lecturaEnVivo}</span>
                         </Boton>
-                        <Boton etiqueta="Grabar OL en este pad (O)" style={{ minWidth: '48px' }} onClick={() => grabarAMano('OL')}>OL</Boton>
+                        <Boton etiqueta={puntasInvertidas ? 'Grabar OL como lectura invertida (O)' : 'Grabar OL en este pad (O)'} style={{ minWidth: '48px' }} onClick={() => grabarAMano('OL')}>OL</Boton>
                       </div>
 
                       {valorFpcDisponible && valorFpcDisponible !== '---' && (
@@ -9402,9 +9555,10 @@ export default function VisorMapeoPCB({
                             <Boton
                               etiqueta={puedeEditarMapa ? 'Copiar el valor del FPC al valor sano' : 'Copiar el valor del FPC a la medición de prueba'}
                               onClick={() => {
-                                guardarSnapshotHistorial();
-                                if (puedeEditarMapa) actualizarPropiedadPad(padActivo.id, propSanoActivo, valorFpcDisponible);
-                                else confirmarMedicionActual(valorFpcDisponible, false);
+                                if (!puedeEditarMapa) { guardarSnapshotHistorial(); confirmarMedicionActual(valorFpcDisponible, false); return; }
+                                const copiar = () => escribirSanoAMano(propSanoActivo, valorFpcDisponible);
+                                if (reemplazaSano(valSano, valorFpcDisponible)) preguntarReemplazo(valSano, valorFpcDisponible, copiar);
+                                else copiar();
                               }}
                             >
                               Copiar
@@ -9420,7 +9574,8 @@ export default function VisorMapeoPCB({
                           activa={puntasInvertidas}
                           onAlternar={alternarPuntasInvertidas}
                           enEstudio={puedeEditarMapa}
-                          onCambiarSano={(valor) => { guardarSnapshotHistorial(); actualizarPropiedadPad(padActivo.id, 'valorSanoDiodoInv', valor); }}
+                          onInvalido={avisarValorInvalido}
+                          onCambiarSano={(valor) => escribirSanoAMano('valorSanoDiodoInv', valor)}
                           onCambiarActual={(valor) => { guardarSnapshotHistorial(); actualizarPropiedadPad(padActivo.id, 'valorActualDiodoInv', valor); }}
                         />
                       )}
@@ -9447,16 +9602,12 @@ export default function VisorMapeoPCB({
                               <div key={esc.id}>
                                 <div style={{ fontSize: '11px', color: '#8b92a5', marginBottom: '4px' }}>{esc.label.trim()} ({esc.unidad})</div>
                                 {puedeEditarMapa ? (
-                                  <input
-                                    type="text"
-                                    placeholder="---"
-                                    aria-label={`Valor sano en ${esc.label.trim()}`}
-                                    value={vS !== undefined && vS !== '---' ? vS : ''}
-                                    onChange={(e) => {
-                                      guardarSnapshotHistorial();
-                                      const raw = e.target.value;
-                                      actualizarPropiedadPad(padActivo.id, propS, raw.trim() === '' ? '---' : raw.replace(',', '.'));
-                                    }}
+                                  <CampoValor
+                                    key={`${puntoActual}|${esc.id}`}
+                                    titulo={`Valor sano en ${esc.label.trim()}`}
+                                    valor={vS}
+                                    onCambiar={(valor) => escribirSanoAMano(propS, valor)}
+                                    onInvalido={avisarValorInvalido}
                                     style={{ ...styles.inputDark, height: '26px', fontFamily: MONO, fontSize: '12px', textAlign: 'center' }}
                                   />
                                 ) : (

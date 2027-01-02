@@ -3,6 +3,7 @@
 // Sigue al cursor escribiendo su posición en el nodo, sin redibujar la placa en cada mousemove.
 
 import React, { useLayoutEffect, useRef } from 'react';
+import { ArrowLeftRight } from 'lucide-react';
 import { etiquetaPad } from '../../utils/boardviewNetUtils';
 import { evaluarPad } from '../../utils/estadoMedicion';
 
@@ -14,15 +15,19 @@ const ESCALAS = [
   { id: 'ohmio', label: 'Ohmios', sano: 'valorSanoOhmio', actual: 'valorActualOhmio' }
 ];
 
-const INVERTIDO = { id: 'diodoInv', label: 'Diodo inv.', sano: 'valorSanoDiodoInv', actual: 'valorActualDiodoInv' };
+const INVERTIDO = { id: 'diodoInv', label: 'Diodo invertido', sano: 'valorSanoDiodoInv', actual: 'valorActualDiodoInv' };
 const NEUTRO = '#8b92a5';
+const SANO = '#34d399';
 
 const hay = (v) => Boolean(v) && v !== '---';
 
 function estadoDelPad(pad, escala) {
   if (pad.tipo === 'GND') return { texto: 'Tierra', color: NEUTRO };
   if (pad.tipo === 'NC') return { texto: 'No conectado', color: NEUTRO };
-  return evaluarPad(pad, escala) || { texto: 'Sin medir', color: NEUTRO };
+  const medido = evaluarPad(pad, escala);
+  if (medido) return medido;
+  const conSano = hay(pad[ESCALAS.find((e) => e.id === escala)?.sano]) || (escala === 'diodo' && hay(pad[INVERTIDO.sano]));
+  return conSano ? { texto: 'Valor sano guardado', color: SANO } : { texto: 'Sin medir', color: NEUTRO };
 }
 
 export default function TooltipPad({ comp, pad, familia, escala, padsEnLinea, cursorRef, contenedorRef }) {
@@ -48,7 +53,10 @@ export default function TooltipPad({ comp, pad, familia, escala, padsEnLinea, cu
   }, [comp, pad, contenedorRef, cursorRef]);
 
   const estado = estadoDelPad(pad, escala);
-  const conValores = [ESCALAS[0], INVERTIDO, ...ESCALAS.slice(1)].filter((e) => hay(pad[e.sano]) || hay(pad[e.actual]));
+  // La invertida va primero y se nombra completa: con la normal en OL, es la que trae el valor
+  const conValores = [INVERTIDO, ...ESCALAS].filter((e) => hay(pad[e.sano]) || hay(pad[e.actual]));
+  const conInvertida = conValores[0] === INVERTIDO;
+  const conActual = conValores.some((e) => hay(pad[e.actual]));
 
   return (
     <div
@@ -91,15 +99,18 @@ export default function TooltipPad({ comp, pad, familia, escala, padsEnLinea, cu
       </div>
 
       {conValores.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', columnGap: '14px', rowGap: '2px', marginTop: '4px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: conActual ? '1fr auto auto' : '1fr auto', columnGap: '14px', rowGap: '2px', marginTop: '4px' }}>
           <span />
           <span style={{ fontSize: '11px', color: '#8b92a5', textAlign: 'right' }}>Sano</span>
-          <span style={{ fontSize: '11px', color: '#8b92a5', textAlign: 'right' }}>Actual</span>
+          {conActual && <span style={{ fontSize: '11px', color: '#8b92a5', textAlign: 'right' }}>Medido</span>}
           {conValores.map((e) => (
             <React.Fragment key={e.id}>
-              <span style={{ color: e.id === escala ? '#93c5fd' : '#cbd5e1' }}>{e.label}</span>
-              <span style={{ fontFamily: MONO, textAlign: 'right' }}>{pad[e.sano] || '---'}</span>
-              <span style={{ fontFamily: MONO, textAlign: 'right' }}>{pad[e.actual] || '---'}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap', fontWeight: e === INVERTIDO ? 600 : 400, color: e.id === escala || (e === INVERTIDO && escala === 'diodo') ? '#93c5fd' : '#cbd5e1' }}>
+                {e === INVERTIDO && <ArrowLeftRight size={12} aria-hidden="true" />}
+                {e.id === 'diodo' && conInvertida ? 'Diodo normal' : e.label}
+              </span>
+              <span style={{ fontFamily: MONO, textAlign: 'right', fontWeight: e === INVERTIDO ? 600 : 400 }}>{pad[e.sano] || '---'}</span>
+              {conActual && <span style={{ fontFamily: MONO, textAlign: 'right', fontWeight: e === INVERTIDO ? 600 : 400 }}>{pad[e.actual] || '---'}</span>}
             </React.Fragment>
           ))}
         </div>

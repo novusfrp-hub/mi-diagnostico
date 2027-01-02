@@ -225,6 +225,9 @@ export default function InspectorConsultaPro({
   const escalaCfg = ESCALAS_COMPACTAS.find(e => e.id === activeScale) || ESCALAS_COMPACTAS[0];
   const valSanoActual = padActivo ? extraerValorPad(padActivo, activeScale, 'sano') : '---';
   const estadoPad = padActivo ? evaluarEstadoPad(padActivo, activeScale) : null;
+  // Con lectura invertida, esa va en grande: la normal suele ser OL
+  const sanoInvertido = activeScale === 'diodo' && hayMedicion(padActivo?.valorSanoDiodoInv) ? padActivo.valorSanoDiodoInv : null;
+  const sanoGrande = sanoInvertido ?? valSanoActual;
   const valMedidoActual = !padActivo ? '---' : estadoPad?.invertida ? padActivo.valorActualDiodoInv : extraerValorPad(padActivo, activeScale, 'actual');
 
   return (
@@ -579,20 +582,20 @@ export default function InspectorConsultaPro({
                     fontFamily: "Consolas, 'JetBrains Mono', monospace",
                     fontSize: '1.25rem',
                     fontWeight: 700,
-                    color: valSanoActual !== '---' ? '#34d399' : '#e5e7eb'
+                    color: sanoGrande !== '---' ? '#34d399' : '#e5e7eb'
                   }}
                 >
-                  {valSanoActual !== '---' ? `${valSanoActual} ${escalaCfg.unidad}` : '—'}
+                  {sanoGrande === '---' ? '—' : sanoGrande === 'OL' ? 'OL' : `${sanoGrande} ${escalaCfg.unidad}`}
                 </span>
-                <span style={{ fontSize: '0.68rem', color: '#8b92a5' }}>
-                  {valSanoActual !== '---' ? 'Referencia placa sana' : 'Sin valor registrado'}
+                <span style={{ fontSize: '0.68rem', color: sanoInvertido ? '#93c5fd' : '#8b92a5' }}>
+                  {sanoInvertido ? 'Con puntas invertidas' : valSanoActual !== '---' ? 'Referencia placa sana' : 'Sin valor registrado'}
                 </span>
               </div>
 
-              {activeScale === 'diodo' && hayMedicion(padActivo?.valorSanoDiodoInv) && (
+              {sanoInvertido && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#8b92a5' }}>
-                  <span>Con puntas invertidas</span>
-                  <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", color: '#34d399' }}>{padActivo.valorSanoDiodoInv} V</span>
+                  <span>Con puntas normales</span>
+                  <span style={{ fontFamily: "Consolas, 'JetBrains Mono', monospace", color: '#34d399' }}>{valSanoActual}{hayMedicion(valSanoActual) && valSanoActual !== 'OL' ? ' V' : ''}</span>
                 </div>
               )}
 
@@ -703,7 +706,7 @@ export default function InspectorConsultaPro({
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                     {puntosDondeMedir.map(({ comp, pad, desc, placa }) => {
-                      const val = pad ? extraerValorPad(pad, activeScale, 'sano') : '---';
+                      const val = !pad ? '---' : activeScale === 'diodo' && hayMedicion(pad.valorSanoDiodoInv) ? `${pad.valorSanoDiodoInv} inv.` : extraerValorPad(pad, activeScale, 'sano');
                       const esActual = esPuntoActual(comp, pad);
                       return (
                         <button

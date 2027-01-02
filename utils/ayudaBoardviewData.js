@@ -585,6 +585,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     pasos: [
       'Cambia al modo "Diagnóstico" en la cabecera superior (tus valores sanos quedan protegidos y las mediciones de prueba se guardan solo en tu navegador).',
       'Guardar nunca convierte una medición de prueba en valor sano. Si la placa medida estaba buena, abre en Diagnóstico el botón con el nombre del equipo y usa "Pasar a Placa Buena", o "Son de placa buena" en el aviso que aparece al guardar en Estudio (este último solo rellena los valores sanos vacíos).',
+      '"Pasar a Placa Buena" llena los valores sanos vacíos. Los que ya tenían otro valor no se cambian: el aviso dice cuántos son y deja reemplazarlos.',
       'Selecciona la escala activa (Diodo, Voltio, µA u Ohmio) coincidiendo con el dial de tu multímetro.',
       'Usa "Medir en Orden" y las teclas ← / → para avanzar pad por pad y detectar cortos o líneas alteradas en tiempo real. Puedes medir toda la cara o solo un recorrido guardado (ver "Recorridos").'
     ]
@@ -628,6 +629,23 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     ]
   },
   {
+    id: 'proteger-valor-sano',
+    titulo: 'Valor sano protegido: no se reemplaza sin avisar',
+    categoria: 'diagnostico',
+    modos: ['Estudio', 'Diagnóstico'],
+    atajos: ['Ctrl + Z'],
+    tags: ['valor sano', 'proteger', 'reemplazar', 'sobrescribir', 'corregir', 'editar valor', 'placa buena', 'hold', 'grabar', 'borrar valor', 'referencia'],
+    resumen: 'Si un pad ya tiene valor sano y grabas otro distinto, el programa no lo cambia hasta que pulses "Reemplazar".',
+    pasos: [
+      'En Estudio, Grabar, OL, HOLD y "Copiar" del FPC avisan si el pad ya tiene otro valor sano. Pulsa "Reemplazar" para cambiarlo, o sigue con otro pad para conservarlo.',
+      'Con HOLD, si la lectura es casi igual a la guardada, se conserva la que estaba y "Medir en Orden" pasa al siguiente.',
+      'Para corregir a mano, escribe en el campo "Valor sano" y pulsa Enter o sal del campo. Solo acepta un número u OL. "Esc" cancela lo escrito.',
+      'Al copiar a los demás pads de la línea, los que tenían otro valor sano se respetan. El aviso permite cambiarlos también.',
+      '"Medir en Orden" empieza en el pad elegido si falta medirlo; si ya tiene valor, va al primero pendiente.',
+      'Ctrl + Z recupera el valor anterior.'
+    ]
+  },
+  {
     id: 'hold-grabar-solo',
     titulo: 'HOLD: grabar sin tocar el teclado',
     categoria: 'diagnostico',
@@ -639,9 +657,28 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Activa HOLD, o pulsa "Medir en Orden", que lo activa y además pasa solo al siguiente pad.',
       'Apoya las puntas y espera el pitido. Después levántalas: hasta entonces no graba otra vez, para que la misma lectura no caiga en el pad siguiente.',
       'También graba valores bajos y 0.000. En voltios y µA no graba solo cerca de cero, porque eso marca con las puntas al aire: usa "Grabar".',
-      'OL no se graba solo, porque con las puntas al aire también marca OL. Confírmalo con el botón OL o la tecla O.',
+      'OL no se graba solo, porque con las puntas al aire también marca OL. Confírmalo con el botón OL, la tecla O o juntando las puntas 2 veces (ver "Manos libres").',
       'Si la perilla del multímetro está en otra escala, avisa y no graba.',
       'Los kΩ, MΩ, mV y mA se convierten al guardar: 4.532 kΩ queda como 4532 Ω.'
+    ]
+  },
+  {
+    id: 'manos-libres',
+    titulo: 'Manos libres: gestos con las puntas y voz',
+    categoria: 'diagnostico',
+    modos: ['Diagnóstico', 'Estudio'],
+    atajos: ['Juntar puntas 2 veces', 'Juntar puntas 3 veces'],
+    tags: ['manos libres', 'gesto', 'gestos', 'puntas', 'juntar', 'toques', 'voz', 'hablar', 'escuchar', 'ol', 'invertir', 'microscopio', 'sin teclado', 'sin mouse', 'hold'],
+    resumen: 'Graba OL y mide con puntas invertidas sin tocar la computadora, y escucha qué pad toca y qué se grabó.',
+    pasos: [
+      'Abre el icono de la mano, junto a HOLD, y marca "Gestos con las puntas", "Voz" o las dos. La elección se recuerda en este navegador.',
+      'Los gestos funcionan con HOLD encendido, en Diodo y en Ohmios. "Medir en Orden" ya enciende HOLD.',
+      'Si el pad marca OL, levanta las puntas y júntalas entre sí 2 veces: graba OL y, en "Medir en Orden", pasa al siguiente.',
+      'En Diodo, júntalas 3 veces: anota OL si no había lectura y espera en el mismo pad. Cambia las puntas y mide; se guarda como invertida.',
+      'El pitido agudo suena en cuanto el programa ve las puntas juntas. En cuanto lo oigas, sepáralas antes de 1 segundo. Después del último toque espera casi 1 segundo.',
+      'Si dejas las puntas quietas sobre un pad en corto, HOLD graba 0.000 como siempre.',
+      'Un gesto nunca cambia un valor sano ya guardado: avisa y no graba.',
+      'La voz dice el pad y su línea, y después lo grabado. En Diagnóstico también dice si es normal, bajo o está en corto. Usa una voz en español instalada en la computadora; si no hay, avisa.'
     ]
   },
   {
@@ -670,7 +707,8 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     resumen: 'Guarda una segunda lectura de diodo para las líneas que dan OL en un sentido y un valor en el otro, como las negativas de imagen.',
     pasos: [
       'En escala Diodo, mide el pad. Si marca OL, pulsa "Invertir puntas" o la tecla I: el OL queda anotado como lectura normal si aún no había una.',
-      'Cambia las puntas y mide. Esa lectura se guarda aparte, como invertida, y al pasar a otro pad vuelve al sentido normal.',
+      'Cambia las puntas y mide. Mientras tanto el botón dice "Grabar invertido" y el campo que se va a llenar tiene borde azul. Esa lectura se guarda aparte, y al pasar a otro pad vuelve al sentido normal.',
+      'Si un pad tiene lectura invertida, aparece primero, como "Diodo invertido"; debajo queda "Diodo normal".',
       'Al diagnosticar, la normal se compara con la normal y la invertida con la invertida. Si una de las dos falla, el pad se marca.',
       'Es opcional: los pads que no la necesitan y las placas guardadas antes siguen igual.'
     ]

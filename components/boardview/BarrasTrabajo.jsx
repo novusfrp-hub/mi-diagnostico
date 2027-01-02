@@ -13,6 +13,7 @@ import { FPC_CONNECTOR_PRESETS } from '../../utils/fpcConnectorPresets';
 import ResultadosBusqueda from './ResultadosBusqueda';
 import MenuPistas from './MenuPistas';
 import MenuEquipos from './MenuEquipos';
+import MenuManosLibres from './MenuManosLibres';
 import MenuRecorridos from './MenuRecorridos';
 
 const CARAS = ['A', 'B'];
@@ -314,6 +315,7 @@ export function BarraHerramientas({ herramienta, dibujo, historial, ver, menuFot
               icono={Zap} activo={medicion.hold} onClick={medicion.onHold} style={{ flexShrink: 0 }}
               etiqueta="HOLD graba solo cuando la lectura se queda quieta. OL no se graba solo: confírmalo con el botón o la tecla O."
             >HOLD</Boton>
+            <MenuManosLibres {...medicion.manosLibres} />
             <MenuRecorridos {...medicion.recorridos} />
           </>
         )}

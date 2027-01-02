@@ -222,3 +222,17 @@ Lee la identificación de los chips de radio (amplificadores, conmutadores) para
 - Diagnóstico: el botón "Pruebas" ahora lleva el nombre del equipo. Permite crear, elegir, renombrar y borrar equipos del mismo modelo.
 - Lo ya medido queda como "Equipo 1", en la misma clave de siempre. Los demás usan `boardview_diag_<modelo>_<sector>__eq_<id>` (`utils/equiposReparacion.js`). Solo en el navegador, 0 escrituras en la nube.
 - Cubre las mediciones de Board View. Las ventanas de FPC, batería e IC siguen con una sola medición por modelo.
+
+### En prueba desde el 02/01/2027: manos libres (publicado, apagado de entrada)
+- Motivo: el multímetro y el microscopio están en otra mesa que la laptop.
+- Gestos con HOLD encendido: juntar las puntas 2 veces graba OL; 3 veces anota OL y espera la lectura invertida. Voz local que dice el pad y lo grabado. Apagados de entrada.
+- Falta probarlo con el UT61E+ real y ajustar tiempos (`utils/gestosPuntas.js`). Si falla: botón HOLD del multímetro (su aviso USB aún no se lee) o pedal USB con las teclas O e I.
+
+### Hecho el 02/01/2027: proteger los valores sanos ya guardados (publicado)
+Era así, ya corregido (`utils/valorSano.js`, `components/boardview/CampoValor.jsx`):
+- "Medir en Orden" con "Toda la Cara" empieza en el pad seleccionado aunque ya tenga valor; debería empezar en el primero pendiente.
+- "Grabar", HOLD y "Pasar a Placa Buena" reemplazan un valor sano existente sin avisar.
+- El campo de valor sano acepta texto que no es número ni OL.
+
+### Pendiente: dos computadoras con el mismo modelo
+- Guardar desde una página abierta con datos viejos reemplaza lo guardado después desde otra computadora (se guarda el modelo completo).

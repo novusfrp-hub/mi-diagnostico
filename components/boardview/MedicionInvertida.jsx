@@ -2,10 +2,10 @@
 // Segunda lectura opcional de un pad, en diodo y con las puntas al revés.
 // Hace falta en líneas (por ejemplo, las negativas de imagen) que dan OL en un sentido y un valor en el otro.
 
-import React, { useState } from 'react';
+import React from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { hayMedicion } from '../../utils/estadoMedicion';
-import { normalizarValorMedicion } from '../../utils/boardviewNetUtils';
+import CampoValor from './CampoValor';
 
 const MONO = "Consolas, 'JetBrains Mono', monospace";
 const caja = {
@@ -21,36 +21,14 @@ const caja = {
   fontSize: '12px',
   textAlign: 'center'
 };
+const destino = { border: '1px solid #3b82f6', height: '32px', fontSize: '15px', fontWeight: 600 }; // aquí irá la próxima lectura
 const rotulo = { fontSize: '11px', color: '#8b92a5', display: 'block', marginBottom: '4px' };
 
-function CampoValor({ valor, onCambiar, titulo }) {
-  const [texto, setTexto] = useState(null); // null: no se está escribiendo
-  const guardado = hayMedicion(valor) ? String(valor) : '';
-  const confirmar = () => {
-    if (texto === null) return;
-    const nuevo = normalizarValorMedicion(texto);
-    setTexto(null);
-    if (nuevo !== normalizarValorMedicion(guardado)) onCambiar(nuevo);
-  };
-  return (
-    <input
-      type="text"
-      aria-label={titulo}
-      title={titulo}
-      placeholder="---"
-      value={texto ?? guardado}
-      onChange={(e) => setTexto(e.target.value)}
-      onBlur={confirmar}
-      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); confirmar(); } }}
-      style={caja}
-    />
-  );
-}
-
-export default function MedicionInvertida({ pad, activa, onAlternar, enEstudio, onCambiarSano, onCambiarActual }) {
+export default function MedicionInvertida({ pad, activa, onAlternar, enEstudio, onCambiarSano, onCambiarActual, onInvalido }) {
   const sano = pad.valorSanoDiodoInv;
   const actual = pad.valorActualDiodoInv;
   const abierta = activa || hayMedicion(sano) || hayMedicion(actual);
+  const estiloCampo = activa ? { ...caja, ...destino } : caja;
   return (
     <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid #1f242d' }}>
       <button
@@ -81,13 +59,13 @@ export default function MedicionInvertida({ pad, activa, onAlternar, enEstudio, 
           <div>
             <span style={rotulo}>{enEstudio ? 'Valor sano invertido (V)' : 'Sano invertido (V)'}</span>
             {enEstudio
-              ? <CampoValor key={pad.id} valor={sano} onCambiar={onCambiarSano} titulo="Valor sano con las puntas invertidas" />
-              : <div style={{ ...caja, lineHeight: '24px', color: '#34d399' }}>{hayMedicion(sano) ? sano : '---'}</div>}
+              ? <CampoValor key={pad.id} style={estiloCampo} valor={sano} onInvalido={onInvalido} onCambiar={onCambiarSano} titulo="Valor sano con las puntas invertidas" />
+              : <div style={{ ...caja, height: activa ? '32px' : '26px', lineHeight: activa ? '30px' : '24px', color: '#34d399' }}>{hayMedicion(sano) ? sano : '---'}</div>}
           </div>
           {!enEstudio && (
             <div>
               <span style={rotulo}>Medición invertida</span>
-              <CampoValor key={pad.id} valor={actual} onCambiar={onCambiarActual} titulo="Medición de prueba con las puntas invertidas" />
+              <CampoValor key={pad.id} style={estiloCampo} valor={actual} onInvalido={onInvalido} onCambiar={onCambiarActual} titulo="Medición de prueba con las puntas invertidas" />
             </div>
           )}
         </div>

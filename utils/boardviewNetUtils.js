@@ -323,6 +323,7 @@ export function actualizarPadConPropagacion({
   propagarRedSano = true,
   propagarRedActual = false,
   extraProps = {},
+  conservar = null, // (pad) => true en los pads de la línea que no se deben cambiar
   deducirCategoriaDeNet = null
 }) {
   if (!componentes || !compId || !padId || !propiedad) return componentes;
@@ -369,7 +370,7 @@ export function actualizarPadConPropagacion({
         };
       }
 
-      if (coincideRed) {
+      if (coincideRed && !conservar?.(p)) {
         // En pads remotos de la misma red eléctrica SOLO se propaga la medición,
         // no las propiedades exclusivas del pad físico (como fpcRef)
         return {
