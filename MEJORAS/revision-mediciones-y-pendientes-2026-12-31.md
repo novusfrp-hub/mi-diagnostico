@@ -217,3 +217,8 @@ Lee la identificación de los chips de radio (amplificadores, conmutadores) para
 - Se guardan con la placa en `ensamble.recorridos` (`utils/recorridos.js`). Las placas sin recorridos no cambian.
 - Probado con una placa de ejemplo y lecturas simuladas. Falta con el UT61E+ real y guardando en línea con sesión.
 - Sigue: mediciones separadas por equipo reparado (sección 3).
+
+### Hecho el 02/01/2027: mediciones separadas por equipo (publicado)
+- Diagnóstico: el botón "Pruebas" ahora lleva el nombre del equipo. Permite crear, elegir, renombrar y borrar equipos del mismo modelo.
+- Lo ya medido queda como "Equipo 1", en la misma clave de siempre. Los demás usan `boardview_diag_<modelo>_<sector>__eq_<id>` (`utils/equiposReparacion.js`). Solo en el navegador, 0 escrituras en la nube.
+- Cubre las mediciones de Board View. Las ventanas de FPC, batería e IC siguen con una sola medición por modelo.

@@ -113,6 +113,8 @@ import ResultadosBusqueda from './boardview/ResultadosBusqueda';
 import MarcasMedicion from './boardview/MarcasMedicion';
 import MedicionInvertida from './boardview/MedicionInvertida';
 import useAutoHold from './boardview/useAutoHold';
+import useEquiposReparacion from './boardview/useEquiposReparacion';
+import { guardarMediciones, hayEquiposSeparados, medicionesDe, moverMediciones, sectoresSinMediciones, sinMediciones } from '../utils/equiposReparacion';
 import EditorRecorrido from './boardview/EditorRecorrido';
 import MarcasRecorrido from './boardview/MarcasRecorrido';
 import { agregarPieza, alternarPunto, clavePunto, conRecorrido, esPadSinMedida, moverPunto, puntosDe, sinRecorrido } from '../utils/recorridos';
@@ -450,8 +452,8 @@ export default function VisorMapeoPCB({
   onGuardar,
   cambiosPendientes = false,
   guardando = false,
-  sectoresIniciales = null,          // mapa de sectores guardados en el modelo ({ [nombreSector]: { imagenCaraA, imagenCaraB, componentes } })
-  componentesIniciales = null,       // lista previa de componentes (persistencia)
+  sectoresIniciales: sectoresRecibidos = null,          // mapa de sectores guardados en el modelo ({ [nombreSector]: { imagenCaraA, imagenCaraB, componentes } })
+  componentesIniciales: componentesRecibidos = null,       // lista previa de componentes (persistencia)
   imagenPlacaInicial = null,          // URL foto de placa Cara A (persistencia)
   imagenPlacaCaraBInicial = null,     // URL foto de placa Cara B (persistencia)
   sectorInicial = 'Placa Completa',  // Sector o área de la placa
@@ -471,6 +473,17 @@ export default function VisorMapeoPCB({
   onConectarUsb = null,              // callback conectarMultimetroUSB()
   onDesconectarUsb = null            // callback desconectarMultimetroUSB()
 }) {
+  // Con varios equipos, lo que venga medido en el modelo puede ser de otro: manda lo guardado para el equipo elegido
+  const claveModelo = modeloId || nombreModelo || 'default';
+  const sectoresIniciales = useMemo(
+    () => (sectoresRecibidos && hayEquiposSeparados(claveModelo) ? sectoresSinMediciones(sectoresRecibidos) : sectoresRecibidos),
+    [sectoresRecibidos, claveModelo]
+  );
+  const componentesIniciales = useMemo(
+    () => (Array.isArray(componentesRecibidos) && hayEquiposSeparados(claveModelo) ? sinMediciones(componentesRecibidos) : componentesRecibidos),
+    [componentesRecibidos, claveModelo]
+  );
+
   // --- Organización de Placa: Cara A (Superior) / Cara B (Inferior) & Sectores Mapeados ---
   const [caraPlaca, setCaraPlaca] = useState('A'); // 'A' | 'B'
   const [sectorPlaca, setSectorPlaca] = useState(sectorInicial || 'Placa Completa');
@@ -1679,77 +1692,26 @@ export default function VisorMapeoPCB({
     };
   }, [selectedCompId, deshacer, rehacer]);
 
-  // Clave de respaldo local para mediciones de diagnóstico (placa bajo prueba) sin ensuciar Firestore
-  const storageDiagKey = useMemo(() => {
-    const idBase = String(modeloId || nombreModelo || 'default').replace(/[^a-zA-Z0-9_-]/g, '_');
-    const secBase = String(sectorPlaca || 'Placa_Completa').replace(/[^a-zA-Z0-9_-]/g, '_');
-    return `boardview_diag_${idBase}_${secBase}`;
-  }, [modeloId, nombreModelo, sectorPlaca]);
-
-  // Restaurar mediciones de diagnóstico locales al entrar en Modo Diagnóstico o cambiar sector
-  const diagHidratadoKeyRef = useRef(null);
-  useEffect(() => {
-    if (typeof window === 'undefined' || modoOperacion !== 'diagnostico' || placaExterna) return;
-    if (diagHidratadoKeyRef.current === storageDiagKey) return;
-    diagHidratadoKeyRef.current = storageDiagKey;
-    try {
-      const saved = localStorage.getItem(storageDiagKey);
-      if (!saved) return;
-      const parsed = JSON.parse(saved);
-      if (!parsed || !parsed.valores) return;
-      setComponentes(prev => prev.map(comp => {
-        if (!comp || !Array.isArray(comp.pads)) return comp;
-        let cambiado = false;
-        const nuevosPads = comp.pads.map(p => {
-          const vGuard = parsed.valores[`${comp.id}__${p.id}`];
-          if (!vGuard) return p;
-          cambiado = true;
-          return {
-            ...p,
-            ...(vGuard.valorActualDiodo ? { valorActualDiodo: vGuard.valorActualDiodo } : {}),
-            ...(vGuard.valorActualDiodoInv ? { valorActualDiodoInv: vGuard.valorActualDiodoInv } : {}),
-            ...(vGuard.valorActualVoltio ? { valorActualVoltio: vGuard.valorActualVoltio } : {}),
-            ...(vGuard.valorActualUa ? { valorActualUa: vGuard.valorActualUa } : {}),
-            ...(vGuard.valorActualOhmio ? { valorActualOhmio: vGuard.valorActualOhmio } : {})
-          };
-        });
-        return cambiado ? { ...comp, pads: nuevosPads } : comp;
-      }));
-    } catch (e) { }
-  }, [modoOperacion, storageDiagKey, placaExterna]);
-
-  // Guardar mediciones de diagnóstico en localStorage (0 escrituras en Firestore)
-  useEffect(() => {
-    if (typeof window === 'undefined' || modoOperacion !== 'diagnostico' || placaExterna) return;
-    const t = setTimeout(() => {
-      try {
-        const mapa = {};
-        let count = 0;
-        componentes.forEach(comp => {
-          if (!comp || !Array.isArray(comp.pads)) return;
-          comp.pads.forEach(p => {
-            if (!p || p.tipo === 'GND' || p.netName === 'GND') return;
-            const entry = {};
-            if (p.valorActualDiodo && p.valorActualDiodo !== '---') entry.valorActualDiodo = p.valorActualDiodo;
-            if (hayMedicion(p.valorActualDiodoInv)) entry.valorActualDiodoInv = p.valorActualDiodoInv;
-            if (p.valorActualVoltio && p.valorActualVoltio !== '---') entry.valorActualVoltio = p.valorActualVoltio;
-            if (p.valorActualUa && p.valorActualUa !== '---') entry.valorActualUa = p.valorActualUa;
-            if (p.valorActualOhmio && p.valorActualOhmio !== '---') entry.valorActualOhmio = p.valorActualOhmio;
-            if (Object.keys(entry).length > 0) {
-              mapa[`${comp.id}__${p.id}`] = entry;
-              count++;
-            }
-          });
-        });
-        if (count > 0) {
-          localStorage.setItem(storageDiagKey, JSON.stringify({ valores: mapa, timestamp: Date.now() }));
-        } else {
-          localStorage.removeItem(storageDiagKey);
-        }
-      } catch (e) { }
-    }, 350);
-    return () => clearTimeout(t);
-  }, [componentes, modoOperacion, storageDiagKey, placaExterna]);
+  // Mediciones de Diagnóstico, separadas por equipo reparado. Solo en este navegador
+  const equipos = useEquiposReparacion({
+    modelo: claveModelo,
+    sector: sectorPlaca,
+    enDiagnostico: modoOperacion === 'diagnostico' && !placaExterna,
+    componentes,
+    setComponentes,
+    sectores,
+    setSectores,
+    alCambiar: (nombre) => {
+      // Deshacer traería mediciones del otro equipo
+      setHistorialComps([]);
+      setFuturoComps([]);
+      setModoMedicionGuiada(false);
+      setAutoHoldActivo(false);
+      setAvisoHudInline({ tipo: 'exito', texto: `Midiendo "${nombre}". Lo de los otros equipos sigue guardado en este navegador.` });
+    },
+    alFallar: () => setAvisoHudInline({ tipo: 'alerta', texto: 'El navegador no tiene espacio para guardar las mediciones. Borra equipos que ya entregaste.' })
+  });
+  const storageDiagKey = equipos.clave;
 
   // Limpiar todas las mediciones de prueba (valorActual*) del sector actual
   const limpiarMedicionesPrueba = useCallback(() => {
@@ -1776,7 +1738,7 @@ export default function VisorMapeoPCB({
     } catch (e) { }
     setAvisoHudInline({
       tipo: 'exito',
-      texto: ' Mediciones de prueba limpiadas. Listo para una nueva placa.'
+      texto: 'Mediciones de este sector borradas. Ctrl + Z las recupera.'
     });
   }, [guardarSnapshotHistorial, storageDiagKey, placaExterna]);
 
@@ -1788,7 +1750,7 @@ export default function VisorMapeoPCB({
     let transferidos = 0;
 
     guardarSnapshotHistorial();
-    setComponentes(prev => prev.map(comp => {
+    const nuevos = componentes.map(comp => {
       if (!comp || !Array.isArray(comp.pads)) return comp;
       return {
         ...comp,
@@ -1808,10 +1770,9 @@ export default function VisorMapeoPCB({
           return p;
         })
       };
-    }));
-    try {
-      if (typeof window !== 'undefined' && !placaExterna) localStorage.removeItem(storageDiagKey);
-    } catch (e) { }
+    });
+    setComponentes(nuevos);
+    if (!placaExterna) guardarMediciones(storageDiagKey, medicionesDe(nuevos)); // lo medido en otras escalas se conserva
     setModoOperacion('mapeo');
     setAvisoHudInline({
       tipo: 'exito',
@@ -1819,7 +1780,7 @@ export default function VisorMapeoPCB({
         ? ` ${transferidos} valores promovidos a Placa Buena (${activeScale.toUpperCase()}). Recuerda pulsar "Guardar placa".`
         : ` No había mediciones actuales en ${activeScale.toUpperCase()} para transferir.`
     });
-  }, [puedeEditar, activeScale, guardarSnapshotHistorial, storageDiagKey, placaExterna]);
+  }, [componentes, puedeEditar, activeScale, guardarSnapshotHistorial, storageDiagKey, placaExterna]);
 
   // Auto-persistencia hacia el modelo (SOLO en Modo Estudio y SOLO si cambió realmente la plantilla Golden, ignorando mediciones temporales de prueba)
   const onCambiosRef = useRef(onCambios);
@@ -5378,6 +5339,7 @@ export default function VisorMapeoPCB({
       secuencias: []
     });
 
+    moverMediciones(claveModelo, origen, destino);
     const copia = { ...sectores };
     delete copia[origen];
     copia[destino] = {
@@ -6166,6 +6128,7 @@ export default function VisorMapeoPCB({
               onPieza: centrarEnComponente
             }}
             pruebas={esModoDiagnostico ? {
+              equipos: placaExterna ? null : equipos,
               escala: escalaActiva.label.trim(),
               onLimpiar: limpiarMedicionesPrueba,
               onPasar: puedeEditar ? promoverMedicionesAPlacaBuena : null

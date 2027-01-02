@@ -4,7 +4,7 @@
 // El zIndex deja los menús por encima de los avisos que flotan sobre la placa (112) y por debajo de los modales.
 import React from 'react';
 import {
-  ArrowLeftRight, Check, ClipboardCheck, Edit3, Eye, FileText, FolderInput, FolderOpen, HelpCircle, Hexagon, Layers, Map, MoreHorizontal,
+  ArrowLeftRight, Check, Edit3, Eye, FileText, FolderInput, FolderOpen, HelpCircle, Hexagon, Layers, Map, MoreHorizontal,
   MousePointer, Move, Play, RotateCcw, RotateCw, Save, Search, Trash2, Upload, X, Zap
 } from 'lucide-react';
 import { Barra, Boton, EstilosBase, Segmentado, T } from '../ui/piezas';
@@ -12,6 +12,7 @@ import { CasillaMenu, Elegir, GrupoMenu, MenuBarra, OpcionMenu, SeparadorMenu } 
 import { FPC_CONNECTOR_PRESETS } from '../../utils/fpcConnectorPresets';
 import ResultadosBusqueda from './ResultadosBusqueda';
 import MenuPistas from './MenuPistas';
+import MenuEquipos from './MenuEquipos';
 import MenuRecorridos from './MenuRecorridos';
 
 const CARAS = ['A', 'B'];
@@ -154,18 +155,7 @@ export function BarraPrincipal({ nombreModelo, sector, cara, modo, buscador, gua
         />
         <Hueco />
         <BuscadorPlaca buscador={buscador} />
-        {pruebas && (
-          <MenuBarra icono={ClipboardCheck} texto="Pruebas" etiqueta="Mediciones de la placa que estás probando" alinear="derecha" ancho={260}>
-            {(cerrar) => (
-              <>
-                {pruebas.onPasar && (
-                  <OpcionMenu icono={Check} title={`Copiar las mediciones de ${pruebas.escala} como valores sanos`} onClick={() => { cerrar(); pruebas.onPasar(); }}>Pasar a Placa Buena ({pruebas.escala})</OpcionMenu>
-                )}
-                <OpcionMenu icono={Trash2} tono="borrar" title="Borrar todas las mediciones de prueba para empezar otra placa" onClick={() => { cerrar(); pruebas.onLimpiar(); }}>Limpiar Pruebas</OpcionMenu>
-              </>
-            )}
-          </MenuBarra>
-        )}
+        {pruebas && <MenuEquipos pruebas={pruebas} />}
         {guardado && (
           <Boton
             icono={guardado.pendiente || guardado.guardando ? Save : Check}

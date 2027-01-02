@@ -193,7 +193,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     tags: ['barra', 'menu', 'ver', 'foto', 'mas', 'pruebas', 'donde esta', 'capas', 'bordes', 'nombres', 'opacidad', 'reasignar', 'explorador', 'bandeja fpc', 'matriz', 'demo', 'propagar', 'escala', 'panel', 'detalles', 'ajustes de la pieza', 'otras escalas', 'limpiar pruebas'],
     resumen: 'Hay dos barras fijas. La primera dice qué placa ves; la segunda tiene las herramientas. Lo que no se usa a cada momento está en menús.',
     pasos: [
-      'Primera barra: modelo, sector, explorador de sectores (icono de carpeta), cara, modo, buscador y guardar. En Diagnóstico, "Pruebas" guarda "Pasar a Placa Buena" y "Limpiar Pruebas".',
+      'Primera barra: modelo, sector, explorador de sectores (icono de carpeta), cara, modo, buscador y guardar. En Diagnóstico, el botón con el nombre del equipo (por ejemplo "Equipo 1") abre la lista de equipos, "Pasar a Placa Buena" y "Limpiar mediciones del sector".',
       '"Ver": hilos, aspecto de los integrados, bordes, nombres y todas las caras.',
       '"Foto": mostrar, opacidad, subir, usar un enlace o eliminar la foto de la cara que ves o la imagen del esquema.',
       '"Más" (Estudio): crear desde PDF/CAD, placa demo, líneas del esquema, secuencias, bandeja FPC, clonar en matriz, intercambiar caras y mover a otro sector.',
@@ -584,9 +584,27 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     resumen: 'Protege tu plantilla de referencia (valores sanos) mientras mides una placa dañada, con lectura en vivo desde multímetro USB y comparación automática.',
     pasos: [
       'Cambia al modo "Diagnóstico" en la cabecera superior (tus valores sanos quedan protegidos y las mediciones de prueba se guardan solo en tu navegador).',
-      'Guardar nunca convierte una medición de prueba en valor sano. Si la placa medida estaba buena, abre "Pruebas" en Diagnóstico y usa "Pasar a Placa Buena", o "Son de placa buena" en el aviso que aparece al guardar en Estudio (este último solo rellena los valores sanos vacíos).',
+      'Guardar nunca convierte una medición de prueba en valor sano. Si la placa medida estaba buena, abre en Diagnóstico el botón con el nombre del equipo y usa "Pasar a Placa Buena", o "Son de placa buena" en el aviso que aparece al guardar en Estudio (este último solo rellena los valores sanos vacíos).',
       'Selecciona la escala activa (Diodo, Voltio, µA u Ohmio) coincidiendo con el dial de tu multímetro.',
       'Usa "Medir en Orden" y las teclas ← / → para avanzar pad por pad y detectar cortos o líneas alteradas en tiempo real. Puedes medir toda la cara o solo un recorrido guardado (ver "Recorridos").'
+    ]
+  },
+  {
+    id: 'equipos-reparacion',
+    titulo: 'Equipos: mediciones separadas por cada equipo reparado',
+    categoria: 'diagnostico',
+    modos: ['Diagnóstico'],
+    tags: ['equipo', 'cliente', 'orden', 'telefonos iguales', 'mismo modelo', 'separar mediciones', 'nuevo equipo', 'limpiar', 'borrar mediciones', 'pruebas', 'reparacion', 'placa buena'],
+    resumen: 'Mide varios equipos del mismo modelo sin borrar lo del anterior. Cada uno guarda sus mediciones aparte.',
+    pasos: [
+      'En Diagnóstico, abre el botón con el nombre del equipo, a la derecha de la primera barra. Las mediciones que ya tenías están en "Equipo 1".',
+      'Pulsa "Nuevo equipo" y escribe el número de orden o el cliente. La placa queda sin mediciones y lista para medir.',
+      'Para volver a otro, elígelo en la lista. El número de la derecha es cuántos pads tiene medidos, sumando todos los sectores.',
+      'El lápiz cambia el nombre. La papelera borra el equipo con sus mediciones y no se puede deshacer; úsala cuando lo entregues.',
+      '"Limpiar mediciones del sector" borra solo lo del equipo elegido en el sector que ves. Ctrl + Z lo recupera.',
+      '"Pasar a Placa Buena" copia como valores sanos lo medido en el equipo elegido. Los valores sanos y los recorridos son del modelo y sirven para todos los equipos.',
+      'Al cambiar de equipo se apaga HOLD, para no grabar en el equipo equivocado.',
+      'Los equipos y sus mediciones se guardan solo en este navegador: no suben a la nube ni aparecen en otra computadora, y se pierden si borras los datos del navegador.'
     ]
   },
   {
