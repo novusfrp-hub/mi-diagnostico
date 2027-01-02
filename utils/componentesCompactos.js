@@ -2,9 +2,10 @@
 // Guarda las piezas de una placa grande como un solo texto corto, para que varias placas quepan
 // en el documento del modelo (límite de Firestore: 1 MB). Al leer se recuperan iguales.
 //
-// Formato: {"v":1,"t":[textos repetidos],"c":[pieza, ...]}
+// Formato: {"v":1 o 2,"t":[textos repetidos],"c":[pieza, ...]}
 //   pieza = [id, nombre, tipo, cara, x, y, w, h, [pads], resto?]
-//   pad   = [id, red, tipo, forma, x_rel, y_rel, w, h, resto?]
+//   pad   = [id, red, tipo, forma, x_rel, y_rel, w, h, medidas?, resto?]
+// `medidas` (versión 2) es un texto con los valores separados por |, en el orden de MEDIDAS: "0.398||12.45".
 // Los textos repetidos van por número. `resto` lleva cualquier otro campo, así no se pierde nada.
 // Si `resto` es solo la lectura en cero de un pad de tierra, se guarda un 1 en su lugar: hay miles y llenaban el documento.
 
@@ -25,7 +26,19 @@ const INVERTIDOS = ['valorSanoDiodoInv', 'valorActualDiodoInv']; // opcionales: 
 const sinMedir = (k, v) => (VALORES.includes(k) || INVERTIDOS.includes(k)) && (v === '---' || v === '' || v === null);
 const TIERRA = { valorActualDiodo: '0.000', valorActualVoltio: '0.000', valorActualUa: '0', valorActualOhmio: '0' };
 const esTierra = (resto) => Object.keys(resto).length === 4 && Object.keys(TIERRA).every((k) => resto[k] === TIERRA[k]);
-const restoDePad = (d) => restoDe(d, DE_PAD, sinMedir).map((resto) => (esTierra(resto) ? 1 : resto));
+const MEDIDAS = [...VALORES, ...INVERTIDOS]; // el orden queda guardado en la nube: solo se puede añadir al final
+/** Lo que va detrás de la forma del pad: nada, 1 (tierra), o sus medidas y los demás campos. */
+function colaDePad(d) {
+  const [resto] = restoDe(d, DE_PAD, sinMedir);
+  if (!resto) return [];
+  if (esTierra(resto)) return [1];
+  const cortas = MEDIDAS.map((k) => (typeof resto[k] === 'string' && !resto[k].includes('|') ? resto[k] : ''));
+  const texto = cortas.join('|').replace(/\|+$/, '');
+  if (!texto) return [resto];
+  MEDIDAS.forEach((k, i) => { if (cortas[i]) delete resto[k]; });
+  return Object.keys(resto).length > 0 ? [texto, resto] : [texto];
+}
+const leerMedidas = (texto) => Object.fromEntries(texto.split('|').map((v, i) => [MEDIDAS[i], v]).filter(([, v]) => v));
 
 export function compactarComponentes(componentes) {
   const textos = [];
@@ -35,19 +48,22 @@ export function compactarComponentes(componentes) {
     if (!lugar.has(v)) { lugar.set(v, textos.length); textos.push(v); }
     return lugar.get(v);
   };
+  let v = 1; // sin mediciones el texto es igual al de la versión 1
   const c = componentes.map((p) => [
     p.id, p.nombre, ref(p.tipo), ref(p.cara), p.x, p.y, p.w, p.h,
-    (p.pads || []).map((d) => [
-      d.id, ref(d.netName), ref(d.tipo), ref(d.forma), d.x_rel, d.y_rel, d.w, d.h, ...restoDePad(d)
-    ]),
+    (p.pads || []).map((d) => {
+      const cola = colaDePad(d);
+      if (typeof cola[0] === 'string') v = 2;
+      return [d.id, ref(d.netName), ref(d.tipo), ref(d.forma), d.x_rel, d.y_rel, d.w, d.h, ...cola];
+    }),
     ...restoDe(p, DE_PIEZA)
   ]);
-  return JSON.stringify({ v: 1, t: textos, c });
+  return JSON.stringify({ v, t: textos, c });
 }
 
 export function expandirComponentes(texto) {
   const { v, t, c } = JSON.parse(texto);
-  if (v !== 1) throw new Error('Esta placa se guardó con una versión más nueva del programa. Actualiza la página.');
+  if (v !== 1 && v !== 2) throw new Error('Esta placa se guardó con una versión más nueva del programa. Actualiza la página.');
   const armar = (campos, fila, indices) => {
     const obj = {};
     campos.forEach((k, i) => {
@@ -61,7 +77,7 @@ export function expandirComponentes(texto) {
     pads: fila[8].map((pad) => ({
       ...armar(DE_PAD, pad, ['netName', 'tipo', 'forma']),
       ...Object.fromEntries(VALORES.map((k) => [k, '---'])),
-      ...(pad[8] === 1 ? TIERRA : pad[8] || {})
+      ...(pad[8] === 1 ? TIERRA : typeof pad[8] === 'string' ? { ...leerMedidas(pad[8]), ...pad[9] } : pad[8] || {})
     })),
     ...(fila[9] || {})
   }));

@@ -169,15 +169,42 @@ function segunLineasPuestas(comp, pines, validas) {
   return quedan.length > 0 ? quedan : validas;
 }
 
+/**
+ * Un .pcb o .brd ya trae el número real de cada pin. Se reconoce porque, número a número, sus líneas son las del
+ * esquema. Devuelve Map número -> pin del esquema, o null.
+ */
+const SIN_NOMBRE_PROPIO = /^(NET\d+|N_.+|NC|GND)?$/;
+export function pinesPropios(comp, pines) {
+  if (!pines || comp.padsSupuestos || comp.pads.length < 3) return null;
+  const porNumero = new Map(pines.map((p) => [p.num, p]));
+  let estan = 0;
+  let iguales = 0;
+  let distintas = 0;
+  comp.pads.forEach((pad) => {
+    const pin = porNumero.get(String(pad.pin ?? pad.id));
+    if (!pin) return;
+    estan += 1;
+    const [a, b] = [normalizarNetName(pad.netName), normalizarNetName(pin.red)];
+    if (SIN_NOMBRE_PROPIO.test(a) || SIN_NOMBRE_PROPIO.test(b)) return;
+    if (a === b) iguales += 1; else distintas += 1;
+  });
+  return estan >= comp.pads.length * 0.9 && iguales >= 2 && iguales >= distintas * 4 ? porNumero : null;
+}
+
 /** Número que el esquema da a cada pad: Map id del pad -> número, o null si queda alguna duda. */
 export function pinesDePads(comp, pines) {
-  if (!comp?.pads?.length || pines?.length !== comp.pads.length) return null;
+  if (!comp?.pads?.length) return null;
+  const propios = pinesPropios(comp, pines);
+  if (propios) return new Map(comp.pads.map((p) => [p.id, String(p.pin ?? p.id)]).filter(([, num]) => propios.has(num)));
+  if (pines?.length !== comp.pads.length) return null;
   return numerar(comp, pines, segunLineasPuestas(comp, pines, numeracionesValidas(comp, pines)));
 }
 function numerar(comp, pines, validas) {
   // Los pines que se confunden entre sí pero van a la misma línea dan igual: vale cualquiera de sus órdenes
   if (validas.length === 0 || pines.some((p) => !p.num) || !comp.pads.every((_, i) => validas.every((v) => pines[v.pinDePad[i]].red === pines[validas[0].pinDePad[i]].red))) return null;
-  return new Map(comp.pads.map((p, i) => [p.id, pines[validas[0].pinDePad[i]].num]));
+  // Si el orden que ya trae la placa es uno de los posibles, se queda
+  const { pinDePad } = validas.find((v) => comp.pads.every((p, i) => pines[v.pinDePad[i]].num === String(p.pin ?? p.id))) || validas[0];
+  return new Map(comp.pads.map((p, i) => [p.id, pines[pinDePad[i]].num]));
 }
 
 /** Condensadores de cuatro patas (iPhone) dibujados con dos pads: cuentan sus dos líneas. */
@@ -194,11 +221,21 @@ function enDosExtremos(comp, pines) {
  * Nunca propone cambios en pads que ya tienen línea.
  */
 export function cruzarEsquema(componentes, redes) {
+  const asignaciones = [];
   const resumen = { completas: 0, parciales: 0, dudosas: [], distintas: [], sinEsquema: [], sinPads: [] };
   const casos = componentes.map((comp) => {
     const pines = enDosExtremos(comp, redes.get(comp.nombre));
     if (!pines) { resumen.sinEsquema.push(comp.nombre); return null; }
     if (comp.pads.length === 0) { resumen.sinPads.push(comp.nombre); return null; }
+    const propios = pinesPropios(comp, pines);
+    if (propios) {
+      comp.pads.forEach((pad) => {
+        const red = propios.get(String(pad.pin ?? pad.id))?.red;
+        if (red && sinNombre(pad)) asignaciones.push({ comp, pad, red });
+      });
+      resumen.completas += 1;
+      return null;
+    }
     // Si ya se nombraron pads a mano no cambian, y el resto se cruza igual
     if (pines.length !== comp.pads.length) { resumen.distintas.push(comp.nombre); return null; }
     const validas = segunLineasPuestas(comp, pines, numeracionesValidas(comp, pines));
@@ -218,7 +255,6 @@ export function cruzarEsquema(componentes, redes) {
     votos.set(comp.cara, v);
   });
 
-  const asignaciones = [];
   const pendientes = [];
   const numeros = new Map();
   casos.forEach(({ comp, pines, validas }) => {
@@ -229,7 +265,7 @@ export function cruzarEsquema(componentes, redes) {
     let dudosos = 0;
     comp.pads.forEach((pad, i) => {
       const posibles = new Set(utiles.map((v) => pines[v.pinDePad[i]].red));
-      if (posibles.size > 1) { dudosos += 1; return; }
+      if (posibles.size > 1) { if (sinNombre(pad)) dudosos += 1; return; } // con línea ya puesta no hay nada que confirmar
       const [red] = posibles;
       if (red && sinNombre(pad)) asignaciones.push({ comp, pad, red });
     });

@@ -52,7 +52,13 @@ export function crearIndice(paginas) {
     /** Textos de una página, con su posición. */
     textosDe: (pagina) => porPagina.get(pagina) || [],
     /** Sitios donde aparece un nombre exacto (pieza o línea). */
-    buscarNombre: (nombre) => preferirEsquema(deNombre(limpiar(nombre))),
+    buscarNombre(nombre) {
+      const clave = limpiar(nombre);
+      const sitios = deNombre(clave);
+      if (sitios.length > 0) return preferirEsquema(sitios);
+      // "_NM" (sin montar) lo escriben unos archivos sí y otros no, para la misma pieza
+      return preferirEsquema(deNombre(/_NM$/.test(clave) ? clave.replace(/_NM$/, '') : `${clave}_NM`));
+    },
     /** Búsqueda escrita a mano: exacta y, si no hay, cualquier texto que la contenga. */
     buscarTexto(texto) {
       const clave = limpiar(texto);

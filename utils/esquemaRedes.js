@@ -14,9 +14,10 @@ const SIMBOLO = '#0000ff';
 const UNION = '#ff00ff';
 const ROTULO = '#ff0000';
 const TEXTO_INTERIOR = '#004080';
+const SALIDA_AZUL = '#000040'; // POCO F7: la salida de hoja va en azul y el nombre sobre el cable, en rojo
 const TOL = 0.35;
 
-const REF = /^([A-Z]{1,4}\d{2,4})([A-Z]?)$/;
+const REF = /^([A-Z]{1,4}\d{2,4})(?:[A-Z]|-\d{1,2})?$/; // U901A o U3100-1: parte de un chip grande
 const NUM_PIN = /^([A-Z]{0,2}\d{1,3}|[AKGSD])$/;
 const BOLA = /^[A-Z]{1,2}\d{1,3}$/;
 const NOMBRE_RED = /^[A-Z0-9+][A-Z0-9_+\-./<>#]{1,30}$/i;
@@ -178,9 +179,17 @@ export function leerPagina({ textos, trazos }, piezas) {
   // --- Marcas: tierra (barras paralelas), alimentación (círculo) y salidas de hoja (galones inclinados) ---
   const recta = (s) => Math.abs(s[0][0] - s[1][0]) < 0.05 || Math.abs(s[0][1] - s[1][1]) < 0.05;
   const rectas = restoRojo.filter((s) => recta(s) && mide(s) < 9); // más largas son marcos de la hoja
-  const galones = restoRojo.filter((s) => !recta(s)).map(caja);
+  const inclinadas = restoRojo.filter((s) => !recta(s));
+  const galones = inclinadas.map(caja);
   const redondas = circulos.filter((b) => b.x2 - b.x1 < 2.5 && b.y2 - b.y1 < 2.5);
-  const barras = rectas.map(caja);
+  // El marco de una salida de hoja no es tierra: sus lados tocan la punta inclinada. Varias apiladas lo parecían.
+  const marco = new Set();
+  const puntas = inclinadas.flat();
+  for (let vuelta = 0; vuelta < 2; vuelta++) {
+    rectas.filter((s) => !marco.has(s) && s.some((p) => puntas.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.05)))
+      .forEach((s) => { marco.add(s); puntas.push(...s); });
+  }
+  const barras = rectas.filter((s) => !marco.has(s)).map(caja);
   const gm = juntarCajas(barras, 1.15);
   const tierras = new Map();
   barras.forEach((b, i) => {
@@ -230,7 +239,7 @@ export function leerPagina({ textos, trazos }, piezas) {
   const negro = (t) => t.color === '#000000' || !t.color;
   const numeros = T.filter((t) => !deRef.has(t) && negro(t) && NUM_PIN.test(t.texto));
   const redes = T.filter((t) => !deRef.has(t) && NOMBRE_RED.test(t.texto) && /[A-Z]/i.test(t.texto) && !NO_ES_RED.test(t.texto));
-  const rotulos = redes.filter((t) => t.color === ROTULO);
+  const rotulos = redes.filter((t) => t.color === ROTULO || t.color === SALIDA_AZUL);
   const nombres = redes.filter((t) => negro(t) && !BOLA.test(t.texto));
 
   const puestos = new Map();
@@ -250,24 +259,40 @@ export function leerPagina({ textos, trazos }, piezas) {
     } else if (!m.circulo) poner(nC + nP + i, 'GND', 1); // tierra dibujada sin rótulo
   });
 
-  const enGalon = (p) => galones.some((b) => dentro(p, b, 0.5));
+  // Alimentación dibujada como flecha hacia arriba, con su nombre en rojo encima de la punta
+  const bajoFlecha = ([x, y]) => [-1, 1].every((lado) => inclinadas.some((s) => {
+    const [pie, punta] = s[0][1] < s[1][1] ? s : [s[1], s[0]];
+    return Math.abs(punta[0] - x) < 0.3 && (pie[0] - x) * lado > 0.3 && punta[1] - pie[1] > 1 && pie[1] - y > -0.2 && pie[1] - y < 1;
+  }));
+  const enGalon = (p) => galones.some((b) => dentro(p, b, 0.5)) || bajoFlecha(p);
   const salidas = [
     ...cables.flatMap((s, i) => s.filter(enGalon).map((p) => ({ nodo: i, p }))),
     ...pines.flatMap((q, i) => (enGalon(q.fuera) ? [{ nodo: nC + i, p: q.fuera }] : []))
   ];
-  const deSalida = emparejar(salidas, rotulos, ({ p }, t) => {
+  salidas.forEach((s) => { s.flecha = bajoFlecha(s.p); });
+  const deSalida = emparejar(salidas, [...rotulos, ...nombres], ({ p, flecha }, t) => {
+    if (flecha && t.color === ROTULO && Math.abs(t.ux) > Math.abs(t.uy)) {
+      const sube = t.b.y1 - p[1];
+      const aLado = Math.max(0, t.b.x1 - p[0], p[0] - t.b.x2);
+      if (sube > 0 && sube < t.h * 2.5 && aLado < 0.5) return sube * 0.5 + Math.abs(cx(t.b) - p[0]) * 0.2;
+    }
     const vertical = Math.abs(t.uy) > Math.abs(t.ux);
     const desvio = vertical ? Math.abs(cx(t.b) - p[0]) : Math.abs(cy(t.b) - p[1]);
     const lejos = vertical ? Math.max(0, t.b.y1 - p[1], p[1] - t.b.y2) : Math.max(0, t.b.x1 - p[0], p[0] - t.b.x2);
-    return desvio > Math.max(1, t.h * 0.5) ? 99 : desvio * 4 + lejos * 0.2;
+    return desvio > Math.max(1, t.h * 0.5) ? 99 : desvio * 4 + lejos * 0.2 + (negro(t) ? 1 : 0);
   }, 9);
-  salidas.forEach(({ nodo }, i) => { if (deSalida.has(i)) poner(nodo, rotulos[deSalida.get(i)].texto, 2); });
+  salidas.forEach(({ nodo }, i) => {
+    if (!deSalida.has(i)) return;
+    const t = [...rotulos, ...nombres][deSalida.get(i)];
+    yaUsados.add(t);
+    poner(nodo, t.texto, 2);
+  });
 
-  nombres.forEach((t) => {
+  [...nombres, ...rotulos.filter((t) => t.color === ROTULO)].forEach((t) => {
     if (yaUsados.has(t)) return;
     const acostado = Math.abs(t.ux) > Math.abs(t.uy);
     let mejor = -1;
-    let d = 0.55;
+    let d = t.color === ROTULO ? Math.max(0.55, t.h * 0.55) : 0.55; // en rojo va algo más separado del cable
     cables.forEach((s, i) => {
       if (horizontal(s) !== acostado) return;
       const e = distancia([t.x, t.y], s);

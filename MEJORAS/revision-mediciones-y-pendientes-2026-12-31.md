@@ -142,7 +142,14 @@ Lee la identificación de los chips de radio (amplificadores, conmutadores) para
 - Una sola herramienta "Conector FPC" con panel de ajuste sobre la foto (`ModalAjusteConector.jsx`, `utils/fpcConnectorPresets.js`). Los peines guardados siguen abriendo y se pueden ajustar.
 - Foto: hasta 2560 px y 380 KB. Al pasar el límite del modelo, el espacio se reparte entre todas las fotos (`ajustarFotosAlLimite`, `lib/storageHelper.js`): 2 generales + 3 sectores, 1.428 KB, quedan en 920 KB.
 - Cambiar la foto ya no mueve las piezas: la placa conserva su medida (`ensamble.medidaFoto`, `utils/medidaFoto.js`) y un aviso deja volver a la anterior.
-- Sin corregir de la revisión siguiente: las barras.
+
+## Corregido el 01/01/2027: barras y orden del panel
+
+- Diagnóstico y Estudio: dos barras fijas de 74 px en total. Antes 236 px a 1366x768 y 280 px dibujando un conector. Medido a 1024, 1280, 1366, 1440 y 1600 px de ancho, sin desbordes.
+- Barras en `components/boardview/BarrasTrabajo.jsx`, `MenuFoto.jsx` y `MenuPistas.jsx`; menús en `components/ui/MenuBarra.jsx`.
+- Las herramientas de dibujo salen al dibujar y las de pistas al elegir una línea.
+- Panel de 330 px (se ensancha a 450): pieza, pin y línea, medición, ajustes y lista. A 1366x768 la medición se ve sin desplazar.
+- Quitados por repetidos: etiqueta de sector y cara, HOLD del panel y el aviso naranja "¿Esta foto es de una sección específica?". Esa función sigue en "Más", "Mover a otro sector".
 
 ## Revisión del 31/12/2026: foto, FPC, Detalles de selección y barras
 
@@ -178,3 +185,10 @@ Lee la identificación de los chips de radio (amplificadores, conmutadores) para
 - TooltipPad dice "Línea abierta" aunque el valor sano también sea OL.
 - No existe un campo para la medición con puntas invertidas.
 - Propuesta: HOLD graba valores bajos y 0.000; OL se confirma con botón o tecla, porque con las puntas al aire también marca OL; corto solo si cae a cerca de 0.000 y el sano no era así; tolerancia menor en valores bajos; segundo valor opcional "invertido", comparado solo con su igual.
+
+### Corregido el 01/01/2027: foto de muestra, peso de las mediciones y lectura de esquemas
+- Punto 11: un modelo sin foto se ve vacío; ya no aparece la placa de muestra. Las piezas y el área de trabajo no cambian de medida.
+- Las mediciones se guardan en un texto corto por pad. El Poco F7 con las cuatro escalas en todos los pads pasa de 1024 KB a 607 KB. Las placas guardadas antes se leen igual.
+- El .pcb y el esquema en PDF se pueden elegir juntos; manda el .pcb.
+- En esquemas OrCAD (POCO M3) algunas salidas de alimentación se leían como GND. El lector está corregido; la placa del POCO M3 guardada en línea hay que rehacerla desde su PDF (65 pads, sin mediciones ni cambios propios).
+- Sigue pendiente el punto 10 (Bandeja FPC inventada).

@@ -5,8 +5,10 @@ import { ArrowLeftRight, Check, Eye, FileText, Plus, X } from 'lucide-react';
 import { Barra, Boton, EstilosBase, Etiqueta, T } from '../ui/piezas';
 import { armarPartes, coincidencia, leerLineas, reconocerPdf, repartirPapeles, voltearPrincipal } from '../../utils/cargarPlanos';
 import { reflejar } from '../../utils/ensamblePlacas';
+import { sinLinea } from '../../utils/lineasPieza';
 
 const numero = (n) => n.toLocaleString('es');
+const padsConLinea = (componentes) => componentes.reduce((n, c) => n + c.pads.filter((p) => !sinLinea(p) && p.netName !== 'NC').length, 0);
 const cuantos = (n, uno, varios) => `${numero(n)} ${n === 1 ? uno : varios}`;
 
 /** Silueta de una cara, para comprobar de un vistazo que es la correcta. */
@@ -41,7 +43,7 @@ function Fila({ valor, children, color = T.valor, ejemplos = [] }) {
   );
 }
 
-export default function ModalCargarPlanos({ archivosIniciales, categoriaDe, sector, piezasActuales, onUsar, onVer, onCerrar }) {
+export default function ModalCargarPlanos({ archivosIniciales, categoriaDe, sector, piezasActuales, componentes, onUsar, onVer, onSoloEsquema, onCerrar }) {
   const [archivos, setArchivos] = useState(archivosIniciales);
   const [leido, setLeido] = useState(null); // { lista, plano, esquema, redes, errorLineas } de `archivos`
   const [avance, setAvance] = useState('');
@@ -120,6 +122,11 @@ export default function ModalCargarPlanos({ archivosIniciales, categoriaDe, sect
     if (l === listo.esquema) return ajeno ? ['aviso', 'No se usa'] : ['ok', 'Esquema'];
     return ['aviso', 'No se usa'];
   };
+  // Con una placa ya abierta, el PDF puede servir solo de esquema. Se propone si esa placa sabe más que el plano.
+  const documentoSolo = componentes.length === 0 ? null : listo ? (listo.esquema || listo.plano)?.archivo : archivos.length === 1 ? archivos[0] : null;
+  const lineasActuales = useMemo(() => padsConLinea(componentes), [componentes]);
+  const lineasNuevas = useMemo(() => (principal ? padsConLinea(principal.placa.componentes) : 0), [principal]);
+  const mejorSolo = Boolean(documentoSolo) && lineasActuales > lineasNuevas;
   const entregar = (accion) => accion({
     nombre: listo.plano.archivo.name,
     plano: listo.plano,
@@ -172,8 +179,10 @@ export default function ModalCargarPlanos({ archivosIniciales, categoriaDe, sect
             {!listo && <span style={{ color: T.suave }}>{avance || 'Abriendo los PDF...'}</span>}
             {listo && !listo.plano && (
               <span style={{ color: T.aviso }}>
-                {listo.esquema
-                  ? 'Falta el plano: el PDF que muestra las piezas en su sitio. Si la placa ya está creada, cierra esta ventana y usa "Líneas del esquema".'
+                {listo.esquema && componentes.length > 0
+                  ? 'Este PDF no trae el plano. Para usarlo con la placa que ya tienes abierta, pulsa "Usar solo como esquema".'
+                  : listo.esquema
+                  ? 'Falta el plano: el PDF que muestra las piezas en su sitio. Si la placa ya está creada, ábrela antes en su sector.'
                   : 'Agrega el plano de la placa y, si lo tienes, su esquema.'}
               </span>
             )}
@@ -213,6 +222,7 @@ export default function ModalCargarPlanos({ archivosIniciales, categoriaDe, sect
                 {ajeno && listo.esquema !== listo.plano && <p style={{ margin: '8px 0 0', color: T.aviso }}>El esquema parece de otro equipo: solo coincide el {Math.round(coinciden * 100)} % de las piezas. No se usará.</p>}
                 {principal.placa.sinContorno && <p style={{ margin: '8px 0 0', color: T.suave }}>{'El plano no trae el borde de la placa: se pone un rectángulo. Calca el real después con "Contorno PCB".'}</p>}
                 {sueltas.length > 0 && <p style={{ margin: '8px 0 0', color: T.aviso }}>{sueltas.map((p) => p.titulo).join(', ')}: no {sueltas.length === 1 ? 'encaja' : 'encajan'} con esta placa y no se {sueltas.length === 1 ? 'guardará' : 'guardarán'}{'. Para verlas, pulsa "Solo ver".'}</p>}
+                {mejorSolo && <p style={{ margin: '8px 0 0', color: T.ok }}>La placa que tienes abierta es más completa: {numero(lineasActuales)} pads con línea; la de este PDF tendría {numero(lineasNuevas)}. Conviene usar el PDF solo como esquema.</p>}
                 {piezasActuales > 0 && <p style={{ margin: '8px 0 0', color: T.aviso }}>El sector {sector} ya tiene {cuantos(piezasActuales, 'pieza', 'piezas')}: al usar esta placa se reemplazan.</p>}
               </>
             )}
@@ -222,7 +232,8 @@ export default function ModalCargarPlanos({ archivosIniciales, categoriaDe, sect
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', height: '40px', padding: '0 12px', flexShrink: 0, borderTop: `1px solid ${T.borde}` }}>
           <Boton onClick={onCerrar}>Cancelar</Boton>
           <Boton icono={Eye} disabled={!principal} etiqueta="Abrirla como vista temporal, sin tocar el modelo" onClick={() => entregar(onVer)}>Solo ver</Boton>
-          <Boton icono={Check} tono="primario" disabled={!principal} onClick={() => entregar(onUsar)}>Usar en este modelo</Boton>
+          <Boton icono={Check} tono={mejorSolo ? undefined : 'primario'} disabled={!principal} onClick={() => entregar(onUsar)}>{piezasActuales > 0 ? 'Reemplazar la placa' : 'Usar en este modelo'}</Boton>
+          {componentes.length > 0 && <Boton icono={FileText} tono={mejorSolo ? 'primario' : undefined} disabled={!documentoSolo} etiqueta="Ver este PDF junto a la placa abierta, sin cambiarla" onClick={() => onSoloEsquema(documentoSolo)}>Usar solo como esquema</Boton>}
         </div>
       </div>
     </div>
