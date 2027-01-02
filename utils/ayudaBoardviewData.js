@@ -178,6 +178,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     pasos: [
       'En Modo Consulta, cambia el conmutador "2D | 3D" a "3D". Inicia automáticamente en Modo Bitmap.',
       'Usa clic izquierdo y arrastra para rotar 360°, rueda del mouse para zoom y clic derecho para desplazar. El arrastre responde igual en la Cara A y en la Cara B, y no se detiene al quedar la placa de frente. Si pierdes la orientación, pulsa "Cara A" o "Cara B".',
+      'En 3D la cara se cambia solo con "Cara A", "Cara B" y "Dar la vuelta" de la barra inferior. Los botones Cara A y Cara B de arriba son de la vista 2D y se ocultan en 3D; el número que llevan es la cantidad de piezas de esa cara. El selector de placa sigue arriba en las dos vistas.',
       'En la barra inferior 3D alterna "Montado | Rayos X | Solo pads" para ver el encapsulado opaco con su disco blanco Pin 1, traslúcido con todas sus aristas marcadas y los balls visibles debajo (clicables), o levantado mostrando solo los pads sobre la PCB. "Solo pads" también quita la carcasa de los conectores.',
       'Haz clic sobre cualquier pad, ball BGA, lug de conector, TestPoint o extremo de resistencia/capacitor para iluminar únicamente los terminales de esa línea en rojo coral (#ef4444).',
       'La píldora superior muestra siempre el nombre de la línea activa y el total de puntos; pulsa su botón × para limpiar la selección.'
@@ -196,6 +197,7 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       '"Ver": hilos, aspecto de los integrados, bordes, nombres y todas las caras.',
       '"Foto": mostrar, opacidad, subir, usar un enlace o eliminar la foto de la cara que ves o la imagen del esquema.',
       '"Más" (Estudio): crear desde PDF/CAD, placa demo, líneas del esquema, secuencias, bandeja FPC, clonar en matriz, intercambiar caras y mover a otro sector.',
+      'La bandeja FPC aparece solo si el modelo tiene conectores en Planos FPC, o un FPC Batería con mediciones, fotos o pines cambiados por ti.',
       'Al pulsar "Dibujar", la segunda barra muestra solo los tipos de pieza. Vuelve con "Terminar" o Esc.',
       'Al elegir una línea, su nombre aparece en la segunda barra. En Estudio, púlsalo para ver las herramientas de pistas.',
       'En el panel el orden es: pieza, pin con su línea, medición, ajustes de la pieza y lista de piezas. Los dos últimos se pliegan y el navegador recuerda cómo los dejaste.',
@@ -584,7 +586,27 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
       'Cambia al modo "Diagnóstico" en la cabecera superior (tus valores sanos quedan protegidos y las mediciones de prueba se guardan solo en tu navegador).',
       'Guardar nunca convierte una medición de prueba en valor sano. Si la placa medida estaba buena, abre "Pruebas" en Diagnóstico y usa "Pasar a Placa Buena", o "Son de placa buena" en el aviso que aparece al guardar en Estudio (este último solo rellena los valores sanos vacíos).',
       'Selecciona la escala activa (Diodo, Voltio, µA u Ohmio) coincidiendo con el dial de tu multímetro.',
-      'Usa "Medir en Orden" y las teclas ← / → para avanzar pad por pad y detectar cortos o líneas alteradas en tiempo real.'
+      'Usa "Medir en Orden" y las teclas ← / → para avanzar pad por pad y detectar cortos o líneas alteradas en tiempo real. Puedes medir toda la cara o solo un recorrido guardado (ver "Recorridos").'
+    ]
+  },
+  {
+    id: 'recorridos-medicion',
+    titulo: 'Recorridos: medir solo los pads que elijas, en tu orden',
+    categoria: 'diagnostico',
+    modos: ['Estudio', 'Diagnóstico'],
+    atajos: ['←', '→', 'Esc'],
+    tags: ['recorrido', 'ruta', 'orden', 'secuencia de medicion', 'medir en orden', 'lista', 'elegir pads', 'conector', 'chip', 'pieza entera', 'carga', 'numerar', 'toda la cara'],
+    resumen: 'Guarda con nombre los pads que siempre mides y su orden. "Medir en Orden" recorre solo esos, sin pasar por toda la cara.',
+    pasos: [
+      'En Estudio abre "Medir en Orden" y pulsa "Nuevo recorrido". Ponle nombre, por ejemplo "Carga".',
+      'Pulsa los pads en la placa en el orden en que los vas a medir: cada uno muestra su número. Otro clic en el mismo lo quita. Para un chip o conector completo, elige la pieza y pulsa "Añadir entera".',
+      'Cambia el orden con las flechas, o escribe otro número en la posición. GND y NC no se añaden.',
+      'Pulsa "Guardar" en la ventana y después "Guardar placa" para tenerlo en línea. Puedes crear varios por placa.',
+      'En Diagnóstico abre "Medir en Orden" y elige el recorrido. Empieza por su primer pad pendiente, graba con HOLD y pasa al siguiente. Si el siguiente está en la otra cara, la vista cambia sola.',
+      '"Toda la Cara" mide como siempre: todos los pads de la cara que ves, en el orden en que se crearon.',
+      'Para volver a medir pads que ya tienen valor, desmarca "Saltar medidos" o pulsa "Reiniciar desde Pad 1".',
+      'El lápiz edita un recorrido y la papelera lo borra; las mediciones se conservan. Si borras una pieza de la placa, sus pads se saltan.',
+      'Un recorrido lleva pads de una sola placa: la placa superior y la subplaca tienen los suyos.'
     ]
   },
   {

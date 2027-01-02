@@ -12,6 +12,7 @@ import { CasillaMenu, Elegir, GrupoMenu, MenuBarra, OpcionMenu, SeparadorMenu } 
 import { FPC_CONNECTOR_PRESETS } from '../../utils/fpcConnectorPresets';
 import ResultadosBusqueda from './ResultadosBusqueda';
 import MenuPistas from './MenuPistas';
+import MenuRecorridos from './MenuRecorridos';
 
 const CARAS = ['A', 'B'];
 const VISTAS = [{ id: 'placa', label: 'Placa' }, { id: 'placa_esquema', label: 'Placa + esquema' }, { id: 'esquema', label: 'Esquema' }];
@@ -323,10 +324,7 @@ export function BarraHerramientas({ herramienta, dibujo, historial, ver, menuFot
               icono={Zap} activo={medicion.hold} onClick={medicion.onHold} style={{ flexShrink: 0 }}
               etiqueta="HOLD graba solo cuando la lectura se queda quieta. OL no se graba solo: confírmalo con el botón o la tecla O."
             >HOLD</Boton>
-            <Boton
-              icono={Play} activo={medicion.enOrden} onClick={medicion.onEnOrden} style={{ flexShrink: 0 }}
-              etiqueta={medicion.enOrden ? 'Volver al pad que toca (Esc para terminar)' : 'Medir en Orden: recorre los pads en el orden en que se crearon'}
-            ><span className="bt-texto">Medir en Orden</span></Boton>
+            <MenuRecorridos {...medicion.recorridos} />
           </>
         )}
       </Barra>

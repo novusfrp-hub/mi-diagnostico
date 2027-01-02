@@ -51,7 +51,7 @@ export default function AvisoReemplazar({ nombre, sectores, onAceptar, onCancela
             ))}
           </tbody>
         </table>
-        <p id="reemplazar-texto" style={{ margin: '0 0 16px', color: T.suave }}>Se pierden las piezas, mediciones, pistas y secuencias que tienen ahora esos sectores.</p>
+        <p id="reemplazar-texto" style={{ margin: '0 0 16px', color: T.suave }}>Se pierden las piezas, mediciones, recorridos, pistas y secuencias que tienen ahora esos sectores.</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px' }}>
           <Boton onClick={onCancelar}>Cancelar</Boton>
           <Boton icono={Replace} tono="primario" onClick={onAceptar}>Reemplazar</Boton>

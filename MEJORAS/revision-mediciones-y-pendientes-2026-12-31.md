@@ -203,3 +203,17 @@ Lee la identificación de los chips de radio (amplificadores, conmutadores) para
 - Los conectores de dos filas se ven como FPC en 3D; antes se descartaban los de contactos cortos con filas separadas. No hace falta rehacer la placa.
 - La pregunta "¿Reemplazar?" es ahora una ventana de la aplicación que compara piezas actuales y nuevas.
 - Queda: en el POCO M3, J1701-J1704 (contactos de la SIM) y J2501 (jack de audio) solo ocupan el sitio de su nombre.
+
+### Corregido el 02/01/2027: bandeja FPC inventada y caras en 3D (publicado)
+- Punto 10: el conector de batería de ejemplo ya no llega a Board View ni cuenta como dato en la librería. Aparece si tiene mediciones, foto o pines cambiados (`utils/bateriaFpc.js`). La pestaña FPC Batería sigue igual.
+- Revisado con los 29 modelos guardados: solo el ZTE Blade A51 tiene pines propios, y se conserva.
+- En 3D se ocultan los botones Cara A y Cara B de arriba; la cara se cambia en la barra inferior.
+- Falta ver en Estudio, con sesión iniciada, que la bandeja ya no sale.
+- Con esto quedan corregidos los puntos 1 a 12. Sigue: recorridos de medición (sección 3).
+
+### Hecho el 02/01/2027: recorridos de medición (publicado)
+- Estudio: "Medir en Orden", "Nuevo recorrido". Los pads se eligen con clic, o se añade una pieza entera; se ordenan y se les pone nombre. Varios por placa y con pads de las dos caras.
+- Diagnóstico: se elige el recorrido y solo se miden esos pads, en su orden. "Toda la Cara" sigue como antes.
+- Se guardan con la placa en `ensamble.recorridos` (`utils/recorridos.js`). Las placas sin recorridos no cambian.
+- Probado con una placa de ejemplo y lecturas simuladas. Falta con el UT61E+ real y guardando en línea con sesión.
+- Sigue: mediciones separadas por equipo reparado (sección 3).

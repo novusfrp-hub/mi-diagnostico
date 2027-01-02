@@ -31,6 +31,7 @@ import MultimetroMiniHUD from '../components/MultimetroMiniHUD';
 import MarshallSuiteDualHUD from '../components/MarshallSuiteDualHUD';
 import ModalAyudaDocs from '../components/boardview/ModalAyudaDocs';
 import { esCorreoSuperAdmin } from '../utils/rolesUsuario';
+import { bateriaEnUso } from '../utils/bateriaFpc';
 import CatalogoEquipos, { MenuCategorias } from '../components/boardview/CatalogoEquipos';
 import ModalEquipo from '../components/boardview/ModalEquipo';
 import { cambiosDeEquipo, categoriaDeEquipo, datosCategoria, idParaEquipo, mismaMarca } from '../utils/categoriasEquipo';
@@ -3397,7 +3398,7 @@ export default function AppDiagnostico() {
                           const tieneSectoresBv = !!(mod.boardviewSectores && Object.values(mod.boardviewSectores).some(s => s && ((s.componentes && s.componentes.length > 0) || s.imagenCaraA || s.imagenCaraB)));
                           const tieneBoardview = !!(mod.boardviewComponentes?.length || tieneSectoresBv || mod.boardviewImagenPlaca || mod.imgPlaca);
                           const tieneFpc = !!(mod.fpcs?.length);
-                          const tieneBateria = !!(mod.fpcBateria?.pines?.length);
+                          const tieneBateria = bateriaEnUso(mod.fpcBateria);
                           const tieneIc = !!(mod.ics?.length);
                           const esActivo = modeloActivo?.id === mod.id;
 
@@ -4904,7 +4905,7 @@ export default function AppDiagnostico() {
                 sectorInicial={sectorInicialBoardviewOverride || modeloActivo.boardviewSector || 'Placa Completa'}
                 imagenEsquemaInicial={modeloActivo.boardviewImagenEsquema || modeloActivo.imgEsquema}
                 fpcs={modeloActivo?.fpcs || []}
-                fpcBateria={modeloActivo?.fpcBateria || null}
+                fpcBateria={bateriaEnUso(modeloActivo?.fpcBateria) ? modeloActivo.fpcBateria : null}
                 usbConectado={usbConectado}
                 onConectarUsb={conectarMultimetroUSB}
                 onDesconectarUsb={desconectarMultimetroUSB}

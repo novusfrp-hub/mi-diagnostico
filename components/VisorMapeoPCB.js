@@ -113,6 +113,9 @@ import ResultadosBusqueda from './boardview/ResultadosBusqueda';
 import MarcasMedicion from './boardview/MarcasMedicion';
 import MedicionInvertida from './boardview/MedicionInvertida';
 import useAutoHold from './boardview/useAutoHold';
+import EditorRecorrido from './boardview/EditorRecorrido';
+import MarcasRecorrido from './boardview/MarcasRecorrido';
+import { agregarPieza, alternarPunto, clavePunto, conRecorrido, esPadSinMedida, moverPunto, puntosDe, sinRecorrido } from '../utils/recorridos';
 import { COLOR_PAD_MEDIDO, escalaDeLectura, evaluarPad, hayMedicion, lecturaCoincide, lecturaEnUnidadBase } from '../utils/estadoMedicion';
 import { medidaAlSoltar, radioPad, recuadroDibujo, redondear2 } from '../utils/medidasDibujo';
 import AgujerosPlaca from './boardview/AgujerosPlaca';
@@ -168,7 +171,6 @@ const TEXTO_HOLD = {
   guardado: 'Guardado. Levanta las puntas'
 };
 
-const esPadSinMedida = (pad) => ['GND', 'NC'].includes(normalizarNetName(pad.tipo)) || ['GND', 'NC'].includes(normalizarNetName(pad.netName));
 
 // Al cambiar de línea, la lectura invertida anterior ya no vale
 const SIN_INVERTIDA = (pad) => ({
@@ -548,6 +550,9 @@ export default function VisorMapeoPCB({
   // --- Estados para Medición Guiada Robusta ---
   const [modoMedicionGuiada, setModoMedicionGuiada] = useState(false);
   const [soloPadsPendientes, setSoloPadsPendientes] = useState(true);
+  const [recorridoId, setRecorridoId] = useState(null); // recorrido que se mide; null = toda la cara
+  const [borradorRecorrido, setBorradorRecorrido] = useState(null); // { id, nombre, puntos, sector } mientras se arma en Estudio
+  const editandoRecorrido = Boolean(puedeEditarMapa && borradorRecorrido?.sector === sectorPlaca);
   const [avisoHudInline, setAvisoHudInline] = useState(null);
 
   // --- Estados para Bandeja Visual de Pines FPC ---
@@ -1074,7 +1079,19 @@ export default function VisorMapeoPCB({
   const pedirReemplazo = (datos) => new Promise((resolve) => {
     setPorReemplazar({ ...datos, responder: (acepta) => { setPorReemplazar(null); resolve(acepta); } });
   });
+  // Un recorrido a medias se perdería al cerrar y no entraría al guardar la placa: se avisa antes
+  const hayRecorridoAMedias = () => {
+    if (!borradorRecorrido?.puntos.length) return false;
+    setAvisoHudInline({
+      tipo: 'aviso',
+      texto: editandoRecorrido
+        ? 'Hay un recorrido sin terminar: pulsa Guardar o Cancelar en su ventana.'
+        : `Hay un recorrido sin terminar en "${borradorRecorrido.sector}": ábrelo en Estudio y pulsa Guardar o Cancelar.`
+    });
+    return true;
+  };
   const cerrarVisor = () => {
+    if (hayRecorridoAMedias()) return;
     if (!aceptaDescartarTemporal('Cerrar')) return;
     if (puedeEditar && onGuardar && (cambiosPendientes || sinEmitirRef.current)) setAvisoSinGuardar(true);
     else onCerrar();
@@ -1472,6 +1489,7 @@ export default function VisorMapeoPCB({
 
   const avanzarRef = useRef(null);
   const retrocederRef = useRef(null);
+  const escRecorridoRef = useRef(null);
   const moverConTecladoRef = useRef(null);
   const cancelarArrastreRef = useRef(null);
   const guardarManualRef = useRef(null);
@@ -1627,6 +1645,8 @@ export default function VisorMapeoPCB({
           setPadOrigenConexion(null);
         } else if (pinFpcActivoParaVincularRef.current) {
           setPinFpcActivoParaVincular(null);
+        } else if (escRecorridoRef.current) {
+          escRecorridoRef.current();
         } else if (modoMedicionGuiadaRef.current) {
           setModoMedicionGuiada(false);
           setAvisoHudInline(null);
@@ -2661,7 +2681,7 @@ export default function VisorMapeoPCB({
   };
 
   // --- Selección múltiple (Ctrl + clic, Ctrl + arrastrar en el fondo) ---
-  const seleccionPosible = puedeEditarMapa && tool === 'select' && !modoMedicionGuiada &&
+  const seleccionPosible = puedeEditarMapa && tool === 'select' && !modoMedicionGuiada && !editandoRecorrido &&
     !modoFusionPadOrigen && !modoConectarPistas && !pinFpcActivoParaVincular;
   // Se descarta al cambiar de herramienta o de modo, o al seleccionar una pieza por otra vía (buscador, lista)
   if (seleccionGuardada.length > 0 && (!seleccionPosible || selectedCompId)) setSeleccionMultiple([]);
@@ -2928,7 +2948,7 @@ export default function VisorMapeoPCB({
 
   // Ajuste fino con teclado. Devuelve false si no hay nada que mover, y la tecla conserva su uso normal.
   const moverConTeclado = (dx, dy, soloPad) => {
-    if (!puedeEditarMapa || modoMedicionGuiada || tool !== 'select' || arrastreRef.current || !svgRef.current) return false;
+    if (!puedeEditarMapa || modoMedicionGuiada || editandoRecorrido || tool !== 'select' || arrastreRef.current || !svgRef.current) return false;
     if (grupoSoloLinea) return false;
     if (seleccionMultiple.length > 0) {
       const claveGrupo = JSON.stringify(seleccionMultiple);
@@ -3954,37 +3974,22 @@ export default function VisorMapeoPCB({
   useEffect(() => { navegarPadLineaRef.current = navegarPadLinea; }, [navegarPadLinea]);
 
   // Lista ordenada de pads medibles en la cara activa (excluye GND y NC)
-  const padsMediblesCaraActual = useMemo(() => {
-    const lista = [];
+  const aMedir = useCallback((comp, pad) => {
     // En Estudio se graba el valor sano; en Diagnóstico, la medición de prueba
-    const propGrabada = puedeEditarMapa ? getPropSano(activeScale) : getPropActual(activeScale);
-    const compsCara = componentes.filter(c => (c.cara || 'A') === caraPlaca);
+    const val = pad[puedeEditarMapa ? getPropSano(activeScale) : getPropActual(activeScale)];
+    return { compId: comp.id, padId: pad.id, comp, pad, netName: pad.netName || '---', medido: hayMedicion(val) };
+  }, [activeScale, puedeEditarMapa]);
+  const padsMediblesCaraActual = useMemo(() => componentes
+    .filter(c => (c.cara || 'A') === caraPlaca)
+    .flatMap(comp => comp.pads.filter(pad => !esPadSinMedida(pad)).map(pad => aMedir(comp, pad))), [componentes, caraPlaca, aMedir]);
 
-    compsCara.forEach(comp => {
-      comp.pads.forEach(pad => {
-        const netNorm = normalizarNetName(pad.netName);
-        const tipoNorm = normalizarNetName(pad.tipo);
-        const esGnd = netNorm === 'GND' || tipoNorm === 'GND';
-        const esNc = netNorm === 'NC' || tipoNorm === 'NC';
-
-        if (!esGnd && !esNc) {
-          const val = pad[propGrabada];
-          const medido = val !== undefined && val !== null && val !== '' && val !== '---';
-          lista.push({
-            compId: comp.id,
-            padId: pad.id,
-            comp,
-            pad,
-            compNombre: comp.nombre,
-            netName: pad.netName || '---',
-            medido,
-            valorActual: val || '---'
-          });
-        }
-      });
-    });
-    return lista;
-  }, [componentes, caraPlaca, activeScale, puedeEditarMapa]);
+  // Lo que recorre "Medir en Orden": los pads del recorrido elegido, de cualquier cara, o todos los de esta
+  const recorridoActivo = (modoMedicionGuiada && ensamble?.recorridos?.find(r => r.id === recorridoId)) || null;
+  const puntosRecorrido = useMemo(() => (recorridoActivo ? puntosDe(recorridoActivo.puntos, componentes) : []), [recorridoActivo, componentes]);
+  const padsPorMedir = useMemo(
+    () => (recorridoActivo ? puntosRecorrido.map(({ comp, pad }) => aMedir(comp, pad)) : padsMediblesCaraActual),
+    [recorridoActivo, puntosRecorrido, padsMediblesCaraActual, aMedir]
+  );
 
   // Sincronizar el campo de texto local de medición actual cuando cambia el pad o la escala
   useEffect(() => {
@@ -4060,6 +4065,10 @@ export default function VisorMapeoPCB({
     if (!conjunto) return;
     const destino = conjunto.caras.find(c => c.id === id);
     if (!destino) return;
+    if (editandoRecorrido && destino.placa !== claveActiva) {
+      setAvisoHudInline({ tipo: 'aviso', texto: 'Ese pad es de otra placa. Un recorrido solo lleva pads de la placa donde se crea.' });
+      return;
+    }
     const { k, dx, dy } = pasoEntreCaras(destino, conjunto.activa);
     const z = zoomRef.current;
     const pos = posicionRef.current;
@@ -4073,6 +4082,7 @@ export default function VisorMapeoPCB({
     setSelectedCompId(hallazgo?.comp.id ?? null);
     setSelectedPadId(hallazgo ? (hallazgo.pad?.id ?? hallazgo.comp.pads[0]?.id ?? null) : null);
     if (hallazgo && !esModoVista) setSidebarAbierto(true);
+    if (editandoRecorrido && hallazgo?.pad) marcarEnRecorrido(hallazgo.comp, hallazgo.pad);
   };
   // Botones Cara A / Cara B: con todas las caras a la vista, acerca la elegida
   const mostrarCara = (cara) => {
@@ -4109,8 +4119,8 @@ export default function VisorMapeoPCB({
   // Auto-avance inteligente en orden de creación omitiendo GND/NC con opción de saltar medidos
   // lineaMedida: la que se acaba de grabar en todos sus pads; esos ya no hay que medirlos
   const avanzarSiguientePadMedicion = useCallback((lineaMedida = null) => {
-    if (padsMediblesCaraActual.length === 0) return;
-    const idxActual = padsMediblesCaraActual.findIndex(
+    if (padsPorMedir.length === 0) return;
+    const idxActual = padsPorMedir.findIndex(
       item => item.compId === selectedCompId && item.padId === selectedPadId
     );
 
@@ -4119,18 +4129,18 @@ export default function VisorMapeoPCB({
     if (soloPadsPendientes) {
       // Buscar el siguiente pad pendiente (no medido), sin ciclar sobre el pad que se acaba de medir
       const yaMedida = (item) => typeof lineaMedida === 'string' && normalizarNetName(item.netName) === lineaMedida;
-      for (let i = 1; i < padsMediblesCaraActual.length + (idxActual === -1 ? 1 : 0); i++) {
-        const nextIdx = (idxActual + i) % padsMediblesCaraActual.length;
-        if (!padsMediblesCaraActual[nextIdx].medido && !yaMedida(padsMediblesCaraActual[nextIdx])) {
-          siguiente = padsMediblesCaraActual[nextIdx];
+      for (let i = 1; i < padsPorMedir.length + (idxActual === -1 ? 1 : 0); i++) {
+        const nextIdx = (idxActual + i) % padsPorMedir.length;
+        if (!padsPorMedir[nextIdx].medido && !yaMedida(padsPorMedir[nextIdx])) {
+          siguiente = padsPorMedir[nextIdx];
           break;
         }
       }
     } else {
-      if (idxActual !== -1 && idxActual < padsMediblesCaraActual.length - 1) {
-        siguiente = padsMediblesCaraActual[idxActual + 1];
+      if (idxActual !== -1 && idxActual < padsPorMedir.length - 1) {
+        siguiente = padsPorMedir[idxActual + 1];
       } else if (idxActual === -1) {
-        siguiente = padsMediblesCaraActual[0];
+        siguiente = padsPorMedir[0];
       }
     }
 
@@ -4142,26 +4152,26 @@ export default function VisorMapeoPCB({
     } else {
       setAvisoHudInline({
         tipo: 'exito',
-        texto: ' ¡Todos los pads pendientes han sido medidos!'
+        texto: recorridoActivo ? `Recorrido "${recorridoActivo.nombre}" terminado.` : ' ¡Todos los pads pendientes han sido medidos!'
       });
     }
-  }, [padsMediblesCaraActual, selectedCompId, selectedPadId, soloPadsPendientes]);
+  }, [padsPorMedir, selectedCompId, selectedPadId, soloPadsPendientes, caraPlaca, recorridoActivo]);
 
   // Retroceder al pad anterior en la secuencia
   const retrocederPadMedicion = useCallback(() => {
-    if (padsMediblesCaraActual.length === 0) return;
-    const idxActual = padsMediblesCaraActual.findIndex(
+    if (padsPorMedir.length === 0) return;
+    const idxActual = padsPorMedir.findIndex(
       item => item.compId === selectedCompId && item.padId === selectedPadId
     );
 
     if (idxActual > 0) {
-      const anterior = padsMediblesCaraActual[idxActual - 1];
+      const anterior = padsPorMedir[idxActual - 1];
       setSelectedCompId(anterior.compId);
       setSelectedPadId(anterior.padId);
       centrarEnComponente(anterior.comp, anterior.padId);
       setAvisoHudInline(null);
     }
-  }, [padsMediblesCaraActual, selectedCompId, selectedPadId]);
+  }, [padsPorMedir, selectedCompId, selectedPadId, caraPlaca]);
 
   useEffect(() => {
     avanzarRef.current = avanzarSiguientePadMedicion;
@@ -4226,7 +4236,7 @@ export default function VisorMapeoPCB({
   }, [guardarLectura, puntasInvertidas]);
 
   const { estado: estadoHold, retener: retenerHold } = useAutoHold({
-    activo: autoHoldActivo && !esModoVista,
+    activo: autoHoldActivo && !esModoVista && !editandoRecorrido, // al elegir pads para un recorrido no se graba nada
     valor: lecturaEnVivo,
     unidad: unidadLectura,
     modo: modoLectura,
@@ -4261,49 +4271,106 @@ export default function VisorMapeoPCB({
       : {};
   });
 
-  // Iniciar o reanudar medición secuencial en orden
-  const iniciarMedicionGuiada = () => {
-    if (padsMediblesCaraActual.length === 0) {
-      setAvisoHudInline({ tipo: 'aviso', texto: 'No hay pads medibles en esta cara de la placa.' });
+  const irAPunto = (item) => {
+    setSelectedCompId(item.compId);
+    setSelectedPadId(item.padId);
+    centrarEnComponente(item.comp, item.padId);
+  };
+
+  // Iniciar o reanudar la medición en orden: toda la cara (id null) o un recorrido
+  const iniciarMedicionGuiada = (id = null) => {
+    const recorrido = ensamble?.recorridos?.find(r => r.id === id) || null;
+    const lista = recorrido ? puntosDe(recorrido.puntos, componentes).map(({ comp, pad }) => aMedir(comp, pad)) : padsMediblesCaraActual;
+    if (lista.length === 0) {
+      setAvisoHudInline({
+        tipo: 'aviso',
+        texto: recorrido ? `Los pads de "${recorrido.nombre}" ya no están en la placa.` : 'No hay pads medibles en esta cara de la placa.'
+      });
       return;
     }
 
+    const yaEnCurso = modoMedicionGuiada && (recorridoActivo?.id ?? null) === (recorrido?.id ?? null);
+    setRecorridoId(recorrido?.id ?? null);
     setModoMedicionGuiada(true);
     setAutoHoldActivo(true);
     setAvisoHudInline(null);
     setPinFpcActivoParaVincular(null);
 
-    // 1. Si el pad actualmente seleccionado es medible, enfocarlo y mantener el punto actual
-    const idxActual = padsMediblesCaraActual.findIndex(
-      item => item.compId === selectedCompId && item.padId === selectedPadId
-    );
-    if (idxActual !== -1) {
-      centrarEnComponente(padsMediblesCaraActual[idxActual].comp, selectedPadId);
+    // 1. Seguir en el pad elegido. Un recorrido recién abierto empieza por su primer pad pendiente
+    const primerPendiente = lista.find(item => !item.medido);
+    const actual = lista.find(item => item.compId === selectedCompId && item.padId === selectedPadId);
+    if (actual && (!recorrido || (yaEnCurso && primerPendiente))) {
+      centrarEnComponente(actual.comp, selectedPadId);
       return;
     }
 
-    // 2. Si no, seleccionar el primer pad sin medición (!medido)
-    const primerPendiente = padsMediblesCaraActual.find(item => !item.medido);
+    // 2. Si no, el primer pad sin medición
     if (primerPendiente) {
-      setSelectedCompId(primerPendiente.compId);
-      setSelectedPadId(primerPendiente.padId);
-      centrarEnComponente(primerPendiente.comp, primerPendiente.padId);
+      irAPunto(primerPendiente);
       return;
     }
 
-    // 3. Si todos están medidos, avisar inline en el HUD ofreciendo reiniciar desde el pad 1 (sin window.confirm)
+    // 3. Todos medidos: ofrecer empezar otra vez desde el primero
     setAvisoHudInline({
       tipo: 'completado',
       texto: '¡Todos los pads ya tienen medición!',
       accionLabel: 'Reiniciar desde Pad 1',
       onAccion: () => {
-        setSelectedCompId(padsMediblesCaraActual[0].compId);
-        setSelectedPadId(padsMediblesCaraActual[0].padId);
-        centrarEnComponente(padsMediblesCaraActual[0].comp, padsMediblesCaraActual[0].padId);
+        irAPunto(lista[0]);
         setAvisoHudInline(null);
       }
     });
   };
+
+  // Armar un recorrido en Estudio. Nada se guarda en la placa hasta pulsar Guardar en su ventana
+  const puntosBorrador = useMemo(() => (editandoRecorrido ? puntosDe(borradorRecorrido.puntos, componentes) : []), [editandoRecorrido, borradorRecorrido, componentes]);
+  const cambiarPuntos = (cambio) => setBorradorRecorrido(prev => (prev ? { ...prev, puntos: cambio(prev.puntos) } : prev));
+  const abrirRecorrido = (recorrido = null) => {
+    if (hayRecorridoAMedias()) return;
+    setModoMedicionGuiada(false);
+    setTool('select');
+    setDrawingStep(0);
+    setModoConectarPistas(false);
+    setPadOrigenConexion(null);
+    setModoFusionPadOrigen(null);
+    setPinFpcActivoParaVincular(null);
+    setPanelSecuenciasAbierto(false);
+    setAvisoHudInline(null);
+    setBorradorRecorrido(recorrido
+      ? { ...recorrido, sector: sectorPlaca }
+      : { id: `r${Date.now().toString(36)}`, nombre: `Recorrido ${(ensamble?.recorridos?.length || 0) + 1}`, puntos: [], sector: sectorPlaca });
+  };
+  const marcarEnRecorrido = (comp, pad) => {
+    setSelectedCompId(comp.id);
+    setSelectedPadId(pad.id);
+    setPiezaEntera(null);
+    if (esPadSinMedida(pad)) {
+      setAvisoHudInline({ tipo: 'aviso', texto: 'GND y NC no se miden: no se añaden al recorrido.' });
+      return;
+    }
+    setAvisoHudInline(null);
+    cambiarPuntos(puntos => alternarPunto(puntos, clavePunto(comp, pad)));
+  };
+  const guardarRecorrido = () => {
+    const nombre = borradorRecorrido.nombre.trim() || 'Recorrido';
+    edicionMapaRealizadaRef.current = true;
+    setEnsamble(prev => conRecorrido(prev, { id: borradorRecorrido.id, nombre, puntos: puntosBorrador.map(p => p.clave) }));
+    setBorradorRecorrido(null);
+    setAvisoHudInline({ tipo: 'exito', texto: `Recorrido "${nombre}" listo. Pulsa "Guardar placa" para tenerlo en línea.` });
+  };
+  const borrarRecorrido = (recorrido) => {
+    if (!window.confirm(`¿Borrar el recorrido "${recorrido.nombre}"? Las mediciones de sus pads se conservan.`)) return;
+    if (recorridoActivo?.id === recorrido.id) setModoMedicionGuiada(false);
+    if (borradorRecorrido?.id === recorrido.id) setBorradorRecorrido(null);
+    edicionMapaRealizadaRef.current = true;
+    setEnsamble(prev => sinRecorrido(prev, recorrido.id));
+  };
+  useEffect(() => {
+    // Esc no tira un recorrido a medias: solo cierra la ventana si está vacía
+    escRecorridoRef.current = editandoRecorrido ? () => {
+      if (!hayRecorridoAMedias()) setBorradorRecorrido(null);
+    } : null;
+  });
 
   // Estampar pin de FPC seleccionado en un pad de la placa
   const estamparPinFpcEnPad = (comp, pad) => {
@@ -5219,7 +5286,7 @@ export default function VisorMapeoPCB({
   };
 
   const ejecutarGuardadoManualBoardview = async () => {
-    if (!onGuardar || !puedeEditar || guardando) return false;
+    if (!onGuardar || !puedeEditar || guardando || hayRecorridoAMedias()) return false;
     const adoptada = await adoptarPlacaExterna();
     if (!adoptada) return false;
     const { principal, extra } = adoptada;
@@ -5853,40 +5920,43 @@ export default function VisorMapeoPCB({
                 ))}
               </select>
 
-              <div style={{ display: 'flex', backgroundColor: '#090a0c', padding: '2px', borderRadius: '5px', border: '1px solid #1f242d' }}>
-                <button
-                  type="button"
-                  onClick={() => verCara('A')}
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: '4px',
-                    border: 'none',
-                    backgroundColor: caraPlaca === 'A' ? '#1f242d' : 'transparent',
-                    color: caraPlaca === 'A' ? '#f3f4f6' : '#8b92a5',
-                    fontSize: '0.7rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
-                >
-                  Cara A {sectorActivoInfo.compsA > 0 ? `(${sectorActivoInfo.compsA})` : ''}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => verCara('B')}
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: '4px',
-                    border: 'none',
-                    backgroundColor: caraPlaca === 'B' ? '#1f242d' : 'transparent',
-                    color: caraPlaca === 'B' ? '#f3f4f6' : '#8b92a5',
-                    fontSize: '0.7rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
-                >
-                  Cara B {sectorActivoInfo.compsB > 0 ? `(${sectorActivoInfo.compsB})` : ''}
-                </button>
-              </div>
+              {/* En 3D las caras se cambian abajo, junto a la cámara; aquí no moverían la vista */}
+              {modoDimension === '2d' && (
+                <div style={{ display: 'flex', backgroundColor: '#090a0c', padding: '2px', borderRadius: '5px', border: '1px solid #1f242d' }}>
+                  <button
+                    type="button"
+                    onClick={() => verCara('A')}
+                    style={{
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                      border: 'none',
+                      backgroundColor: caraPlaca === 'A' ? '#1f242d' : 'transparent',
+                      color: caraPlaca === 'A' ? '#f3f4f6' : '#8b92a5',
+                      fontSize: '0.7rem',
+                      fontWeight: 600,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Cara A {sectorActivoInfo.compsA > 0 ? `(${sectorActivoInfo.compsA})` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => verCara('B')}
+                    style={{
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                      border: 'none',
+                      backgroundColor: caraPlaca === 'B' ? '#1f242d' : 'transparent',
+                      color: caraPlaca === 'B' ? '#f3f4f6' : '#8b92a5',
+                      fontSize: '0.7rem',
+                      fontWeight: 600,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Cara B {sectorActivoInfo.compsB > 0 ? `(${sectorActivoInfo.compsB})` : ''}
+                  </button>
+                </div>
+              )}
 
               <button
                 type="button"
@@ -6241,8 +6311,20 @@ export default function VisorMapeoPCB({
               onEscala: seleccionarEscala,
               hold: autoHoldActivo,
               onHold: () => setAutoHoldActivo(!autoHoldActivo),
-              enOrden: modoMedicionGuiada,
-              onEnOrden: iniciarMedicionGuiada
+              recorridos: {
+                midiendo: modoMedicionGuiada,
+                recorridoId: recorridoActivo?.id ?? null,
+                lista: ensamble?.recorridos || [],
+                contar: (r) => puntosDe(r.puntos, componentes).length,
+                totalCara: padsMediblesCaraActual.length,
+                cara: caraPlaca,
+                onMedir: (id) => {
+                  if (hayRecorridoAMedias()) return;
+                  setBorradorRecorrido(null);
+                  iniciarMedicionGuiada(id);
+                },
+                edicion: puedeEditarMapa ? { onNuevo: () => abrirRecorrido(), onEditar: abrirRecorrido, onBorrar: borrarRecorrido } : null
+              }
             }}
           />
           <input ref={cadFileInputRef} type="file" multiple accept=".pdf,.pcb,.bvr,.brd,.cad,.asc,.json" style={{ display: 'none' }} onChange={cargarArchivoCadLocal} />
@@ -6422,6 +6504,23 @@ export default function VisorMapeoPCB({
                   ✕
                 </button>
               </div>
+            )}
+
+            {editandoRecorrido && (
+              <EditorRecorrido
+                nombre={borradorRecorrido.nombre}
+                onNombre={(nombre) => setBorradorRecorrido(prev => ({ ...prev, nombre }))}
+                puntos={puntosBorrador}
+                selClave={compActivo && padActivo ? clavePunto(compActivo, padActivo) : null}
+                piezaElegida={compActivo || null}
+                faltan={borradorRecorrido.puntos.length - puntosBorrador.length}
+                onElegir={(comp, pad) => irAPunto({ comp, compId: comp.id, padId: pad.id })}
+                onMover={(desde, hasta) => cambiarPuntos(() => moverPunto(puntosBorrador.map(p => p.clave), desde, hasta))}
+                onQuitar={(clave) => cambiarPuntos(puntos => puntos.filter(k => k !== clave))}
+                onAgregarPieza={() => cambiarPuntos(puntos => agregarPieza(puntos, compActivo))}
+                onGuardar={guardarRecorrido}
+                onCancelar={() => { setBorradorRecorrido(null); setAvisoHudInline(null); }}
+              />
             )}
 
             {/* PANEL DE SECUENCIAS MULTI-RED (Edición + Video solo en Estudio; Solo Lectura en Consulta y Diagnóstico) */}
@@ -6778,15 +6877,18 @@ export default function VisorMapeoPCB({
                 </div>
 
                 {(() => {
-                  const idxActual = padsMediblesCaraActual.findIndex(
+                  const idxActual = padsPorMedir.findIndex(
                     item => item.compId === selectedCompId && item.padId === selectedPadId
                   );
-                  const total = padsMediblesCaraActual.length;
-                  const medidos = padsMediblesCaraActual.filter(item => item.medido).length;
+                  const total = padsPorMedir.length;
+                  const medidos = padsPorMedir.filter(item => item.medido).length;
 
                   return (
                     <div style={{ textAlign: 'center', minWidth: '140px' }}>
-                      <div style={{ fontWeight: 'bold', color: '#38bdf8' }}>
+                      {recorridoActivo && (
+                        <div title={recorridoActivo.nombre} style={{ maxWidth: '190px', margin: '0 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, color: '#f3f4f6' }}>{recorridoActivo.nombre}</div>
+                      )}
+                      <div style={{ fontWeight: 'bold', color: '#38bdf8', whiteSpace: 'nowrap' }}>
                         Pad {idxActual !== -1 ? idxActual + 1 : '-'} de {total}
                         <span style={{ fontSize: '0.66rem', color: '#9ca3af', marginLeft: '6px' }}>
                           ({medidos}/{total} medidos)
@@ -7648,7 +7750,7 @@ export default function VisorMapeoPCB({
                           e.stopPropagation();
                           setSelectedCompId(comp.id);
                           if (!esModoVista) setSidebarAbierto(true);
-                          if (e.button === 0 && puedeEditarMapa && !modoMedicionGuiada && !pinFpcActivoParaVincular) {
+                          if (e.button === 0 && puedeEditarMapa && !modoMedicionGuiada && !editandoRecorrido && !pinFpcActivoParaVincular) {
                             iniciarArrastre(e, comp);
                           }
                         } else if (tool === 'drawSMD' && drawingStep === 0) {
@@ -7967,7 +8069,7 @@ export default function VisorMapeoPCB({
                               onMouseDown={(e) => {
                                 // En edición el gesto sube a la pieza, para poder arrastrarla también desde un pad
                                 const puedeArrastrar = tool === 'select' && e.button === 0 && puedeEditarMapa &&
-                                  !modoFusionPadOrigen && !modoConectarPistas && !pinFpcActivoParaVincular && !modoMedicionGuiada;
+                                  !modoFusionPadOrigen && !modoConectarPistas && !pinFpcActivoParaVincular && !modoMedicionGuiada && !editandoRecorrido;
                                 if (!puedeArrastrar) e.stopPropagation();
                               }}
                               onClick={(e) => {
@@ -7986,6 +8088,10 @@ export default function VisorMapeoPCB({
                                 }
                                 if (pinFpcActivoParaVincular) {
                                   estamparPinFpcEnPad(comp, pad);
+                                  return;
+                                }
+                                if (editandoRecorrido) {
+                                  marcarEnRecorrido(comp, pad);
                                   return;
                                 }
                                 if (tool === 'select') {
@@ -8134,7 +8240,7 @@ export default function VisorMapeoPCB({
                       )}
 
                       {/* Tirador de Redimensionamiento Interactivo de Componente / Matriz (Esquina inferior derecha) */}
-                      {isSelected && puedeEditarMapa && !confirmandoPads && (
+                      {isSelected && puedeEditarMapa && !confirmandoPads && !editandoRecorrido && (
                         <rect
                           className="interactive-handle comp-resize-handle"
                           x={comp.x + comp.w - 5 / Math.max(1, zoom)}
@@ -8174,12 +8280,14 @@ export default function VisorMapeoPCB({
 
                 {esRedPropagable(activeNetName) && <MarcosPorConfirmar componentes={componentesVisibles} red={normalizarNetName(activeNetName)} />}
 
+                {editandoRecorrido && <MarcasRecorrido puntos={puntosBorrador} cara={caraPlaca} />}
+
                 {conjunto && activeNetName && modoHilos !== 'off' && (
                   <SaltosEntreCaras caras={conjunto.caras} activa={conjunto.activa} red={activeNetName} color={obtenerColorRed(activeNetName, padActivo).color} />
                 )}
 
                 {/* CAPA SUPERIOR DE CONTROLES DE DESLIZAMIENTO DE SEGMENTOS (ENCIMA DE LOS SMD PARA NO ARRASTRAR COMPONENTES POR ERROR) */}
-                {puedeEditarMapa && tool === 'select' && !pinFpcActivoParaVincular && activeNetName && (
+                {puedeEditarMapa && tool === 'select' && !pinFpcActivoParaVincular && !editandoRecorrido && activeNetName && (
                   <BoardviewRatsnest
                     componentesVisibles={componentesVisibles}
                     activeNetName={activeNetName}

@@ -7,6 +7,7 @@
 //   agujeros:  [{ x, y, d }] agujeros de la placa, vistos desde la Cara A como el contorno
 //   huecos:    [{ puntos }] agujeros con forma (el de la cámara), también vistos desde la Cara A
 //   medidaFoto: { A: { w, h }, B } con qué medida se dibuja una foto que se cambió (ver utils/medidaFoto.js)
+//   recorridos: [{ id, nombre, puntos }] qué pads medir y en qué orden (ver utils/recorridos.js)
 //   franja:    { nombre, cara, puntos } separador entre placas, en coordenadas de su cara
 //   montadaEn: { sector, cara, k, dx, dy } esta placa va encima de esa cara: x' = x * k + dx
 //              { sector, cara, k, junto: true } es una subplaca: va aparte, unida por un flex, y k iguala las escalas
