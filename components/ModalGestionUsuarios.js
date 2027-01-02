@@ -8,9 +8,13 @@ import {
 } from 'lucide-react';
 import { collection, getDocs, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { initializeApp, getApps } from 'firebase/app';
-import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getAuth, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'firebase/auth';
 import { db, firebaseConfig } from '../firebase';
 import { PREFIJOS_PAISES } from './ModalAutenticacion';
+import { esCorreoSuperAdmin } from '../utils/rolesUsuario';
+
+// Clave de un solo uso: nadie la ve. Cada persona pone la suya desde el enlace que llega a su correo.
+const claveTemporal = () => `Aa1#${Array.from(crypto.getRandomValues(new Uint32Array(6)), (n) => n.toString(36)).join('')}`;
 
 export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualUid }) {
   const [usuarios, setUsuarios] = useState([]);
@@ -25,7 +29,6 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
   const [nuevoTelefono, setNuevoTelefono] = useState('');
   const [nuevoPrefijoPais, setNuevoPrefijoPais] = useState('');
   const [nuevoEmail, setNuevoEmail] = useState('');
-  const [nuevoPassword, setNuevoPassword] = useState('');
   const [nuevoRol, setNuevoRol] = useState('tecnico'); // 'tecnico' | 'editor' | 'super_admin'
   const [creandoUser, setCreandoUser] = useState(false);
   const [errorNuevoUser, setErrorNuevoUser] = useState('');
@@ -79,6 +82,10 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
     setTimeout(() => setCopiadoCampo(''), 2500);
   };
 
+  // Tu propia cuenta y las del propietario no se cambian aquí: nadie debe quedarse fuera por un clic
+  const esIntocable = (u) => u.id === usuarioActualUid || esCorreoSuperAdmin(u.email);
+  const motivoIntocable = (u) => (u.id === usuarioActualUid ? 'Es tu cuenta: otro Super Admin puede cambiarla' : 'Cuenta del propietario: no se puede cambiar');
+
   const cambiarEstado = async (uid, nuevoEstado) => {
     try {
       await updateDoc(doc(db, 'usuarios', uid), { estado: nuevoEstado });
@@ -124,29 +131,6 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
     }
   };
 
-  const generarPasswordSegura = () => {
-    const uppers = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    const lowers = 'abcdefghijkmnpqrstuvwxyz';
-    const numbers = '23456789';
-    const symbols = '!@#$%&*?_';
-    
-    // Garantizar al menos uno de cada tipo
-    let pass = '';
-    pass += uppers[Math.floor(Math.random() * uppers.length)];
-    pass += lowers[Math.floor(Math.random() * lowers.length)];
-    pass += numbers[Math.floor(Math.random() * numbers.length)];
-    pass += symbols[Math.floor(Math.random() * symbols.length)];
-    
-    const all = uppers + lowers + numbers + symbols;
-    for (let i = 0; i < 6; i++) {
-      pass += all[Math.floor(Math.random() * all.length)];
-    }
-    
-    const shuffled = pass.split('').sort(() => 0.5 - Math.random()).join('');
-    setNuevoPassword(shuffled);
-    setErrorNuevoUser('');
-  };
-
   // Creación directa de nuevo usuario con instancia secundaria de Firebase
   const handleCrearUsuarioDirecto = async (e) => {
     e.preventDefault();
@@ -156,27 +140,10 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
       setErrorNuevoUser('Ingresa el nombre del técnico.');
       return;
     }
-    if (!nuevoEmail.trim() || !nuevoPassword) {
-      setErrorNuevoUser('Ingresa correo y contraseña.');
+    if (!nuevoEmail.trim()) {
+      setErrorNuevoUser('Ingresa el correo.');
       return;
     }
-    if (nuevoPassword.length < 8) {
-      setErrorNuevoUser('La contraseña debe tener un mínimo de 8 caracteres.');
-      return;
-    }
-    if (!/[A-Z]/.test(nuevoPassword)) {
-      setErrorNuevoUser('La contraseña debe incluir al menos una letra mayúscula (A-Z).');
-      return;
-    }
-    if (!/[0-9]/.test(nuevoPassword)) {
-      setErrorNuevoUser('La contraseña debe incluir al menos un número (0-9).');
-      return;
-    }
-    if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]/.test(nuevoPassword)) {
-      setErrorNuevoUser('La contraseña debe incluir al menos un símbolo especial (ej. @, #, $, *, _, -).');
-      return;
-    }
-
     setCreandoUser(true);
     try {
       // Instancia secundaria para NO desconectar la sesión actual del Super Admin
@@ -184,7 +151,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
       const secondaryApp = getApps().find(a => a.name === secondaryAppName) || initializeApp(firebaseConfig, secondaryAppName);
       const secondaryAuth = getAuth(secondaryApp);
       
-      const cred = await createUserWithEmailAndPassword(secondaryAuth, nuevoEmail.trim(), nuevoPassword);
+      const cred = await createUserWithEmailAndPassword(secondaryAuth, nuevoEmail.trim(), claveTemporal());
       await signOut(secondaryAuth);
 
       let telefonoFinal = nuevoTelefono.trim();
@@ -206,10 +173,15 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
 
       await setDoc(doc(db, 'usuarios', cred.user.uid), nuevoPerfil);
 
-      setUsuarioRecienCreado({
-        ...nuevoPerfil,
-        password: nuevoPassword
-      });
+      let correoEnviado = true;
+      try {
+        secondaryAuth.languageCode = 'es';
+        await sendPasswordResetEmail(secondaryAuth, nuevoPerfil.email);
+      } catch (errCorreo) {
+        console.error('No se pudo enviar el correo para crear la contraseña:', errCorreo);
+        correoEnviado = false;
+      }
+      setUsuarioRecienCreado({ ...nuevoPerfil, correoEnviado });
 
       // Limpiar campos
       setNuevoNombre('');
@@ -217,7 +189,6 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
       setNuevoTelefono('');
       setNuevoPrefijoPais('');
       setNuevoEmail('');
-      setNuevoPassword('');
       setNuevoRol('tecnico');
       setMostrarFormNuevo(false);
 
@@ -236,7 +207,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
   };
 
   const copiarCredenciales = (u) => {
-    const texto = ` *MARSHALL HARDWARE SUITE (MHS PRO)*\n\nHola ${u.nombre}, tu cuenta ha sido creada:\n *Correo:* ${u.email}\n *Contraseña:* ${u.password}\n *Rol:* ${u.rol.toUpperCase()}\n\n Acceso: ${window.location.origin}`;
+    const texto = ` *MARSHALL HARDWARE SUITE (MHS PRO)*\n\nHola ${u.nombre}, tu cuenta ha sido creada:\n *Correo:* ${u.email}\n *Rol:* ${u.rol.toUpperCase()}\n\n Te llegó un correo para crear tu contraseña (mira también en spam). Si no llega, entra y usa la pestaña Recuperar.\n\n Acceso: ${window.location.origin}`;
     navigator.clipboard.writeText(texto);
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2500);
@@ -392,7 +363,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <CheckCircle2 size={18} />
               <span>
-                ¡Cuenta creada para <strong>{usuarioRecienCreado.nombre}</strong>! Correo: <code>{usuarioRecienCreado.email}</code> | Clave: <code>{usuarioRecienCreado.password}</code> | Rol: <strong>{usuarioRecienCreado.rol.toUpperCase()}</strong>
+                ¡Cuenta creada para <strong>{usuarioRecienCreado.nombre}</strong>! Correo: <code>{usuarioRecienCreado.email}</code> | Rol: <strong>{usuarioRecienCreado.rol.toUpperCase()}</strong>. {usuarioRecienCreado.correoEnviado ? 'Le enviamos un correo para que cree su contraseña.' : 'No se pudo enviar el correo: pídele que use la pestaña Recuperar al entrar.'}
               </span>
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
@@ -413,7 +384,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                 }}
               >
                 {copiado ? <Check size={14} /> : <Copy size={14} />}
-                <span>{copiado ? '¡Copiado!' : 'Copiar Credenciales'}</span>
+                <span>{copiado ? '¡Copiado!' : 'Copiar mensaje'}</span>
               </button>
               <button
                 onClick={() => setUsuarioRecienCreado(null)}
@@ -445,7 +416,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                   Crear y Activar Nuevo Técnico / Editor
                 </h3>
                 <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>
-                  (Tú defines sus credenciales y rol de inmediato)
+                  (Tú eliges el rol; la contraseña la crea cada persona desde su correo)
                 </span>
               </div>
 
@@ -584,96 +555,6 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         boxSizing: 'border-box'
                       }}
                     />
-                  </div>
-
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                      <label style={{ fontSize: '0.75rem', color: '#9ca3af', fontWeight: 600 }}>
-                        CONTRASEÑA ASIGNADA *
-                      </label>
-                      <button
-                        type="button"
-                        onClick={generarPasswordSegura}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#06b6d4',
-                          fontSize: '0.73rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                          padding: 0
-                        }}
-                        title="Generar automáticamente una contraseña con mayúsculas, números y símbolos"
-                      >
-                        <Key size={12} />
-                        <span> Generar Segura</span>
-                      </button>
-                    </div>
-                    <input
-                      type="text"
-                      value={nuevoPassword}
-                      onChange={(e) => setNuevoPassword(e.target.value)}
-                      placeholder="Mín. 8 caracteres (A-Z, 0-9, #$)"
-                      required
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        backgroundColor: '#161920',
-                        border: '1px solid #1f242d',
-                        borderRadius: '6px',
-                        color: '#fff',
-                        fontSize: '0.82rem',
-                        outline: 'none',
-                        boxSizing: 'border-box'
-                      }}
-                    />
-                    {nuevoPassword.length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
-                        <span style={{
-                          fontSize: '0.68rem',
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          backgroundColor: nuevoPassword.length >= 8 ? 'rgba(16, 185, 129, 0.2)' : 'rgba(107, 114, 128, 0.2)',
-                          color: nuevoPassword.length >= 8 ? '#34d399' : '#9ca3af',
-                          border: nuevoPassword.length >= 8 ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid transparent'
-                        }}>
-                          {nuevoPassword.length >= 8 ? '✓' : '•'} 8+ car.
-                        </span>
-                        <span style={{
-                          fontSize: '0.68rem',
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          backgroundColor: /[A-Z]/.test(nuevoPassword) ? 'rgba(16, 185, 129, 0.2)' : 'rgba(107, 114, 128, 0.2)',
-                          color: /[A-Z]/.test(nuevoPassword) ? '#34d399' : '#9ca3af',
-                          border: /[A-Z]/.test(nuevoPassword) ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid transparent'
-                        }}>
-                          {/[A-Z]/.test(nuevoPassword) ? '✓' : '•'} Mayús (A-Z)
-                        </span>
-                        <span style={{
-                          fontSize: '0.68rem',
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          backgroundColor: /[0-9]/.test(nuevoPassword) ? 'rgba(16, 185, 129, 0.2)' : 'rgba(107, 114, 128, 0.2)',
-                          color: /[0-9]/.test(nuevoPassword) ? '#34d399' : '#9ca3af',
-                          border: /[0-9]/.test(nuevoPassword) ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid transparent'
-                        }}>
-                          {/[0-9]/.test(nuevoPassword) ? '✓' : '•'} Núm (0-9)
-                        </span>
-                        <span style={{
-                          fontSize: '0.68rem',
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          backgroundColor: /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]/.test(nuevoPassword) ? 'rgba(16, 185, 129, 0.2)' : 'rgba(107, 114, 128, 0.2)',
-                          color: /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]/.test(nuevoPassword) ? '#34d399' : '#9ca3af',
-                          border: /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]/.test(nuevoPassword) ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid transparent'
-                        }}>
-                          {/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]/.test(nuevoPassword) ? '✓' : '•'} Símbolo (!@#)
-                        </span>
-                      </div>
-                    )}
                   </div>
 
                   <div>
@@ -943,6 +824,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         <select
                           value={u.rol || 'tecnico'}
                           onChange={(e) => cambiarRol(u.id, e.target.value)}
+                          disabled={esIntocable(u)}
+                          title={esIntocable(u) ? motivoIntocable(u) : 'Cambiar rol'}
                           style={{
                             backgroundColor: '#111317',
                             color: u.rol === 'super_admin' ? '#f59e0b' : (u.rol === 'editor' ? '#a78bfa' : '#38bdf8'),
@@ -988,7 +871,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                           </button>
                         )}
 
-                        {esActivo && (
+                        {esActivo && !esIntocable(u) && (
                           <button
                             onClick={() => cambiarEstado(u.id, 'bloqueado')}
                             style={{
@@ -1022,7 +905,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                           </button>
                         )}
 
-                        <button
+                        {!esIntocable(u) && <button
                           onClick={() => eliminarUsuario(u.id, u.email)}
                           title="Eliminar usuario"
                           style={{
@@ -1035,7 +918,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                           }}
                         >
                           <X size={15} />
-                        </button>
+                        </button>}
                       </div>
                     </div>
                   </div>
@@ -1343,6 +1226,8 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                         <select
                           value={usuarioSeleccionado.rol || 'tecnico'}
                           onChange={(e) => cambiarRol(usuarioSeleccionado.id, e.target.value)}
+                          disabled={esIntocable(usuarioSeleccionado)}
+                          title={esIntocable(usuarioSeleccionado) ? motivoIntocable(usuarioSeleccionado) : 'Cambiar rol'}
                           style={{
                             backgroundColor: '#111317',
                             color: usuarioSeleccionado.rol === 'super_admin' ? '#f59e0b' : (usuarioSeleccionado.rol === 'editor' ? '#a78bfa' : '#38bdf8'),
@@ -1382,7 +1267,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                             <CheckCircle2 size={13} /> Activar
                           </button>
                         )}
-                        {usuarioSeleccionado.estado !== 'pendiente' && (
+                        {usuarioSeleccionado.estado !== 'pendiente' && !esIntocable(usuarioSeleccionado) && (
                           <button
                             onClick={() => cambiarEstado(usuarioSeleccionado.id, 'pendiente')}
                             style={{
@@ -1399,7 +1284,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                             Poner Pendiente
                           </button>
                         )}
-                        {usuarioSeleccionado.estado !== 'bloqueado' && (
+                        {usuarioSeleccionado.estado !== 'bloqueado' && !esIntocable(usuarioSeleccionado) && (
                           <button
                             onClick={() => cambiarEstado(usuarioSeleccionado.id, 'bloqueado')}
                             style={{
@@ -1420,7 +1305,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                     </div>
 
                     <div style={{ borderTop: '1px solid #1f242d', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <button
+                      {!esIntocable(usuarioSeleccionado) && <button
                         onClick={() => eliminarUsuario(usuarioSeleccionado.id, usuarioSeleccionado.email)}
                         style={{
                           background: 'none',
@@ -1436,7 +1321,7 @@ export default function ModalGestionUsuarios({ visible, onCerrar, usuarioActualU
                       >
                         <X size={14} />
                         <span>Eliminar este registro</span>
-                      </button>
+                      </button>}
 
                       <button
                         onClick={() => setUsuarioSeleccionado(null)}

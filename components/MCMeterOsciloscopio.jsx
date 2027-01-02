@@ -1197,7 +1197,7 @@ export default function MCMeterOsciloscopio({
             </span>
           )}
 
-          {isPower && (
+          {isPower && onGuardarCurvaGolden && (
             <button
               onClick={() => setModalGuardarGolden(true)}
               style={{

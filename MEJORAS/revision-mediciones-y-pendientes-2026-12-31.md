@@ -125,6 +125,7 @@ Lee la identificación de los chips de radio (amplificadores, conmutadores) para
 6. Auditar lo que no se probó.
 7. Subplaca desde `.pcb`.
 8. Escáner RFFE.
+9. Auditoría de seguridad y accesos.
 
 ## Corregido el 31/12/2026: dibujo con zoom y test point (sin publicar todavía)
 

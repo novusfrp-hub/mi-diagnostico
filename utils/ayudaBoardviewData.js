@@ -634,12 +634,14 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     categoria: 'consulta',
     modos: ['Consulta', 'Diagnóstico', 'Estudio'],
     atajos: [],
-    tags: ['iniciar sesion', 'login', 'credenciales', 'contraseña', 'cuenta', 'registro', 'registrarse', 'acceso', 'permiso', 'cerrar sesion', 'obs', 'usuario'],
+    tags: ['iniciar sesion', 'login', 'credenciales', 'contraseña', 'cuenta', 'registro', 'registrarse', 'acceso', 'permiso', 'rol', 'tecnico', 'editor', 'historial', 'bitacora', 'bloquear', 'cerrar sesion', 'obs', 'usuario'],
     resumen: 'El programa pide una cuenta activa antes de mostrar la página principal, la librería de modelos y Board View.',
     pasos: [
       'Escribe tu correo y contraseña. El navegador recuerda la sesión: no la pide otra vez hasta que la cierres.',
       'Si no tienes cuenta, usa "Registrarse". Queda en espera hasta que un administrador la active.',
-      'Un Técnico puede usar Consulta y Diagnóstico. Estudio, para editar la placa, es solo para Editor y Super Admin.',
+      'Un Técnico puede usar Consulta y Diagnóstico, y medir en FPC, batería e IC. Estudio, grabar la placa buena, guardar modelos y borrar son solo para Editor y Super Admin.',
+      'Historial de reparaciones: todos ven los casos. Un Técnico solo cambia los que registró con su cuenta; los casos anteriores a este cambio los edita un Editor o Super Admin.',
+      'Super Admin, en "Usuarios": al crear una cuenta eliges el rol y a la persona le llega un correo para poner su contraseña. Tu propia cuenta y la del propietario no se pueden bloquear, cambiar de rol ni eliminar ahí.',
       'En una computadora que usa otra persona, cierra la sesión con el botón de salida de la página principal. Guarda antes lo pendiente.',
       'La ventana para OBS (?obs=hud y similares) no pide cuenta: solo muestra la lectura del multímetro, sin modelos ni placas.'
     ]

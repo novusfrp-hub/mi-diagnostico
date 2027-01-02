@@ -1114,7 +1114,7 @@ export default function FPCInteligente({
       `}</style>
 
       {/* --- BANNER DE RESCATE SI HAY MEDICIONES EN PRUEBA PERO LA REFERENCIA ESTÁ VACÍA --- */}
-      {tieneMedicionesEnPruebaSinRef && (
+      {setModo && tieneMedicionesEnPruebaSinRef && (
         <div style={{
           backgroundColor: 'rgba(234, 179, 8, 0.12)',
           border: '1px solid #eab308',
@@ -1159,8 +1159,8 @@ export default function FPCInteligente({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {/* Botón Pestaña 1: Configurar Placa Buena */}
-          <button
-            onClick={() => setModo && setModo('crear')}
+          {setModo && <button
+            onClick={() => setModo('crear')}
             style={{
               padding: '7px 14px',
               borderRadius: '8px',
@@ -1177,7 +1177,7 @@ export default function FPCInteligente({
           >
             <Edit3 size={14} color={modo === 'crear' ? '#c4b5fd' : '#9ca3af'} />
             1. Placa Buena (Referencia)
-          </button>
+          </button>}
 
           {/* Botón Pestaña 2: Diagnóstico */}
           <button
@@ -1281,7 +1281,7 @@ export default function FPCInteligente({
                 TXT Referencia
               </button>
 
-              <button
+              {setModo && <button
                 onClick={transferirEnPruebaAReferencia}
                 style={{
                   background: 'transparent',
@@ -1299,7 +1299,7 @@ export default function FPCInteligente({
               >
                 <ArrowRightLeft size={13} />
                 Copiar Prueba → Buena
-              </button>
+              </button>}
 
               {onGuardar && (
                 <button
@@ -1655,7 +1655,7 @@ export default function FPCInteligente({
             ) : (
               /* MODO DIAGNÓSTICO: INFORMACIÓN PROTEGIDA */
               <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.75rem', color: '#9ca3af' }}>
-                <span> Placa de Referencia protegida. Para modificar nombres o valores Golden, ve a la pestaña <em>1. Placa Buena</em>.</span>
+                <span> Placa de Referencia protegida. {setModo ? <>Para modificar nombres o valores Golden, ve a la pestaña <em>1. Placa Buena</em>.</> : 'Solo un Editor o Super Admin puede cambiarla.'}</span>
               </div>
             )}
           </div>

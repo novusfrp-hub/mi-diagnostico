@@ -73,10 +73,12 @@ service cloud.firestore {
         || esSuperAdmin();
 
       // Nadie cambia su propio rol ni su estado
+      // (el propietario si: la app repara su perfil si alguien lo cambia)
       allow update: if (esSuPerfil()
           && identidadCorrecta()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(camposPersonales()))
-        || esSuperAdmin();
+        || esPropietario()
+        || (esSuperAdmin() && !esSuPerfil());
 
       allow delete: if esSuperAdmin() && request.auth.uid != uid;
     }
@@ -105,9 +107,15 @@ service cloud.firestore {
       allow write: if esSuperAdmin();
     }
 
-    // Bitacora de reparaciones, compartida entre los usuarios activos
+    // Bitacora de reparaciones: la leen los usuarios activos.
+    // Un tecnico solo cambia los casos que registro el; los antiguos no llevan autor y los cambia un Editor.
     match /historial_reparaciones/{casoId} {
-      allow read, create, update: if esUsuarioActivo();
+      allow read: if esUsuarioActivo();
+      allow create: if esUsuarioActivo() && request.resource.data.get('autorUid', request.auth.uid) == request.auth.uid;
+      allow update: if esEditor()
+        || (esUsuarioActivo()
+          && resource.data.get('autorUid', '') == request.auth.uid
+          && request.resource.data.get('autorUid', '') == request.auth.uid);
       allow delete: if esEditor();
     }
   }

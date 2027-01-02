@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Clock, ShieldAlert, LogOut, MessageCircle, RefreshCw, Cpu } from 'lucide-react';
+import { Clock, ShieldAlert, LogOut, RefreshCw, Cpu } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 
@@ -19,10 +19,6 @@ export default function ModalEstadoUsuario({ perfil, onRecargarPerfil }) {
       console.error(err);
     }
   };
-
-  const mensajeWhatsApp = encodeURIComponent(
-    `Hola Marshall Cell! Acabo de registrarme en Marshall Hardware Suite (MHS Pro) con el correo ${perfil.email} del taller "${perfil.taller || 'Taller'}". Solicito la activación de mi cuenta técnica.`
-  );
 
   return (
     <div style={{
@@ -108,31 +104,6 @@ export default function ModalEstadoUsuario({ perfil, onRecargarPerfil }) {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {esPendiente && (
-            <a
-              href={`https://wa.me/51987654321?text=${mensajeWhatsApp}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                padding: '12px',
-                backgroundColor: '#25d366',
-                color: '#ffffff',
-                textDecoration: 'none',
-                borderRadius: '10px',
-                fontWeight: 700,
-                fontSize: '0.88rem',
-                boxShadow: '0 4px 14px rgba(37, 211, 102, 0.3)'
-              }}
-            >
-              <MessageCircle size={18} />
-              <span>Contactar a Marshall Cell por WhatsApp</span>
-            </a>
-          )}
-
           <div style={{ display: 'flex', gap: '10px' }}>
             <button
               onClick={onRecargarPerfil}

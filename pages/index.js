@@ -1559,7 +1559,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
   }, [tiposCustom]);
 
   const [pinActivoFpcBateria, setPinActivoFpcBateria] = useState(1);
-  const [modoFpcBateria, setModoFpcBateria] = useState('crear');
+  const [modoFpcBateriaElegido, setModoFpcBateria] = useState('crear'); const modoFpcBateria = puedeEditarHardware ? modoFpcBateriaElegido : 'diagnostico';
   const [escalaFpcBateria, setEscalaFpcBateria] = useState('diodo');
 
   // ESTADOS LIBRERÍA IC
@@ -1571,12 +1571,12 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
   const [modalAyudaSeccionAbierto, setModalAyudaSeccionAbierto] = useState(false);
   const [formNuevoIc, setFormNuevoIc] = useState({ nombre: '', filas: 5, columnas: 5, esquinaGuia: 'top-left' });
   const [padActivoIc, setPadActivoIc] = useState('A1');
-  const [modoIc, setModoIc] = useState('crear');
+  const [modoIcElegido, setModoIc] = useState('crear'); const modoIc = puedeEditarHardware ? modoIcElegido : 'diagnostico';
   const [escalaIc, setEscalaIc] = useState('diodo');
 
 
   // ESTADOS MULTÍMETRO
-  const [usbConectado, setUsbConectado] = useState(false); const [lecturaUsb, setLecturaUsb] = useState({ valor: '----', unidad: '---', prefijo: 'DC', modoKey: 'voltio', tick: 0 }); const [dispositivoUsb, setDispositivoUsb] = useState(null); const ordenCamposDock = ['vbus', 'dp', 'dm', 'cc1', 'cc2']; const [campoActivoDock, setCampoActivoDock] = useState('vbus'); const [pinActivoFpc, setPinActivoFpc] = useState(1); const [modoFpc, setModoFpc] = useState('crear'); const [escalaFpc, setEscalaFpc] = useState('diodo');
+  const [usbConectado, setUsbConectado] = useState(false); const [lecturaUsb, setLecturaUsb] = useState({ valor: '----', unidad: '---', prefijo: 'DC', modoKey: 'voltio', tick: 0 }); const [dispositivoUsb, setDispositivoUsb] = useState(null); const ordenCamposDock = ['vbus', 'dp', 'dm', 'cc1', 'cc2']; const [campoActivoDock, setCampoActivoDock] = useState('vbus'); const [pinActivoFpc, setPinActivoFpc] = useState(1); const [modoFpcElegido, setModoFpc] = useState('crear'); const modoFpc = puedeEditarHardware ? modoFpcElegido : 'diagnostico'; const [escalaFpc, setEscalaFpc] = useState('diodo');
 
   // ESTADOS RFFE
   const [lecturaRffe, setLecturaRffe] = useState('0x00'); const [dispositivoSerial, setDispositivoSerial] = useState(null);
@@ -2570,8 +2570,8 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
     sincronizarAhora: sincronizarIcAhora,
     descartarCambios: descartarCambiosIc
   } = useAutoSave(
-    icActivo ? `ic_borrador_${modeloActivo?.id}_${icActivo.id}` : null,
-    icActivo,
+    (icActivo && puedeEditarHardware) ? `ic_borrador_${modeloActivo?.id}_${icActivo.id}` : null,
+    puedeEditarHardware ? icActivo : null,
     guardarModeloActualDB,
     recargasModelo
   );
@@ -2583,8 +2583,8 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
     sincronizarAhora: sincronizarFpcBateriaAhora,
     descartarCambios: descartarCambiosFpcBateria
   } = useAutoSave(
-    modeloActivo ? `fpc_bateria_borrador_${modeloActivo.id}` : null,
-    modeloActivo?.fpcBateria || null,
+    (modeloActivo && puedeEditarHardware) ? `fpc_bateria_borrador_${modeloActivo.id}` : null,
+    puedeEditarHardware ? (modeloActivo?.fpcBateria || null) : null,
     guardarModeloActualDB,
     recargasModelo
   );
@@ -2723,7 +2723,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
   const cargarHistorialCasos = async () => { try { const qs = await getDocs(collection(db, "historial_reparaciones")); const arr = []; qs.forEach((doc) => arr.push({ id: doc.id, ...doc.data() })); arr.sort((a, b) => new Date(b.fecha) - new Date(a.fecha)); setCasosGuardados(arr); } catch (e) { setCasosGuardados([]); alert(e?.code === 'permission-denied' ? 'Inicia sesión con una cuenta activa para ver el historial de reparaciones.' : 'No se pudo cargar el historial de reparaciones.'); } };
   const abrirHistorial = () => { setHistorialCasosVisible(true); cargarHistorialCasos(); };
   const prepararNuevoCaso = () => { setFormCaso({ marca: '', modelo: '', tecnico: 'Marshall Cell', sintomas: '', protocolo: '', solucionEmpleada: '', imgUrl: '', estadoReparacion: 'Pendiente', hardware: { cpu: '', memoria: '', pmic: '' }, consumoUsb: { voltaje: '', corriente: '', comportamiento: '', conBateria: '', sinBateria: '' }, consumoFuente: { inicial: '', postPower: '', comportamiento: '' }, lineasAfectadas: [] }); setCasoEditando(null); setMensajeCaso(''); setBitacoraVisible(true); };
-  const guardarBitacora = async (e) => { e.preventDefault(); setMensajeCaso('Guardando...'); try { if (casoEditando) { await updateDoc(doc(db, "historial_reparaciones", casoEditando), { ...formCaso }); } else { await addDoc(collection(db, "historial_reparaciones"), { ...formCaso, fecha: new Date().toISOString() }); } setMensajeCaso(' ¡Registrado!'); setTimeout(() => { setBitacoraVisible(false); cargarHistorialCasos(); }, 1000); } catch (e) { setMensajeCaso(e?.code === 'permission-denied' ? ' Error: inicia sesión con una cuenta activa.' : ' Error.'); } };
+  const guardarBitacora = async (e) => { e.preventDefault(); setMensajeCaso('Guardando...'); try { if (casoEditando) { await updateDoc(doc(db, "historial_reparaciones", casoEditando), { ...formCaso }); } else { await addDoc(collection(db, "historial_reparaciones"), { ...formCaso, fecha: new Date().toISOString(), autorUid: usuarioActual?.uid || '' }); } setMensajeCaso(' ¡Registrado!'); setTimeout(() => { setBitacoraVisible(false); cargarHistorialCasos(); }, 1000); } catch (e) { setMensajeCaso(e?.code === 'permission-denied' ? ' Error: solo puedes cambiar los casos que registraste tú.' : ' Error.'); } };
   const eliminarCaso = async (id) => { if (window.confirm('¿Seguro de eliminar este caso?')) { try { await deleteDoc(doc(db, "historial_reparaciones", id)); cargarHistorialCasos(); } catch (error) { alert(error?.code === 'permission-denied' ? 'Solo un Editor o Super Admin puede eliminar casos.' : 'No se pudo eliminar el caso.'); } } };
   const abrirReporte = (caso) => { setCasoReporte(caso); setReporteVisible(true); setHistorialCasosVisible(false); };
   const imprimirReporte = async () => { if (!casoReporte) return; try { const { pdf } = await import('@react-pdf/renderer'); const ReportePDF = (await import('../components/pdfx/ReportePDF')).default; const blob = await pdf(<ReportePDF caso={casoReporte} />).toBlob(); window.open(URL.createObjectURL(blob), '_blank'); } catch (error) { alert("Error generando PDF."); } };
@@ -2768,7 +2768,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
             style={{ padding: compacto ? '4px 8px' : '6px 10px', borderRadius: '6px', border: 'none', background: '#3b82f6', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: compacto ? '0.65rem' : '0.75rem' }}>
             <ImageIcon size={compacto ? 12 : 14} /> {compacto ? '' : 'Placa'}
           </button>
-        ) : (
+        ) : puedeEditarHardware && (
           <button onClick={() => editarUbicacionFpc('placa')}
             style={{ padding: compacto ? '4px 8px' : '6px 10px', borderRadius: '6px', border: '1px dashed #4b5563', background: 'transparent', color: '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: compacto ? '0.6rem' : '0.7rem' }}>
             + Placa
@@ -2779,7 +2779,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
             style={{ padding: compacto ? '4px 8px' : '6px 10px', borderRadius: '6px', border: 'none', background: '#8b5cf6', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: compacto ? '0.65rem' : '0.75rem' }}>
             <Map size={compacto ? 12 : 14} /> {compacto ? '' : 'Esquema'}
           </button>
-        ) : (
+        ) : puedeEditarHardware && (
           <button onClick={() => editarUbicacionFpc('esquema')}
             style={{ padding: compacto ? '4px 8px' : '6px 10px', borderRadius: '6px', border: '1px dashed #4b5563', background: 'transparent', color: '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: compacto ? '0.6rem' : '0.7rem' }}>
             + Esquema
@@ -2798,7 +2798,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
             style={{ padding: compacto ? '4px 8px' : '6px 10px', borderRadius: '6px', border: 'none', background: '#3b82f6', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: compacto ? '0.65rem' : '0.75rem' }}>
             <ImageIcon size={compacto ? 12 : 14} /> {compacto ? '' : 'Placa'}
           </button>
-        ) : (
+        ) : puedeEditarHardware && (
           <button onClick={() => editarUbicacionIc('placa')}
             style={{ padding: compacto ? '4px 8px' : '6px 10px', borderRadius: '6px', border: '1px dashed #4b5563', background: 'transparent', color: '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: compacto ? '0.6rem' : '0.7rem' }}>
             + Placa
@@ -2809,7 +2809,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
             style={{ padding: compacto ? '4px 8px' : '6px 10px', borderRadius: '6px', border: 'none', background: '#8b5cf6', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: compacto ? '0.65rem' : '0.75rem' }}>
             <Map size={compacto ? 12 : 14} /> {compacto ? '' : 'Datasheet'}
           </button>
-        ) : (
+        ) : puedeEditarHardware && (
           <button onClick={() => editarUbicacionIc('esquema')}
             style={{ padding: compacto ? '4px 8px' : '6px 10px', borderRadius: '6px', border: '1px dashed #4b5563', background: 'transparent', color: '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: compacto ? '0.6rem' : '0.7rem' }}>
             + Datasheet
@@ -2829,7 +2829,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
             style={{ padding: compacto ? '4px 8px' : '6px 10px', borderRadius: '6px', border: 'none', background: '#3b82f6', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: compacto ? '0.65rem' : '0.75rem' }}>
             <ImageIcon size={compacto ? 12 : 14} /> {compacto ? '' : 'Placa'}
           </button>
-        ) : (
+        ) : puedeEditarHardware && (
           <button onClick={() => editarUbicacionFpcBateria('placa')}
             style={{ padding: compacto ? '4px 8px' : '6px 10px', borderRadius: '6px', border: '1px dashed #4b5563', background: 'transparent', color: '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: compacto ? '0.6rem' : '0.7rem' }}>
             + Placa
@@ -2840,7 +2840,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
             style={{ padding: compacto ? '4px 8px' : '6px 10px', borderRadius: '6px', border: 'none', background: '#8b5cf6', color: 'white', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontSize: compacto ? '0.65rem' : '0.75rem' }}>
             <Map size={compacto ? 12 : 14} /> {compacto ? '' : 'Esquema'}
           </button>
-        ) : (
+        ) : puedeEditarHardware && (
           <button onClick={() => editarUbicacionFpcBateria('esquema')}
             style={{ padding: compacto ? '4px 8px' : '6px 10px', borderRadius: '6px', border: '1px dashed #4b5563', background: 'transparent', color: '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: compacto ? '0.6rem' : '0.7rem' }}>
             + Esquema
@@ -3101,7 +3101,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
         </AnimatePresence>
       </main>
 
-      <nav className="no-print" style={{ ...estilos.navInferior, ...t.cristalBgNav, ...t.bordeFantasmaTop }}><div style={{ width: '80px', display: 'flex', justifyContent: 'center' }}>{historial.length > 0 && <button style={{ ...estilos.navBtn, ...t.textoSutil }} onClick={irAtras}><ArrowLeft size={24} /> <span style={estilos.navLabel}>BACK</span></button>}</div><button style={estilos.navBtnCentro} onClick={() => { setHistorial([]); cargarPaso('inicio'); }}><Home size={24} color="white" /></button><div style={{ width: '80px', display: 'flex', justifyContent: 'center' }}><button style={{ ...estilos.navBtn, ...t.textoSutil }} onClick={abrirAdmin}><Settings size={24} /> <span style={estilos.navLabel}>ADMIN</span></button></div></nav>
+      <nav className="no-print" style={{ ...estilos.navInferior, ...t.cristalBgNav, ...t.bordeFantasmaTop }}><div style={{ width: '80px', display: 'flex', justifyContent: 'center' }}>{historial.length > 0 && <button style={{ ...estilos.navBtn, ...t.textoSutil }} onClick={irAtras}><ArrowLeft size={24} /> <span style={estilos.navLabel}>BACK</span></button>}</div><button style={estilos.navBtnCentro} onClick={() => { setHistorial([]); cargarPaso('inicio'); }}><Home size={24} color="white" /></button><div style={{ width: '80px', display: 'flex', justifyContent: 'center' }}>{esSuperAdmin && (<button style={{ ...estilos.navBtn, ...t.textoSutil }} onClick={abrirAdmin}><Settings size={24} /> <span style={estilos.navLabel}>ADMIN</span></button>)}</div></nav>
 
       {/* --- MODAL 1: LIBRERÍA MODELOS --- */}
       <AnimatePresence>
@@ -3863,7 +3863,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                                  Capturar Estado USB-C en Vivo
                               </button>
 
-                              <button
+                              {puedeEditarHardware && (<button
                                 onClick={guardarMcMeterDataAhora}
                                 style={{
                                   backgroundColor: '#10b981',
@@ -3880,7 +3880,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                                 }}
                               >
                                  Guardar en Firestore
-                              </button>
+                              </button>)}
                             </div>
                           </div>
 
@@ -4025,7 +4025,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                                     >
                                        Comparar en Vivo
                                     </button>
-                                    <button
+                                    {puedeEditarHardware && (<button
                                       onClick={() => eliminarCurvaGoldenDeModelo(curva.id)}
                                       style={{
                                         backgroundColor: 'rgba(239, 68, 68, 0.2)',
@@ -4039,7 +4039,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                                       }}
                                     >
                                       Eliminar
-                                    </button>
+                                    </button>)}
                                   </div>
                                 </div>
                               ))
@@ -4066,11 +4066,11 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                               <button key={f.id} onClick={() => { setFpcActivo(f); setPinActivoFpc(1); setModalFpcAbierto(true); }} style={{ padding: '8px 15px', borderRadius: '20px', border: 'none', background: fpcActivo?.id === f.id ? '#8b5cf6' : '#161920', color: 'white', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>{f.nombre} ({f.pines.length})</button>
                             ))}
                           </div>
-                          <div style={{ display: 'flex', gap: '5px', background: '#1a1a1a', padding: '5px', borderRadius: '10px', border: '1px solid #333' }}>
+                          {puedeEditarHardware && (<div style={{ display: 'flex', gap: '5px', background: '#1a1a1a', padding: '5px', borderRadius: '10px', border: '1px solid #333' }}>
                             <input placeholder="Nuevo FPC..." value={formNuevoFpc.nombre} onChange={e => setFormNuevoFpc({ ...formNuevoFpc, nombre: e.target.value.replace(/ /g, '_') })} style={{ ...estilos.inputDark, width: '100px', padding: '5px' }} />
                             <input type="number" placeholder="#" value={formNuevoFpc.pines} onChange={e => setFormNuevoFpc({ ...formNuevoFpc, pines: e.target.value })} style={{ ...estilos.inputDark, width: '50px', padding: '5px', textAlign: 'center' }} />
                             <button onClick={crearNuevoFpcEnModelo} style={{ background: '#10b981', border: 'none', borderRadius: '6px', color: 'white', fontWeight: 'bold', padding: '0 10px', cursor: 'pointer' }}>+</button>
-                          </div>
+                          </div>)}
                         </div>
                         {fpcActivo ? (
                           <div style={{ textAlign: 'center', padding: '20px', color: '#6b7280', fontSize: '0.85rem' }}>
@@ -4117,7 +4117,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                             })}
                           </div>
                           <div style={{ display: 'inline-flex', gap: '2px', backgroundColor: '#090a0c', border: '1px solid #1f242d', padding: '2px', borderRadius: '6px' }}>
-                            <button
+                            {puedeEditarHardware && (<button
                               type="button"
                               onClick={() => setModoFpcBateria('crear')}
                               style={{
@@ -4132,7 +4132,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                               }}
                             >
                               Grabar Ref.
-                            </button>
+                            </button>)}
                             <button
                               type="button"
                               onClick={() => setModoFpcBateria('diagnostico')}
@@ -4166,7 +4166,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                           lecturaEnVivo={lecturaUsb.valor}
                           tiposCustom={tiposCustom}
                           setTiposCustom={setTiposCustom}
-                          onGuardar={sincronizarFpcBateriaAhora}
+                          onGuardar={puedeEditarHardware ? sincronizarFpcBateriaAhora : null}
                           cambiosPendientes={cambiosPendientesFpcBateria}
                           guardando={guardandoFpcBateria}
                           ultimaSincronizacion={ultimaSincFpcBateria}
@@ -4290,7 +4290,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                               <button key={ic.id} onClick={() => { setIcActivo(ic); setPadActivoIc('A1'); setModalIcAbierto(true); }} style={{ padding: '8px 15px', borderRadius: '20px', border: 'none', background: icActivo?.id === ic.id ? '#ec4899' : '#161920', color: 'white', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>{ic.nombre} ({ic.filas}x{ic.columnas})</button>
                             ))}
                           </div>
-                          <div style={{ display: 'flex', gap: '5px', background: '#1a1a1a', padding: '5px', borderRadius: '10px', border: '1px solid #333', flexWrap: 'wrap', alignItems: 'center' }}>
+                          {puedeEditarHardware && (<div style={{ display: 'flex', gap: '5px', background: '#1a1a1a', padding: '5px', borderRadius: '10px', border: '1px solid #333', flexWrap: 'wrap', alignItems: 'center' }}>
                             <input placeholder="Nombre IC..." value={formNuevoIc.nombre} onChange={e => setFormNuevoIc({ ...formNuevoIc, nombre: e.target.value.replace(/ /g, '_') })} style={{ ...estilos.inputDark, width: '100px', padding: '5px', fontSize: '0.8rem' }} />
                             <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
                               <span style={{ color: 'gray', fontSize: '0.75rem' }}>Fil:</span>
@@ -4307,14 +4307,14 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                               <option value="bottom-right"> Bottom-Right</option>
                             </select>
                             <button onClick={crearNuevoIcEnModelo} style={{ background: '#10b981', border: 'none', borderRadius: '6px', color: 'white', fontWeight: 'bold', padding: '5px 10px', cursor: 'pointer', fontSize: '0.8rem' }}>+</button>
-                          </div>
+                          </div>)}
                         </div>
                         {icActivo ? (
                           <div style={{ textAlign: 'center', padding: '20px', color: '#6b7280', fontSize: '0.85rem' }}>
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '15px' }}>
                               <span style={{ color: '#ec4899', fontWeight: 'bold', fontSize: '1rem' }}>{icActivo.nombre} ({icActivo.filas}x{icActivo.columnas})</span>
                               <span style={{ fontSize: '0.75rem' }}>seleccionado — haz click en el nombre arriba para abrir el visor del IC.</span>
-                              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                              {puedeEditarHardware && (<div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                 <span style={{ fontSize: '0.75rem', color: '#cbd5e1' }}>Cambiar Guía:</span>
                                 <select value={icActivo.esquinaGuia || 'top-left'} onChange={e => cambiarEsquinaGuiaIc(e.target.value)} style={{ background: '#161920', color: 'white', border: '1px solid #333', padding: '4px 8px', borderRadius: '5px', outline: 'none', fontSize: '0.75rem', cursor: 'pointer' }}>
                                   <option value="top-left"> Top-Left</option>
@@ -4322,7 +4322,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                                   <option value="bottom-left"> Bottom-Left</option>
                                   <option value="bottom-right"> Bottom-Right</option>
                                 </select>
-                              </div>
+                              </div>)}
                             </div>
                           </div>
                         ) : (<div style={{ textAlign: 'center', padding: '50px', color: 'gray' }}><Cpu size={48} style={{ opacity: 0.3, marginBottom: '10px' }} /><p>Crea un IC arriba para empezar a mapear.</p></div>)}
@@ -4547,7 +4547,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
               <div className="fpc-tools" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', gap: '5px', backgroundColor: '#1a1a1a', padding: '4px', borderRadius: '8px', alignItems: 'center' }}>
                   <BotonesImagenFPC />
-                  <button
+                  {puedeEditarHardware && (<button
                     onClick={() => {
                       if (modoFpc === 'diagnostico') {
                         alert(" La placa de referencia está protegida en modo Diagnóstico. Para modificar la cantidad de pines o la estructura del conector, pasa a modo 'Grabar'.");
@@ -4559,11 +4559,11 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                     title={modoFpc === 'diagnostico' ? 'Bloqueado en modo diagnóstico' : 'Editar número de pines'}
                   >
                      Pines
-                  </button>
+                  </button>)}
                   {cambiosPendientesFpc && modoFpc === 'crear' && (
                     <button onClick={() => { descartarCambiosFpc(); setFpcActivo(prev => prev ? { ...prev } : null); }} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px dashed #6b7280', background: 'transparent', color: '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.65rem' }}> Descartar</button>
                   )}
-                  <button
+                  {puedeEditarHardware && (<button
                     onClick={() => {
                       if (modoFpc === 'diagnostico') {
                         alert(" No se puede eliminar el FPC de referencia durante un diagnóstico.");
@@ -4576,7 +4576,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                     title={modoFpc === 'diagnostico' ? 'Bloqueado en modo diagnóstico' : 'Eliminar FPC'}
                   >
                     
-                  </button>
+                  </button>)}
                 </div>
                 <div style={{ display: 'flex', gap: '5px', backgroundColor: '#1a1a1a', padding: '4px', borderRadius: '8px', flexWrap: 'wrap' }}>
                   <button onClick={() => setEscalaFpc('diodo')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: escalaFpc === 'diodo' ? '#8b5cf6' : 'transparent', color: escalaFpc === 'diodo' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>Diodo</button>
@@ -4586,7 +4586,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                   <button onClick={() => setEscalaFpc('ohmio')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: escalaFpc === 'ohmio' ? '#a855f7' : 'transparent', color: escalaFpc === 'ohmio' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>Ohmios</button>
                 </div>
                 <div style={{ display: 'flex', gap: '5px', backgroundColor: '#1a1a1a', padding: '4px', borderRadius: '8px' }}>
-                  <button
+                  {puedeEditarHardware && (<button
                     onClick={() => {
                       if (modoFpc === 'diagnostico') {
                         const tieneValores = fpcActivo?.pines?.some(p => p.valorSano && p.valorSano !== '---');
@@ -4602,7 +4602,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                     title="Grabar mediciones de placa buena de referencia"
                   >
                     Grabar Placa Buena
-                  </button>
+                  </button>)}
                   <button
                     onClick={() => setModoFpc('diagnostico')}
                     style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: modoFpc === 'diagnostico' ? '#ef4444' : 'transparent', color: modoFpc === 'diagnostico' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}
@@ -4687,12 +4687,12 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                 pinActivo={pinActivoFpc}
                 setPinActivo={setPinActivoFpc}
                 modo={modoFpc}
-                setModo={setModoFpc}
+                setModo={puedeEditarHardware ? setModoFpc : null}
                 escala={escalaFpc}
                 lecturaEnVivo={lecturaUsb.valor}
                 tiposCustom={tiposCustom}
                 setTiposCustom={setTiposCustom}
-                onGuardar={sincronizarFpcAhora}
+                onGuardar={puedeEditarHardware ? sincronizarFpcAhora : null}
                 cambiosPendientes={cambiosPendientesFpc}
                 guardando={guardandoFpc}
                 ultimaSincronizacion={ultimaSincFpc}
@@ -4724,7 +4724,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                   {cambiosPendientesIc && (
                     <button onClick={() => { descartarCambiosIc(); setIcActivo(prev => prev ? { ...prev } : null); }} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px dashed #6b7280', background: 'transparent', color: '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.65rem' }}> Descartar</button>
                   )}
-                  <button onClick={() => { eliminarIcActivo(); setModalIcAbierto(false); }} style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: '#ef4444', fontWeight: 'bold', cursor: 'pointer' }}> Eliminar IC</button>
+                  {puedeEditarHardware && (<button onClick={() => { eliminarIcActivo(); setModalIcAbierto(false); }} style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', background: 'transparent', color: '#ef4444', fontWeight: 'bold', cursor: 'pointer' }}> Eliminar IC</button>)}
                 </div>
                 <div style={{ display: 'flex', gap: '5px', backgroundColor: '#1a1a1a', padding: '4px', borderRadius: '8px', flexWrap: 'wrap' }}>
                   <button onClick={() => setEscalaIc('diodo')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: escalaIc === 'diodo' ? '#ec4899' : 'transparent', color: escalaIc === 'diodo' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>Diodo</button>
@@ -4734,10 +4734,10 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                   <button onClick={() => setEscalaIc('ohmio')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: escalaIc === 'ohmio' ? '#a855f7' : 'transparent', color: escalaIc === 'ohmio' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>Ohmios</button>
                 </div>
                 <div style={{ display: 'flex', gap: '5px', backgroundColor: '#1a1a1a', padding: '4px', borderRadius: '8px' }}>
-                  <button onClick={() => setModoIc('crear')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: modoIc === 'crear' ? '#ec4899' : 'transparent', color: modoIc === 'crear' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>Grabar</button>
+                  {puedeEditarHardware && (<button onClick={() => setModoIc('crear')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: modoIc === 'crear' ? '#ec4899' : 'transparent', color: modoIc === 'crear' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>Grabar</button>)}
                   <button onClick={() => setModoIc('diagnostico')} style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: modoIc === 'diagnostico' ? '#ef4444' : 'transparent', color: modoIc === 'diagnostico' ? 'white' : 'gray', fontWeight: 'bold', cursor: 'pointer' }}>Diagnóstico</button>
                 </div>
-                <button
+                {puedeEditarHardware && (<button
                   onClick={sincronizarIcAhora}
                   disabled={guardandoIc}
                   style={{
@@ -4761,7 +4761,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                 >
                   <Save size={16} />
                   {guardandoIc ? 'GUARDANDO...' : (cambiosPendientesIc ? 'SINCRONIZAR AHORA' : 'GUARDADO EN NUBE')}
-                </button>
+                </button>)}
                 <button onClick={() => setModalIcAbierto(false)} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: 'white', cursor: 'pointer', padding: '8px', borderRadius: '8px', display: 'flex', alignItems: 'center' }}><X size={20} /></button>
               </div>
             </div>
@@ -4811,7 +4811,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                 lecturaEnVivo={lecturaUsb.valor}
                 tiposCustom={tiposCustom}
                 setTiposCustom={setTiposCustom}
-                onGuardar={sincronizarIcAhora}
+                onGuardar={puedeEditarHardware ? sincronizarIcAhora : null}
                 cambiosPendientes={cambiosPendientesIc}
                 guardando={guardandoIc}
                 ultimaSincronizacion={ultimaSincIc}
@@ -4915,7 +4915,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                           <button onClick={() => setTipoImagenViendo(esIc ? 'esquema_ic' : (esBateria ? 'esquema_bateria' : 'esquema'))} style={{ padding: '6px 10px', borderRadius: '6px', border: 'none', background: tipoLimpio === 'esquema' ? '#8b5cf6' : 'transparent', color: tipoLimpio === 'esquema' ? 'white' : '#9ca3af', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '4px' }}><Map size={14} /> {esIc ? 'Datasheet' : 'Esquema'}</button>
                         </div>
                       )}
-                      <button onClick={() => { setImagenFpcVisible(false); setTimeout(() => { if (esIc) { editarUbicacionIc(tipoLimpio); } else if (esBateria) { editarUbicacionFpcBateria(tipoLimpio); } else { editarUbicacionFpc(tipoLimpio); } }, 300); }} style={{ background: 'transparent', border: 'none', color: '#eab308', cursor: 'pointer', fontWeight: 'bold' }}>Cambiar Foto</button>
+                      {puedeEditarHardware && (<button onClick={() => { setImagenFpcVisible(false); setTimeout(() => { if (esIc) { editarUbicacionIc(tipoLimpio); } else if (esBateria) { editarUbicacionFpcBateria(tipoLimpio); } else { editarUbicacionFpc(tipoLimpio); } }, 300); }} style={{ background: 'transparent', border: 'none', color: '#eab308', cursor: 'pointer', fontWeight: 'bold' }}>Cambiar Foto</button>)}
                       <button onClick={() => setImagenFpcVisible(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={24} color="white" /></button>
                     </div>
                   </div>
@@ -5190,9 +5190,9 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
                               </div>
                             </div>
                             <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
-                              <button onClick={() => { setFormCaso({ marca: caso.marca, modelo: caso.modelo, tecnico: caso.tecnico || 'Marshall Cell', sintomas: caso.sintomas, protocolo: caso.protocolo || '', solucionEmpleada: caso.solucionEmpleada || '', imgUrl: caso.imgUrl || '', estadoReparacion: caso.estadoReparacion || 'Pendiente', hardware: caso.hardware || { cpu: '', memoria: '', pmic: '' }, consumoUsb: caso.consumoUsb || { voltaje: '', corriente: '', comportamiento: '', conBateria: '', sinBateria: '' }, consumoFuente: caso.consumoFuente || { inicial: '', postPower: '', comportamiento: '' }, lineasAfectadas: caso.lineasAfectadas || [] }); setCasoEditando(caso.id); setHistorialCasosVisible(false); setBitacoraVisible(true); }} style={{ background: 'rgba(234, 179, 8, 0.1)', border: '1px solid rgba(234, 179, 8, 0.3)', color: '#eab308', borderRadius: '6px', padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center' }} title="Editar"><Edit size={14} /></button>
+                              {(puedeEditarHardware || (caso.autorUid && caso.autorUid === usuarioActual?.uid)) && (<button onClick={() => { setFormCaso({ marca: caso.marca, modelo: caso.modelo, tecnico: caso.tecnico || 'Marshall Cell', sintomas: caso.sintomas, protocolo: caso.protocolo || '', solucionEmpleada: caso.solucionEmpleada || '', imgUrl: caso.imgUrl || '', estadoReparacion: caso.estadoReparacion || 'Pendiente', hardware: caso.hardware || { cpu: '', memoria: '', pmic: '' }, consumoUsb: caso.consumoUsb || { voltaje: '', corriente: '', comportamiento: '', conBateria: '', sinBateria: '' }, consumoFuente: caso.consumoFuente || { inicial: '', postPower: '', comportamiento: '' }, lineasAfectadas: caso.lineasAfectadas || [] }); setCasoEditando(caso.id); setHistorialCasosVisible(false); setBitacoraVisible(true); }} style={{ background: 'rgba(234, 179, 8, 0.1)', border: '1px solid rgba(234, 179, 8, 0.3)', color: '#eab308', borderRadius: '6px', padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center' }} title="Editar"><Edit size={14} /></button>)}
                               <button onClick={() => abrirReporte(caso)} style={{ background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.3)', color: '#3b82f6', borderRadius: '6px', padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center' }} title="Ver reporte"><FileText size={14} /></button>
-                              <button onClick={() => eliminarCaso(caso.id)} style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#ef4444', borderRadius: '6px', padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center' }} title="Eliminar"><Trash2 size={14} /></button>
+                              {puedeEditarHardware && (<button onClick={() => eliminarCaso(caso.id)} style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#ef4444', borderRadius: '6px', padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center' }} title="Eliminar"><Trash2 size={14} /></button>)}
                             </div>
                           </div>
                         </div>
@@ -5253,7 +5253,7 @@ function AppDiagnostico({ usuarioActual, perfilUsuario }) {
           modoAvanzado={modoAvanzadoMc}
           setModoAvanzado={setModoAvanzadoMc}
           modeloActivo={modeloActivo}
-          onGuardarCurvaGolden={guardarCurvaGoldenEnModelo}
+          onGuardarCurvaGolden={puedeEditarHardware ? guardarCurvaGoldenEnModelo : null}
         />
       )}
 
