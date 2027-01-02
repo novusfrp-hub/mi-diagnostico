@@ -241,3 +241,9 @@ Era así, ya corregido (`utils/valorSano.js`, `components/boardview/CampoValor.j
 - Los modelos guardados antes no llevan la marca y se leen igual. Una página abierta con la versión anterior del programa no pregunta: hay que recargarla.
 - Probado con una base de datos simulada. Falta con dos computadoras reales.
 - Posible mejora: juntar los valores sanos de las dos versiones pad por pad.
+
+### Hecho el 02/01/2027: pedir la cuenta antes de mostrar nada
+- `components/PuertaAcceso.jsx` y `hooks/useSesion.js`: sin una cuenta activa no se monta ni se descarga nada. Al cerrar sesión se desmonta todo.
+- Los pasos de diagnóstico se leen desde el navegador con la cuenta; se quitó `/api/diagnostico`, que los entregaba sin sesión.
+- `firestore.rules`: `hardware_db` y `pasos` ya no se leen sin cuenta activa. **Hay que publicarlas en la consola de Firebase después de publicar la web**; en el orden contrario, las páginas abiertas con la versión anterior dejan de cargar los pasos.
+- La ventana de OBS sigue sin pedir cuenta: no lee la nube.

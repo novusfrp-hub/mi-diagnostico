@@ -272,7 +272,7 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
           background: '#111317',
           position: 'relative'
         }}>
-          <button
+          {onCerrar && <button
             onClick={onCerrar}
             style={{
               position: 'absolute',
@@ -290,7 +290,7 @@ export default function ModalAutenticacion({ visible, onCerrar, onLoginExitoso }
             }}
           >
             <X size={20} />
-          </button>
+          </button>}
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
             <div style={{

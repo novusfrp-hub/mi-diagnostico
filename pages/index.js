@@ -1,8 +1,8 @@
 /* eslint-disable */
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { doc, setDoc, addDoc, collection, getDocs, deleteDoc, updateDoc, getDoc, onSnapshot, runTransaction, writeBatch } from 'firebase/firestore';
-import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
+import { doc, setDoc, addDoc, collection, getDocs, deleteDoc, updateDoc, getDoc, writeBatch } from 'firebase/firestore';
+import { signOut } from 'firebase/auth';
 import { db, auth } from '../firebase';
 import { Sun, Moon, ArrowLeft, RefreshCcw, RefreshCw, Zap, Smartphone, AlertTriangle, ChevronRight, Home, Shield, ShieldCheck, Camera, CheckCircle2, XCircle, Settings, Plus, Save, X, Trash2, Edit, ChevronDown, ChevronUp, CornerDownRight, LogOut, Lightbulb, Usb, Map, Play, Flame, ClipboardList, History, Printer, FileText, MessageCircle, Link, Monitor, Mic, MicOff, Cpu, Image as ImageIcon, Maximize2, Search, User, Users, Lock, Pin, RotateCcw, Pencil, Copy, Check, Eye, Activity, Wrench } from 'lucide-react';
 
@@ -13,9 +13,8 @@ import EscanerRFFE from '../components/EscanerRFFE.js';
 import FormularioIngresoAvanzado from '../components/FormularioIngresoAvanzado.js';
 import VisorReporteAvanzado from '../components/VisorReporteAvanzado.js';
 import VisorMapeoPCB from '../components/VisorMapeoPCB.js';
-import ModalAutenticacion from '../components/ModalAutenticacion.js';
+import PuertaAcceso from '../components/PuertaAcceso.jsx';
 import ModalGestionUsuarios from '../components/ModalGestionUsuarios.js';
-import ModalEstadoUsuario from '../components/ModalEstadoUsuario.js';
 import { toPng } from 'html-to-image';
 import useAutoSave from '../hooks/useAutoSave';
 import usePlacaSinGuardar, { soloPlaca } from '../hooks/usePlacaSinGuardar';
@@ -1312,7 +1311,11 @@ const OscilogramaPanel = ({ valor, unidad, escalaActiva, tick, onClose }) => {
   );
 };
 
-export default function AppDiagnostico() {
+export default function Pagina() {
+  return <PuertaAcceso>{({ usuario, perfil }) => <AppDiagnostico usuarioActual={usuario} perfilUsuario={perfil} />}</PuertaAcceso>;
+}
+
+function AppDiagnostico({ usuarioActual, perfilUsuario }) {
   const [pasoActual, setPasoActual] = useState(null); const [historial, setHistorial] = useState([]); const [cargando, setCargando] = useState(true); const [tema, setTema] = useState('dark');
   const [instrumentosAbiertos, setInstrumentosAbiertos] = useState(false);
   useEffect(() => {
@@ -1469,13 +1472,9 @@ export default function AppDiagnostico() {
   };
 
   // MODALES GLOBALES
-  const [mostrarAdmin, setMostrarAdmin] = useState(false); const [vistaAdmin, setVistaAdmin] = useState('login');
-  const [estaAutenticado, setEstaAutenticado] = useState(false); const [emailAdmin, setEmailAdmin] = useState(''); const [passAdmin, setPassAdmin] = useState(''); const [errorLogin, setErrorLogin] = useState('');
+  const [mostrarAdmin, setMostrarAdmin] = useState(false); const [vistaAdmin, setVistaAdmin] = useState('lista');
   
   // AUTENTICACIÓN Y ROLES RBAC
-  const [usuarioActual, setUsuarioActual] = useState(null);
-  const [perfilUsuario, setPerfilUsuario] = useState(null);
-  const [modalAuthAbierto, setModalAuthAbierto] = useState(false);
   const [modalGestionUsuariosAbierto, setModalGestionUsuariosAbierto] = useState(false);
 
   const esSuperAdmin = useMemo(() => {
@@ -1489,11 +1488,6 @@ export default function AppDiagnostico() {
     if (esSuperAdmin) return true;
     return perfilUsuario?.rol === 'editor';
   }, [esSuperAdmin, perfilUsuario]);
-
-  const esTecnico = useMemo(() => {
-    if (esEditor) return true;
-    return perfilUsuario?.rol === 'tecnico' || !usuarioActual;
-  }, [esEditor, perfilUsuario, usuarioActual]);
 
   const puedeEditarHardware = esSuperAdmin || esEditor;
   const [listaPasos, setListaPasos] = useState([]); const [pasosExpandidos, setPasosExpandidos] = useState({});
@@ -2710,85 +2704,14 @@ export default function AppDiagnostico() {
 
   // DIAGNÓSTICO BÁSICO (Flujos)
   const cargarFallasEnSerie = async () => { try { const qs = await getDocs(collection(db, "pasos")); const fallas = []; qs.forEach((doc) => { if (doc.data().esFallaEnSerie) fallas.push({ id: doc.id, ...doc.data() }); }); setFallasEnSerie(fallas); } catch (e) { } };
-  const cargarPaso = async (idPaso, esRetroceso = false) => { setCargando(true); try { const respuesta = await fetch(`/api/diagnostico?paso=${idPaso}`); const datos = await respuesta.json(); setPasoActual((prev) => { if (!esRetroceso && prev) setHistorial(prevHist => [...prevHist, prev.id]); return datos; }); setNotaVisible(false); setImgModalVisible(false); setVideoModalVisible(false); } catch (error) { } setCargando(false); };
+  const cargarPaso = async (idPaso, esRetroceso = false) => { setCargando(true); try { const snap = await getDoc(doc(db, 'pasos', idPaso)); const datos = snap.exists() ? { ...snap.data(), id: idPaso } : { id: idPaso, pregunta: 'Este paso no existe. Vuelve al inicio.', opciones: [], esFinal: false }; setPasoActual((prev) => { if (!esRetroceso && prev) setHistorial(prevHist => [...prevHist, prev.id]); return datos; }); setNotaVisible(false); setImgModalVisible(false); setVideoModalVisible(false); } catch (error) { } setCargando(false); };
   const irAtras = () => { setHistorial(prev => { if (prev.length === 0) return prev; const nuevo = [...prev]; const anterior = nuevo.pop(); cargarPaso(anterior, true); return nuevo; }); };
   const toggleTema = () => setTema(tema === 'light' ? 'dark' : 'light');
-  useEffect(() => { cargarPaso('inicio'); cargarFallasEnSerie(); cargarLibreriaDB(); }, []);
+  useEffect(() => { if (!usuarioActual) return; cargarPaso('inicio'); cargarFallasEnSerie(); cargarLibreriaDB(); }, []); // sin cuenta: solo la ventana de OBS
 
-  // AUTH Y RBAC EN TIEMPO REAL
-  useEffect(() => {
-    let dejarDeEscucharPerfil = null;
-    const unsub = onAuthStateChanged(auth, (user) => {
-      // Cerrar la escucha de la cuenta anterior antes de cambiar de usuario
-      if (dejarDeEscucharPerfil) dejarDeEscucharPerfil();
-      dejarDeEscucharPerfil = null;
-      setPerfilUsuario(null);
-      setUsuarioActual(user);
-      if (user) {
-        setEstaAutenticado(true);
-        const docRef = doc(db, 'usuarios', user.uid);
-        dejarDeEscucharPerfil = onSnapshot(docRef, async (snap) => {
-          const esAdminMaestro = esCorreoSuperAdmin(user.email);
-
-          if (snap.exists()) {
-            const data = snap.data();
-            if (esAdminMaestro && (data.rol !== 'super_admin' || data.estado !== 'activo')) {
-              try {
-                await updateDoc(docRef, { rol: 'super_admin', estado: 'activo' });
-                data.rol = 'super_admin';
-                data.estado = 'activo';
-              } catch (e) {}
-            }
-            setPerfilUsuario(data);
-          } else if (!snap.metadata.fromCache) {
-            const nuevoPerfil = {
-              uid: user.uid,
-              email: user.email || '',
-              nombre: user.displayName || (esAdminMaestro ? 'Andrés (Marshall Pro)' : 'Técnico'),
-              taller: esAdminMaestro ? 'Laboratorio Marshall Cell' : 'Taller Técnico',
-              rol: esAdminMaestro ? 'super_admin' : 'tecnico',
-              // Sin aprobación previa (cuenta nueva o perfil eliminado) siempre queda pendiente
-              estado: esAdminMaestro ? 'activo' : 'pendiente',
-              fechaRegistro: new Date().toISOString()
-            };
-            try {
-              // Transacción: no pisar el perfil completo que el formulario de registro pueda estar creando
-              const perfilFinal = await runTransaction(db, async (tx) => {
-                const actual = await tx.get(docRef);
-                if (actual.exists()) return actual.data();
-                tx.set(docRef, nuevoPerfil);
-                return nuevoPerfil;
-              });
-              if (auth.currentUser?.uid === user.uid) setPerfilUsuario(perfilFinal);
-            } catch (e) {
-              console.error('No se pudo crear el perfil de usuario:', e);
-            }
-          }
-        }, (e) => {
-          console.error('No se pudo leer el perfil de usuario:', e);
-        });
-      } else {
-        setEstaAutenticado(false);
-      }
-    });
-    return () => {
-      if (dejarDeEscucharPerfil) dejarDeEscucharPerfil();
-      unsub();
-    };
-  }, []);
-
-  const recargarPerfilActual = async () => {
-    if (!usuarioActual) return;
-    try {
-      const snap = await getDoc(doc(db, 'usuarios', usuarioActual.uid));
-      if (snap.exists()) setPerfilUsuario(snap.data());
-    } catch (e) {}
-  };
-
-  const iniciarSesion = async (e) => { e.preventDefault(); setErrorLogin(''); try { await signInWithEmailAndPassword(auth, emailAdmin, passAdmin); setEstaAutenticado(true); setVistaAdmin('lista'); cargarTodosLosPasos(); } catch (error) { setErrorLogin(' Error.'); } };
-  const cerrarSesion = async () => { await signOut(auth); setUsuarioActual(null); setPerfilUsuario(null); setEstaAutenticado(false); setMostrarAdmin(false); };
+  const cerrarSesion = () => signOut(auth); // PuertaAcceso desmonta todo al quedar sin cuenta
   const cargarTodosLosPasos = async () => { try { const qs = await getDocs(collection(db, "pasos")); const arr = []; qs.forEach((doc) => arr.push({ id: doc.id, ...doc.data() })); setListaPasos(arr); } catch (e) { } };
-  const abrirAdmin = () => { setMostrarAdmin(true); if (estaAutenticado) { setVistaAdmin('lista'); cargarTodosLosPasos(); } else { setVistaAdmin('login'); } };
+  const abrirAdmin = () => { setMostrarAdmin(true); setVistaAdmin('lista'); cargarTodosLosPasos(); };
 
   const prepararNuevoPaso = () => { setFormId(''); setFormPregunta(''); setFormTabsNota([{ titulo: 'General', contenido: '' }]); setFormEsFinal(false); setFormOpciones([{ texto: '', siguientePaso: '' }]); setFormImgUrl(''); setFormImgTipo('microscopio'); setFormVideoUrl(''); setFormEsFallaSerie(false); setFormTituloSerie(''); setFormDescSerie(''); setMensajeAdmin(''); setVistaAdmin('formulario'); };
   const editarPaso = (paso) => { setFormId(paso.id); setFormPregunta(paso.pregunta || ''); if (paso.tabsNota && paso.tabsNota.length > 0) setFormTabsNota(paso.tabsNota); else setFormTabsNota([{ titulo: 'General', contenido: '' }]); setFormEsFinal(!!paso.esFinal); setFormOpciones(paso.opciones || [{ texto: '', siguientePaso: '' }]); setFormImgUrl(paso.imgUrl || ''); setFormImgTipo(paso.imgTipo || 'microscopio'); setFormVideoUrl(paso.videoUrl || ''); setFormEsFallaSerie(!!paso.esFallaEnSerie); setFormTituloSerie(paso.tituloFallaSerie || ''); setFormDescSerie(paso.descFallaSerie || ''); setMensajeAdmin(''); setVistaAdmin('formulario'); };
@@ -2832,8 +2755,8 @@ export default function AppDiagnostico() {
     }
   };
 
-  if (!pasoActual) return <div style={{ height: '100vh', backgroundColor: '#111317', display: 'flex', justifyContent: 'center', alignItems: 'center' }}><h2 style={{ color: '#0ff' }}>Iniciando Marshall Cell...</h2></div>;
-  const t = estilos[tema]; const tieneTips = pasoActual.tabsNota && pasoActual.tabsNota.length > 0;
+  if (!pasoActual && !obsParam) return <div style={{ height: '100vh', backgroundColor: '#111317', display: 'flex', justifyContent: 'center', alignItems: 'center' }}><h2 style={{ color: '#0ff' }}>Iniciando Marshall Cell...</h2></div>;
+  const t = estilos[tema]; const tieneTips = pasoActual?.tabsNota?.length > 0;
 
   // Componente renderizador de botones de imagen para FPC
   const BotonesImagenFPC = ({ compacto = false }) => {
@@ -3084,7 +3007,7 @@ export default function AppDiagnostico() {
               <RefreshCw size={13} /> <span style={{ fontSize: '0.7rem', fontWeight: 600 }} className="hide-on-mobile">Actualizar</span>
             </button>
             {/* Control de Sesión y Rol RBAC */}
-            {usuarioActual ? (
+            {usuarioActual && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <div style={{
                   display: 'flex',
@@ -3128,14 +3051,6 @@ export default function AppDiagnostico() {
                   <LogOut size={13} />
                 </button>
               </div>
-            ) : (
-              <button
-                onClick={() => setModalAuthAbierto(true)}
-                style={{ ...estilos.btnHeader, backgroundColor: '#162032', color: '#93c5fd', border: '1px solid #3b82f6' }}
-                title="Iniciar sesión o registrar cuenta de técnico"
-              >
-                <Lock size={13} /> <span style={{ fontSize: '0.72rem', fontWeight: 600 }}>Acceso / Registro</span>
-              </button>
             )}
 
             <button onClick={toggleTema} style={{ ...estilos.btnTema, ...t.textoSutil, marginLeft: '5px' }}>{tema === 'light' ? <Moon size={20} /> : <Sun size={20} />}</button>
@@ -3302,7 +3217,7 @@ export default function AppDiagnostico() {
                       </div>
                     )}
 
-                    {puedeEditarHardware ? (
+                    {puedeEditarHardware && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ padding: '5px 10px', borderRadius: '6px', backgroundColor: esSuperAdmin ? 'rgba(245, 158, 11, 0.15)' : 'rgba(139, 92, 246, 0.15)', border: `1px solid ${esSuperAdmin ? '#f59e0b' : '#8b5cf6'}`, color: esSuperAdmin ? '#f59e0b' : '#c084fc', fontWeight: 800, fontSize: '0.74rem' }}>
                           {esSuperAdmin ? ' SUPER ADMIN' : ' EDITOR'}
@@ -3314,27 +3229,6 @@ export default function AppDiagnostico() {
                           <Plus size={15} /> Añadir equipo
                         </button>
                       </div>
-                    ) : (
-                      <button
-                        onClick={() => setModalAuthAbierto(true)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          padding: '6px 14px',
-                          borderRadius: '8px',
-                          backgroundColor: '#0284c7',
-                          border: 'none',
-                          color: '#ffffff',
-                          fontSize: '0.82rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          boxShadow: '0 2px 10px rgba(2, 132, 199, 0.4)'
-                        }}
-                        title="Iniciar sesión con tu correo de Super Admin o Técnico"
-                      >
-                        <Lock size={14} /> <span>Ingresar Credenciales</span>
-                      </button>
                     )}
 
                     {nivelDb === 'mediciones' && modeloActivo && puedeEditarHardware && (
@@ -5045,24 +4939,12 @@ export default function AppDiagnostico() {
                   <h3 style={{ margin: 0, ...t.textoPrincipal }}> Editor de Flujos (Admin)</h3>
                 </div>
                 <div style={{ display: 'flex', gap: '10px' }}>
-                  {estaAutenticado && <button onClick={cerrarSesion} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}><LogOut size={20} /></button>}
+                  <button onClick={cerrarSesion} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}><LogOut size={20} /></button>
                   <button onClick={() => setMostrarAdmin(false)} style={estilos.btnCerrar}><X size={24} /></button>
                 </div>
               </div>
 
-              {vistaAdmin === 'login' && (
-                <div style={estilos.modalBody}>
-                  <form onSubmit={iniciarSesion} style={{ display: 'flex', flexDirection: 'column', gap: '15px', maxWidth: '400px', margin: '0 auto', marginTop: '40px' }}>
-                    <h2 style={{ textAlign: 'center', ...t.textoPrincipal }}>Acceso Privado</h2>
-                    <div><label style={estilos.labelForm}>Correo</label><input required type="email" style={estilos.inputLigero} value={emailAdmin} onChange={(e) => setEmailAdmin(e.target.value)} /></div>
-                    <div><label style={estilos.labelForm}>Contraseña</label><input required type="password" style={estilos.inputLigero} value={passAdmin} onChange={(e) => setPassAdmin(e.target.value)} /></div>
-                    {errorLogin && <p style={{ color: '#ef4444', fontWeight: 'bold', textAlign: 'center' }}>{errorLogin}</p>}
-                    <button type="submit" style={{ ...estilos.btnPrimarioGuardar, justifyContent: 'center', padding: '15px' }}>Entrar al Sistema</button>
-                  </form>
-                </div>
-              )}
-
-              {vistaAdmin !== 'login' && !esSuperAdmin && (
+              {!esSuperAdmin && (
                 <div style={estilos.modalBody}>
                   <p style={{ ...t.textoPrincipal, textAlign: 'center', margin: '40px 0' }}>Solo el Super Admin puede editar los flujos de diagnóstico.</p>
                 </div>
@@ -5355,24 +5237,10 @@ export default function AppDiagnostico() {
       </AnimatePresence>
 
       {/* --- MODALES DE SEGURIDAD Y CONTROL DE ACCESO RBAC --- */}
-      <ModalAutenticacion
-        visible={modalAuthAbierto}
-        onCerrar={() => setModalAuthAbierto(false)}
-        onLoginExitoso={(u, p) => {
-          setUsuarioActual(u);
-          if (p) setPerfilUsuario(p);
-        }}
-      />
-
       <ModalGestionUsuarios
         visible={modalGestionUsuariosAbierto}
         onCerrar={() => setModalGestionUsuariosAbierto(false)}
         usuarioActualUid={usuarioActual?.uid}
-      />
-
-      <ModalEstadoUsuario
-        perfil={perfilUsuario}
-        onRecargarPerfil={recargarPerfilActual}
       />
 
       {/* --- MÓDULOS MARSHALL MC-METER PRO: EXCLUSIÓN MUTUA DE VISTAS --- */}

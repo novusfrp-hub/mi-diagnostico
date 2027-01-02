@@ -629,6 +629,22 @@ export const ARTICULOS_AYUDA_BOARDVIEW = [
     ]
   },
   {
+    id: 'entrar-con-cuenta',
+    titulo: 'Entrar con tu cuenta',
+    categoria: 'consulta',
+    modos: ['Consulta', 'Diagnóstico', 'Estudio'],
+    atajos: [],
+    tags: ['iniciar sesion', 'login', 'credenciales', 'contraseña', 'cuenta', 'registro', 'registrarse', 'acceso', 'permiso', 'cerrar sesion', 'obs', 'usuario'],
+    resumen: 'El programa pide una cuenta activa antes de mostrar la página principal, la librería de modelos y Board View.',
+    pasos: [
+      'Escribe tu correo y contraseña. El navegador recuerda la sesión: no la pide otra vez hasta que la cierres.',
+      'Si no tienes cuenta, usa "Registrarse". Queda en espera hasta que un administrador la active.',
+      'Un Técnico puede usar Consulta y Diagnóstico. Estudio, para editar la placa, es solo para Editor y Super Admin.',
+      'En una computadora que usa otra persona, cierra la sesión con el botón de salida de la página principal. Guarda antes lo pendiente.',
+      'La ventana para OBS (?obs=hud y similares) no pide cuenta: solo muestra la lectura del multímetro, sin modelos ni placas.'
+    ]
+  },
+  {
     id: 'dos-computadoras',
     titulo: 'Dos computadoras con el mismo modelo',
     categoria: 'diagnostico',

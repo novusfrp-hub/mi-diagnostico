@@ -81,15 +81,14 @@ service cloud.firestore {
       allow delete: if esSuperAdmin() && request.auth.uid != uid;
     }
 
-    // Biblioteca de modelos y boardviews: la app la muestra sin iniciar sesion
+    // Biblioteca de modelos y boardviews: solo con una cuenta activa
     match /hardware_db/{modeloId} {
-      allow read: if true;
+      allow read: if esUsuarioActivo();
       allow create, update: if esEditor();
       allow delete: if esSuperAdmin();
     }
 
     // Esquema en PDF de cada modelo, ya reducido y en trozos (utils/esquemaNube.js).
-    // A diferencia de la biblioteca, solo se ve con una cuenta activa.
     match /esquemas/{modeloId} {
       allow read: if esUsuarioActivo();
       allow write: if esEditor();
@@ -100,9 +99,9 @@ service cloud.firestore {
       }
     }
 
-    // Flujos de diagnostico: /api/diagnostico los lee sin sesion
+    // Flujos de diagnostico: solo con una cuenta activa
     match /pasos/{pasoId} {
-      allow read: if true;
+      allow read: if esUsuarioActivo();
       allow write: if esSuperAdmin();
     }
 
