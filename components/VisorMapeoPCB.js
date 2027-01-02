@@ -96,6 +96,7 @@ import SeccionPanel, { FilaPanel } from './ui/SeccionPanel';
 import LineaSegunEsquema from './boardview/LineaSegunEsquema';
 import { lineasDeIndice, lineasDePlaca } from '../utils/nombresDeLinea';
 import AvisoSinGuardar from './boardview/AvisoSinGuardar';
+import AvisoReemplazar from './boardview/AvisoReemplazar';
 import { armarPartes, voltearParte } from '../utils/cargarPlanos';
 import { acompanarVolteo, intercambiarCaras, reflejar } from '../utils/ensamblePlacas';
 import FranjaSeparadora from './boardview/FranjaSeparadora';
@@ -1069,6 +1070,10 @@ export default function VisorMapeoPCB({
   );
 
   const [avisoSinGuardar, setAvisoSinGuardar] = useState(false);
+  const [porReemplazar, setPorReemplazar] = useState(null); // { nombre, sectores, responder }
+  const pedirReemplazo = (datos) => new Promise((resolve) => {
+    setPorReemplazar({ ...datos, responder: (acepta) => { setPorReemplazar(null); resolve(acepta); } });
+  });
   const cerrarVisor = () => {
     if (!aceptaDescartarTemporal('Cerrar')) return;
     if (puedeEditar && onGuardar && (cambiosPendientes || sinEmitirRef.current)) setAvisoSinGuardar(true);
@@ -1123,7 +1128,7 @@ export default function VisorMapeoPCB({
    * Prepara el paso de unas placas al modelo. Pide permiso si se va a perder algo; devuelve null si se cancela.
    * { principal: lo que va al sector actual, extra: sectores que se añaden (cada placa unida va en el suyo), base }
    */
-  const pasarAlModelo = ({ nombre, partes, idActiva, visible, cantidad, documento }) => {
+  const pasarAlModelo = async ({ nombre, partes, idActiva, visible, cantidad, documento }) => {
     const activa = partes.find(p => p.id === idActiva);
     const base = activa ? (partes.find(p => p.id === activa.sobre) || activa) : null;
     const principal = base ? base.placa : visible;
@@ -1138,11 +1143,13 @@ export default function VisorMapeoPCB({
       return { sector, placa, pisadas: sectores[sector]?.componentes?.length || 0 };
     });
     const pisadas = unidas.reduce((n, u) => n + u.pisadas, 0);
-    const acepta = (cantidad === 0 && pisadas === 0) || window.confirm(
-      `Vas a reemplazar el sector "${sectorPlaca}" (${cantidad} componentes) por "${nombre}" (${principal.componentes.length} componentes).`
-      + unidas.map(u => `\n\nOtra placa (${u.placa.componentes.length} componentes) irá en el sector "${u.sector}"${u.pisadas > 0 ? `, que ahora tiene ${u.pisadas} y también se reemplazará` : ''}.`).join('')
-      + '\n\nSe perderán los componentes, mediciones, pistas y secuencias de lo reemplazado.\n\n¿Reemplazar?'
-    );
+    const acepta = (cantidad === 0 && pisadas === 0) || await pedirReemplazo({
+      nombre,
+      sectores: [
+        { sector: sectorPlaca, antes: cantidad, ahora: principal.componentes.length },
+        ...unidas.map(u => ({ sector: u.sector, antes: u.pisadas, ahora: u.placa.componentes.length }))
+      ]
+    });
     if (!acepta) return null;
 
     const extra = Object.fromEntries(unidas.map(({ sector, placa }) => [sector, {
@@ -1163,11 +1170,11 @@ export default function VisorMapeoPCB({
   };
 
   // La vista temporal, con lo que se haya editado en ella, pasa al modelo
-  const adoptarPlacaExterna = () => {
+  const adoptarPlacaExterna = async () => {
     const visible = { componentes, rutasRedes, secuencias, outline: contornoPlaca, ensamble };
     if (!placaExterna) return { principal: visible, extra: {} };
     const idActiva = placaExterna.pdf?.activa;
-    const paso = pasarAlModelo({
+    const paso = await pasarAlModelo({
       nombre: placaExterna.nombre,
       partes: partesActuales(),
       idActiva,
@@ -1304,14 +1311,14 @@ export default function VisorMapeoPCB({
     && (placaExterna?.respaldo.componentes || componentes).length === 0
     && Object.keys(extra).every(s => !sectores[s]?.componentes?.length);
   const guardarEnseguida = () => setGuardarPendiente(true);
-  const adoptarYGuardar = () => {
-    const paso = adoptarPlacaExterna();
+  const adoptarYGuardar = async () => {
+    const paso = await adoptarPlacaExterna();
     if (paso && nadaQuePerder(paso.extra)) guardarEnseguida();
   };
 
   // Un solo paso: la placa revisada en la ventana queda en el modelo, con sus líneas
-  const usarPlanos = ({ nombre, partes, redes, documento }) => {
-    const paso = pasarAlModelo({
+  const usarPlanos = async ({ nombre, partes, redes, documento }) => {
+    const paso = await pasarAlModelo({
       nombre,
       partes,
       idActiva: partes[0].id,
@@ -5213,7 +5220,7 @@ export default function VisorMapeoPCB({
 
   const ejecutarGuardadoManualBoardview = async () => {
     if (!onGuardar || !puedeEditar || guardando) return false;
-    const adoptada = adoptarPlacaExterna();
+    const adoptada = await adoptarPlacaExterna();
     if (!adoptada) return false;
     const { principal, extra } = adoptada;
 
@@ -10138,6 +10145,15 @@ export default function VisorMapeoPCB({
         </div>
       )}
 
+      {porReemplazar && (
+        <AvisoReemplazar
+          nombre={porReemplazar.nombre}
+          sectores={porReemplazar.sectores}
+          onAceptar={() => porReemplazar.responder(true)}
+          onCancelar={() => porReemplazar.responder(false)}
+        />
+      )}
+
       {avisoSinGuardar && (
         <AvisoSinGuardar
           guardando={guardando}
@@ -10229,7 +10245,7 @@ export default function VisorMapeoPCB({
             setLayoutConsulta('placa_esquema');
             setAvisoHudInline({ tipo: 'exito', texto: 'Esquema puesto junto a la placa. La placa no cambió.' });
           }}
-          onCerrar={() => setPdfsPorCargar(null)}
+          onCerrar={() => (porReemplazar ? porReemplazar.responder(false) : setPdfsPorCargar(null))}
         />
       )}
 

@@ -91,7 +91,9 @@ export function formaConector(comp) {
     const largo = mediana([...f1, ...f2].map((i) => i.lb));
     const b1 = mediana(f1.map((i) => i.b + i.lb));
     const b2 = mediana(f2.map((i) => i.b));
-    if (b2 - b1 > largo * 0.25 && b2 - b1 <= largo * 6) {
+    // Con filas completas de contactos cortos, como los dibuja el plano, el hueco puede ser mucho mayor que el pad
+    const separacion = Math.min(f1.length, f2.length) >= 5 && f1.length === f2.length ? 20 : 6;
+    if (b2 - b1 > largo * 0.25 && b2 - b1 <= largo * separacion) {
       const { a1, a2 } = extremos([...f1, ...f2]);
       const resto = m.filas.slice(2).flat();
       return {

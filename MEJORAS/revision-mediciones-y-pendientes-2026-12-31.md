@@ -200,3 +200,6 @@ Lee la identificación de los chips de radio (amplificadores, conmutadores) para
 - Comparado con el .pcb real del POCO F7: las 75 piezas recuperadas están en su sitio; las mal colocadas bajan de 43 a 30.
 - Queda: J19S_LED_V5 del M3 cubre TP1600 y TP1601; U5800 del F7 sale desplazado; A5, 15C, F7, A02s y G60 aún pierden algunos puntos de prueba.
 - Las placas ya guardadas no cambian: hay que crearlas de nuevo desde su PDF.
+- Los conectores de dos filas se ven como FPC en 3D; antes se descartaban los de contactos cortos con filas separadas. No hace falta rehacer la placa.
+- La pregunta "¿Reemplazar?" es ahora una ventana de la aplicación que compara piezas actuales y nuevas.
+- Queda: en el POCO M3, J1701-J1704 (contactos de la SIM) y J2501 (jack de audio) solo ocupan el sitio de su nombre.
